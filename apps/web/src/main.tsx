@@ -30,6 +30,11 @@ async function appRoutes(): Promise<RouteObject[]> {
 
     return [
       {
+        path: "/dev/auth",
+        children: (await import("./features/auth/preview-routes"))
+          .previewRoutes,
+      },
+      {
         path: "/dev/design-system",
         lazy: async () => ({
           Component: (await import("./features/design-gallery/gallery"))

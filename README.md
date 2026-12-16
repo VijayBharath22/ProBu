@@ -34,6 +34,14 @@ shell or copy [`apps/api/.env.example`](apps/api/.env.example) to `apps/api/.env
 edit it. Shell values take precedence. Both development servers listen on
 loopback. Local env files are ignored by Git.
 
+## Authentication previews
+
+In development, open [/dev/auth/sign-in](http://127.0.0.1:5173/dev/auth/sign-in).
+The same prefix supports `sign-up`, `forgot-password`, `set-new-password` and
+`onboarding`. Use fictional values only. Append `?state=busy` or `?state=error`
+to form URLs, `?state=mismatch` to sign-in, `?state=sent` to forgot-password
+or `?state=expired` to set-new-password. No account, email or project action runs.
+
 ## Design system
 
 Open the [development gallery](http://127.0.0.1:5173/dev/design-system)

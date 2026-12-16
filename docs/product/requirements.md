@@ -9,7 +9,9 @@
 
 ProBu (Project Buddy) is an open-source, project-centric collaboration and knowledge workspace for small developer teams and their existing AI coding agents.
 
-**Product promise:** You build. Your agents keep everything connected.
+**Product promise:** Your team and AI. On the same page.
+
+One workspace for your chats, tasks, documents, diagrams and AI coding agents.
 
 A project should have one place for its conversations, tasks, technical documents, architecture diagrams, files, decisions, activity and human-only secrets. A developer should be able to return months or years later and understand what was built, why decisions were made and what remains unfinished. Existing coding agents should participate directly through MCP, rather than requiring the team to manually relay every update between tools.
 

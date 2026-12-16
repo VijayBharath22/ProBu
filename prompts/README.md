@@ -12,6 +12,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 04 | [Project overview dashboard](04-project-overview.md) | done | Now · Visual foundation |
 | 05 | [Tasks and Task Details](05-tasks-and-task-details.md) | done | Now · Visual foundation |
 | 06 | [Chat development preview](06-chat.md) | done | Now · Visual foundation |
+| 07 | [Authentication and first-time onboarding interfaces](07-authentication-and-onboarding.md) | done | Now · Data foundation and authentication |
 
 ## Status and workflow
 
