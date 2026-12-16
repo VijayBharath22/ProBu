@@ -76,8 +76,9 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 - [x] Flexible roadmap prepared.
 
 - [x] Light design tokens, reusable primitives, and the development gallery. [Implementation and screenshot verification](../../prompts/02-initial-design-system.md)
+- [x] Responsive workspace shell and project navigation with development fixtures. [Implementation and screenshot verification](../../prompts/03-workspace-shell-and-navigation.md)
 
-The visual foundation milestone still requires the workspace shell and representative screens. The initial design system is accepted. Defer further refinement of styling, typography, colors and motion until those pages can be evaluated together. Use shared semantic tokens and component variants as the pages are built.
+The visual foundation milestone still requires the representative Overview, Tasks and Chat screens. The initial design system is accepted. Defer further refinement of styling, typography, colors and motion until those pages can be evaluated together. Use shared semantic tokens and component variants as the pages are built.
 
 ## Key milestones
 

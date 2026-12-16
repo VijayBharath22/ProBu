@@ -1,8 +1,9 @@
 # ProBu
 
 ProBu (Project Buddy) is a project workspace for small developer teams and their
-coding agents. This repository currently provides a local React placeholder and
-an Express health endpoint, plus a light design system gallery for development.
+coding agents. The local development app includes a workspace shell with fixture
+projects and a light design system gallery. The Express API provides a health
+endpoint.
 
 ## Get started
 
@@ -15,7 +16,8 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-- Open the web app at <http://127.0.0.1:5173>.
+- Open the workspace preview at <http://127.0.0.1:5173>. It starts at the
+  HackStellar overview. Use the sidebar's project switcher to open Fieldnotes.
 - Check the API with `curl -fsS http://127.0.0.1:3000/health`. It returns
   `{"status":"ok"}`.
 - Check the frontend's development proxy with

@@ -8,6 +8,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 |---|---|---|---|
 | 01 | [Initialize the ProBu workspace](01-initialize-workspace.md) | done | Now · Visual foundation |
 | 02 | [Initial ProBu design system](02-initial-design-system.md) | done | Now · Visual foundation |
+| 03 | [Workspace shell and navigation](03-workspace-shell-and-navigation.md) | done | Now · Visual foundation |
 
 ## Status and workflow
 

@@ -1,33 +1,58 @@
-import { lazy, StrictMode, Suspense } from "react";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { createBrowserRouter, type RouteObject } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource/space-mono/latin-400.css";
 import "@fontsource-variable/caveat";
 import "./styles/index.css";
-import { createRoot } from "react-dom/client";
 
 const root = document.getElementById("root");
 if (!root) {
   throw new Error("ProBu could not find its root element.");
 }
 
-const Gallery =
-  import.meta.env.DEV &&
-  window.location.pathname.replace(/\/$/, "") === "/dev/design-system"
-    ? lazy(() => import("./features/design-gallery/gallery"))
-    : null;
+async function appRoutes(): Promise<RouteObject[]> {
+  if (import.meta.env.DEV) {
+    const [{ createWorkspaceRoutes }, { loadFixtureWorkspace }] =
+      await Promise.all([
+        import("./features/workspace/workspace-routes"),
+        import("./features/workspace/workspace-fixtures"),
+      ]);
 
-createRoot(root).render(
-  <StrictMode>
-    {Gallery ? (
-      <Suspense
-        fallback={<main aria-busy="true">Loading design gallery…</main>}
-      >
-        <Gallery />
-      </Suspense>
-    ) : (
-      <main>
-        <h1>ProBu</h1>
-      </main>
-    )}
-  </StrictMode>,
-);
+    return [
+      {
+        path: "/dev/design-system",
+        lazy: async () => ({
+          Component: (await import("./features/design-gallery/gallery"))
+            .default,
+        }),
+        HydrateFallback: () => (
+          <main aria-busy="true">Loading design gallery…</main>
+        ),
+      },
+      ...createWorkspaceRoutes(loadFixtureWorkspace),
+    ];
+  }
+
+  return [
+    {
+      path: "*",
+      element: (
+        <main>
+          <h1>ProBu</h1>
+        </main>
+      ),
+    },
+  ];
+}
+
+const app = createRoot(root);
+void appRoutes().then((routes) => {
+  const router = createBrowserRouter(routes);
+  app.render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  );
+});
