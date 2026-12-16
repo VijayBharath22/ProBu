@@ -2,12 +2,13 @@
 
 ProBu (Project Buddy) is a project workspace for small developer teams and their
 coding agents. This repository currently provides a local React placeholder and
-an Express health endpoint.
+an Express health endpoint, plus a light design system gallery for development.
 
 ## Get started
 
-Use Node.js `26.15.0` and pnpm `12.29.0`, as pinned in
+Use Node.js 26 LTS and pnpm `12.29.0`, as specified in
 [`.node-version`](.node-version) and [`package.json`](package.json).
+Use the latest available Node 26 release for security fixes.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -17,12 +18,29 @@ pnpm dev
 - Open the web app at <http://127.0.0.1:5173>.
 - Check the API with `curl -fsS http://127.0.0.1:3000/health`. It returns
   `{"status":"ok"}`.
+- Check the frontend's development proxy with
+  `curl -fsS http://127.0.0.1:5173/health`. It forwards to the API and returns
+  the same response.
 - Restart `pnpm dev` after editing the shared contracts so their output is rebuilt.
 
 The API works with the default port of `3000`. To override it, set `PORT` in the
 shell or copy [`apps/api/.env.example`](apps/api/.env.example) to `apps/api/.env` and
 edit it. Shell values take precedence. Both development servers listen on
 loopback. Local env files are ignored by Git.
+
+## Design system
+
+Open the [development gallery](http://127.0.0.1:5173/dev/design-system)
+after starting Vite with `pnpm dev` or `pnpm --filter @probu/web dev`. It shows
+the light theme, reusable components and interactive examples backed by local
+fixtures. The production build excludes the gallery module and its fixtures.
+
+Tokens live in [`apps/web/src/styles/tokens.css`](apps/web/src/styles/tokens.css).
+The shared UI source is under [`apps/web/src/components/ui/`](apps/web/src/components/ui/).
+The components and ink code adapt the MIT-licensed
+[Looseleaf source at `4bdb647`](https://github.com/kevintngo/looseleaf/tree/4bdb647940e2fefb3cebb394f3bad25c766a27d2).
+See the [Looseleaf notice](apps/web/LOOSELEAF-LICENSE.txt) and the
+[bundled font licenses](apps/web/public/licenses/).
 
 ## Commands
 

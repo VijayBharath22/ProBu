@@ -2,7 +2,7 @@
 
 Status: review
 
-<!-- review → approved → done; dropped if cancelled. Only the user approves. A review plan does not authorize application code. -->
+<!-- Index this numbered plan in prompts/README.md when created. Update the plan and index from review to approved when the user approves, then update both at close-out. Use dropped for cancelled or superseded plans. A review plan does not authorize application code. -->
 
 **Request:** Original user request (verbatim, excluding secrets).
 
@@ -38,7 +38,7 @@ New dependencies/services, why existing tools are insufficient, any real externa
 - [ ] 1. … (check: …)
 - [ ] 2. … (check: …)
 
-Keep steps focused and independently verifiable. List expected files/modules to create or change; revise the list if implementation reveals a justified deviation.
+Keep steps focused and independently verifiable. Tick a step when the work is complete and its relevant checks pass. List expected files and modules to create or change. Revise the list if implementation reveals a justified deviation.
 
 ## Acceptance and verification
 
@@ -53,13 +53,14 @@ List remaining assumptions, limitations and any untested compatibility or behavi
 
 ## Result (close-out)
 
-- Outcome and changed files:
-- Deviations from plan and reasons:
-- Verification actually run (pass/fail/not run, evidence):
-- Remaining limitations, cost and user actions:
+- Actual outcome and changed files
+- Deviations from the plan and reasons
+- Verification results with pass, fail or not-run status and evidence for checks performed
+- Remaining limitations, actual external costs and actions requiring the user
+- User acceptance still pending, if applicable
 
-Mark done only when acceptance criteria are satisfied or remaining limitations explicitly accepted. Update the plans index.
+Mark done only when acceptance criteria are satisfied or the user expressly accepts remaining limitations. Update the plans index at close-out. Update the living roadmap when a meaningful milestone or development priority changes. Use the implementation reporting headings in AGENTS.md for the user-facing report.
 
 ## What we learned
 
-Brief lasting engineering lesson if useful. Propose updates to AGENTS.md or specifications only for enduring decisions, actual commands or discovered gotchas.
+Record important lessons learned. Propose AGENTS.md updates for lasting architectural decisions, useful commands or important implementation lessons. Prefer replacing stale guidance to adding instructions.

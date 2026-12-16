@@ -20,7 +20,6 @@ Move items between sections when priorities or prerequisites materially change. 
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Light design system | Actual approved reference boards, Looseleaf, Tailwind v4, Radix/shadcn as needed, semantic tokens and licensed fonts/icons. Save references under `docs/design/`; no generic glass or unnecessary assets. | Dev-only gallery, screenshot comparisons at 1440px and 390px, accessible states and reusable primitives. |
 | Workspace shell and representative pages | React Router Data Mode; Zustand, dnd-kit, resizable panels, date-fns/Intl and React DayPicker only where needed. Project switcher, navigation, account area, overview/Project Pulse, tasks/detail and chat UI; labeled replaceable fixtures. | Navigation and representative interactions work; responsive, loading/empty/error states inspected; no claims of real data. |
 
 Other UI pages can be built early if requested. Do not mock every module before making a real feature work, or install future dependencies unnecessarily.
@@ -76,13 +75,15 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 - [x] Initial AGENTS.md, planning template and plan index prepared.
 - [x] Flexible roadmap prepared.
 
-The visual foundation milestone still requires the light design system, component gallery and representative screens.
+- [x] Light design tokens, reusable primitives, and the development gallery. [Implementation and screenshot verification](../../prompts/02-initial-design-system.md)
+
+The visual foundation milestone still requires the workspace shell and representative screens. The initial design system is accepted. Defer further refinement of styling, typography, colors and motion until those pages can be evaluated together. Use shared semantic tokens and component variants as the pages are built.
 
 ## Key milestones
 
 | Milestone | Exit condition | Status |
 |---|---|---|
-| Visual foundation | Dev shell, light tokens/gallery and representative fixture-based UI verified. | Not started |
+| Visual foundation | Dev shell, light tokens/gallery and representative fixture-based UI verified. | In progress |
 | First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | Not started |
 | Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | Not started |
 | Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |

@@ -42,6 +42,7 @@ Apply these rules to REST, MCP, internal AI, storage, realtime, search, indexing
 
 - Follow the approved Looseleaf paper/notebook visual identity: light theme first, cream paper, mint/teal surroundings, ink, restrained orange/red actions, yellow active and purple AI accents. Avoid generic glass effects and repetitive boxed layouts.
 - Use Tailwind v4, semantic CSS tokens, approved primitives and reusable components. Match actual reference images; do not invent assets or use unrelated UI systems. Keep dark theme refinement for later.
+- Define shared colors, typography, spacing, surface effects and motion in semantic tokens and reusable components. Use those tokens and component variants across pages so visual refinements can be made centrally.
 - Build the development-only component gallery before representative pages. Sample data must be explicitly development-only, behind a replaceable data layer; no fake production results.
 - Check desktop (1440px) and mobile (390px) for affected layouts, plus loading/empty/error states, keyboard access, focus, contrast and reduced motion when applicable. Use browser screenshots and fix meaningful differences.
 
@@ -50,11 +51,13 @@ Apply these rules to REST, MCP, internal AI, storage, realtime, search, indexing
 - The user’s current prompt defines the task. Read the relevant roadmap items for context, not as instructions to execute phases or unrelated features. Follow approved requirements, stack and privacy invariants; flag conflicts and missing prerequisites before implementing.
 - The roadmap may change as the product evolves. When a substantial priority, dependency or milestone changes, record the agreed change and reason in the roadmap and move affected items between sections. Mark work completed only with evidence. Minor changes need no roadmap edit. Never silently remove approved features or change architectural rules.
 
-- Small low-risk changes: implement directly when requested, inspect and run relevant checks. No formal plan for typos or minor styling.
+- Small, low-risk changes can be implemented directly when requested. Inspect the affected files and run relevant checks. A formal plan is unnecessary.
 - Substantial features: inspect relevant code/docs, ask only consequential questions, choose and state minor defaults, write a self-contained numbered plan using `prompts/TEMPLATE.md`, index it in `prompts/README.md`, and stop for approval before application code. Only the user approves. Planning requests are not permission to implement.
+- When the user approves the plan, update its status to `approved` in the plan and index. Tick each implementation step when the work is complete and its relevant checks pass.
 - Sensitive features (auth, permissions, vault, schema/migrations, archives, AI retrieval): explicitly plan failure and access cases, then verify them before real use. Ask before unapproved dependency/service additions, schema changes, destructive actions, data resets, deployments or spending.
 - Build only approved scope, in small verifiable steps. Use fresh sessions or independent review when helpful, not mandatory. Keep Git history; do not overwrite unrelated changes. Use lightweight GitHub Flow and Conventional Commits when useful.
-- Close substantial plans with results, deviations, checks and lessons; update the index. Propose lasting changes to these instructions and update approved docs with user agreement. Delete stale rules instead of accumulating contradictions.
+- At close-out, record actual results, verification evidence, deviations, remaining limitations and lessons learned in the plan. Update the plan status and index. Distinguish implementation completion from pending user acceptance.
+- Propose updates to these instructions when a lasting architectural decision, useful command or important implementation lesson is discovered. Update approved docs with user agreement and replace stale guidance to keep these instructions concise.
 
 ## Commands and verification
 
@@ -68,4 +71,16 @@ No application commands are implemented at this point. During initialization, ad
 
 ## Reporting
 
-Keep completion reports short: outcome and relevant files, checks actually run and their results, important defaults/deviations/risks, real external cost if any, and simple user verification steps. A substantial feature is done only when approved criteria are met or remaining limitations are explicitly accepted by the user.
+After every implementation or code change, use the headings below in order. Omit irrelevant or empty sections and keep the report proportionate to the change.
+
+- **Done** describes what was implemented and identifies any pending user acceptance.
+- **Files changed** lists important files and their purpose.
+- **Verified** lists relevant checks as pass, fail or not run, with concise evidence for checks actually performed. Claim a pass only after running the check.
+- **Design** records important engineering decisions and affected architectural invariants.
+- **You need to** lists actions that require the user's involvement.
+- **Test it yourself** gives simple numbered steps and expected results.
+- **Spent** reports actual external API or service costs when applicable.
+- **Notes** records deviations, limitations, unresolved issues and suggested next steps.
+- **Plan status** states whether the implementation plan, checklist and index have been updated, when applicable.
+
+Mark a substantial feature done only when approved criteria are met or the user explicitly accepts remaining limitations.

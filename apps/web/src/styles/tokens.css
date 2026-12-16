@@ -1,0 +1,101 @@
+:root {
+  color-scheme: light;
+
+  --desk: #9cc5b9;
+  --paper: #f6efdc;
+  --paper-alt: #efe6cf;
+  --paper-card: #fffdf3;
+  --ink: #283a34;
+  --ink-muted: #57685f;
+  --rule: color-mix(in srgb, var(--ink) 22%, transparent);
+
+  --action-swatch: #d9623b;
+  --action: #b94523;
+  --action-edge: #88351f;
+  --on-action: var(--paper-card);
+  --highlight: #f6d860;
+  --ai: #6f55d6;
+  --on-ai: var(--paper-card);
+  --success: #327451;
+  --info: #315fb6;
+  --warning: #795900;
+  --danger: #ab3924;
+  --danger-wash: color-mix(in srgb, var(--danger) 6%, var(--paper-card));
+
+  --note-yellow: #fbe88f;
+  --note-mint: #cfe8d8;
+  --note-lilac: #dbd0f2;
+  --note-peach: #f6c8b6;
+  --note-blue: #cfe1f5;
+
+  --type-ui: "Space Grotesk Variable", system-ui, sans-serif;
+  --type-mono: "Space Mono", ui-monospace, monospace;
+  --type-note: "Caveat Variable", cursive;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --control-border: 1.5px;
+  --control-radius: 6px;
+  --paper-radius: 5px;
+  --pill-radius: 4px;
+  --bubble-radius: 16px;
+  --control-edge: 2px;
+  --paper-shadow: 0 2px 3px rgb(36 55 48 / 12%), 0 5px 10px rgb(36 55 48 / 12%);
+  --lifted-shadow:
+    0 3px 4px rgb(36 55 48 / 15%), 0 9px 16px rgb(36 55 48 / 18%);
+  --paper-grain: var(--ll-tex-fibre, none);
+  --paper-grain-size: 240px;
+  --paper-grain-opacity: 0.14;
+  --focus-width: 3px;
+  --focus-color: var(--info);
+  --hover-wash: color-mix(in srgb, var(--highlight) 25%, var(--paper-card));
+  --disabled-opacity: 0.4;
+  --state-duration: 150ms;
+  --overlay: color-mix(in srgb, var(--ink) 34%, transparent);
+
+  --ll-desk: var(--desk);
+  --ll-paper: var(--paper);
+  --ll-paper-shade: var(--paper-alt);
+  --ll-slip: var(--paper-card);
+  --ll-card: var(--paper-card);
+  --ll-graph: var(--paper);
+  --ll-pad: var(--paper);
+  --ll-ink: var(--ink);
+  --ll-ink-soft: var(--ink-muted);
+  --ll-ink-muted: var(--ink-muted);
+  --ll-pencil-text: var(--ink-muted);
+  --ll-pencil-mark: var(--rule);
+  --ll-rule-blue: var(--rule);
+  --ll-pad-rule: var(--rule);
+  --ll-check-rule: var(--rule);
+  --ll-rule-red: color-mix(in srgb, var(--action-swatch) 52%, transparent);
+  --ll-marker: var(--action);
+  --ll-red: var(--danger);
+  --ll-green: var(--success);
+  --ll-ink-you: var(--info);
+  --ll-orange-text: var(--action);
+  --ll-hi: var(--highlight);
+  --ll-grape: var(--ai);
+  --ll-focus: var(--focus-color);
+  --ll-input-ink: var(--ink);
+  --ll-sticky-yellow: var(--note-yellow);
+  --ll-sticky-green: var(--note-mint);
+  --ll-sticky-pink: var(--note-lilac);
+  --ll-sticky-orange: var(--note-peach);
+  --ll-sticky-blue: var(--note-blue);
+  --ll-shadow-paper: var(--paper-shadow);
+  --ll-shadow-sticky: var(--paper-shadow);
+  --ll-shadow-lift: var(--lifted-shadow);
+  --ll-sheet-radius: var(--paper-radius);
+  --ll-tilt-max: 0.5deg;
+  --ll-misreg-k: 0;
+  --ll-wobble: 0.45;
+  --ll-overlay-dim: var(--overlay);
+  --primary-foreground: var(--on-action);
+  --radius: var(--control-radius);
+}

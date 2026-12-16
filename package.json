@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": "26.15.0"
+    "node": "26.x"
   },
   "scripts": {
     "dev": "pnpm --filter @probu/contracts build && pnpm --filter './apps/*' --parallel run dev",

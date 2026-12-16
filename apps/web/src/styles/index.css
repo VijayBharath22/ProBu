@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "./looseleaf.css";
+@import "./tokens.css";
+@import "./components.css";
+
+@layer base {
+  body {
+    background: var(--desk);
+    color: var(--ink);
+    font-family: var(--type-ui);
+  }
+
+  ::selection {
+    background: var(--highlight);
+    color: var(--ink);
+  }
+}
