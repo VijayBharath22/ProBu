@@ -9,6 +9,7 @@ import {
   projectPath,
   type WorkspaceProject,
 } from "../workspace/workspace-model";
+import { taskPath } from "../tasks/task-model";
 import type { OverviewData, OverviewMember } from "./overview-model";
 
 export function formatDate(date: string, options: Intl.DateTimeFormatOptions) {
@@ -78,7 +79,12 @@ export function TaskSheet({
                   name={task.status === "done" ? "square-check" : "square"}
                   size={17}
                 />
-                <span className="overview-task-title">{task.title}</span>
+                <Link
+                  className="overview-task-title overview-activity-link"
+                  to={taskPath(project, task.id)}
+                >
+                  {task.title}
+                </Link>
                 {task.status === "done" ? (
                   <>
                     <span className="sr-only">Done</span>

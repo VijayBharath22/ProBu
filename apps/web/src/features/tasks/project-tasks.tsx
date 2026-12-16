@@ -1,0 +1,460 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Link,
+  useLoaderData,
+  useLocation,
+  useOutletContext,
+  useParams,
+  useRevalidator,
+  useSearchParams,
+} from "react-router";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { Input } from "@/components/ui/input";
+import { Paper } from "@/components/ui/paper";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ProjectWorkspaceData } from "../workspace/workspace-model";
+import { TaskBoard, TaskList } from "./task-board";
+import { TaskDetail } from "./task-detail";
+import { TaskForm } from "./task-form";
+import {
+  priorities,
+  statuses,
+  taskPath,
+  type Task,
+  type TaskProject,
+  type TaskStatus,
+} from "./task-model";
+import { statusLabels } from "./task-parts";
+import type { TaskPreview } from "./task-preview";
+import "./tasks.css";
+
+export function TasksLoading() {
+  return (
+    <Paper
+      as="section"
+      edge="cut"
+      tilt={false}
+      className="workspace-page task-loading"
+      aria-busy="true"
+    >
+      <h1>Loading tasks…</h1>
+      <Skeleton className="h-4 w-2/3" />
+      <Skeleton className="mt-3 h-12 w-full" />
+    </Paper>
+  );
+}
+
+export function TasksError() {
+  const { project } = useOutletContext<ProjectWorkspaceData>();
+  const revalidator = useRevalidator();
+  return (
+    <Paper
+      as="section"
+      edge="cut"
+      tilt={false}
+      className="workspace-page"
+      aria-busy={revalidator.state !== "idle" || undefined}
+    >
+      <h1>Tasks unavailable</h1>
+      <p>The task preview could not be loaded.</p>
+      <div className="workspace-page-note task-form-actions">
+        <Button
+          size="sm"
+          onClick={() => void revalidator.revalidate()}
+          disabled={revalidator.state !== "idle"}
+        >
+          {revalidator.state === "idle" ? "Try again" : "Retrying…"}
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <Link to={taskPath(project)}>Tasks</Link>
+        </Button>
+      </div>
+    </Paper>
+  );
+}
+
+export function ProjectTasks({ preview }: { preview: TaskPreview }) {
+  const { project } = useOutletContext<ProjectWorkspaceData>();
+  const source = useLoaderData() as TaskProject | null;
+  const { taskId } = useParams();
+  if (!source)
+    return (
+      <Paper as="section" edge="cut" tilt={false} className="workspace-page">
+        <h1>No task preview available</h1>
+        <p>{project.name} has no task data to load.</p>
+      </Paper>
+    );
+  return (
+    <TaskWorkspace
+      key={project.slug}
+      source={source}
+      preview={preview}
+      taskId={taskId}
+    />
+  );
+}
+
+function TaskWorkspace({
+  source,
+  preview,
+  taskId,
+}: {
+  source: TaskProject;
+  preview: TaskPreview;
+  taskId?: string;
+}) {
+  const { project } = useOutletContext<ProjectWorkspaceData>();
+  const location = useLocation();
+  const [query, setQuery] = useSearchParams();
+  const tasks = useSyncExternalStore(
+    preview.subscribe,
+    () => preview.get(project.slug) ?? source.tasks,
+  );
+  const [editor, setEditor] = useState<{
+    status: TaskStatus;
+    task?: Task;
+    path: string;
+  }>();
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [created, setCreated] = useState<string>();
+  const trigger = useRef<HTMLElement | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (taskId) return;
+    const focusSearch = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        event.key !== "/" ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        target?.closest(
+          "input, textarea, select, [contenteditable], [role=dialog]",
+        )
+      )
+        return;
+      event.preventDefault();
+      search.current?.focus();
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, [taskId]);
+
+  const href = (id?: string) => taskPath(project, id) + location.search;
+  const { commit } = preview;
+  const move = (id: string, status: TaskStatus) => {
+    commit(project.slug, source, { type: "move", id, status });
+  };
+  const open = (
+    status: TaskStatus,
+    opener: HTMLElement | null,
+    task?: Task,
+  ) => {
+    trigger.current = opener;
+    setEditor({ status, task, path: location.pathname });
+  };
+  const setControl = (key: string, value: string) => {
+    const next = new URLSearchParams(query);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setQuery(next, {
+      replace: true,
+      preventScrollReset: true,
+      flushSync: true,
+    });
+  };
+  const task = tasks.find(({ id }) => id === taskId);
+  const list = query.get("view") === "list";
+  const scope = query.get("scope") ?? "";
+  const term = query.get("q") ?? "";
+  const statusFilter = query.get("status") ?? "";
+  const priorityFilter = query.get("priority") ?? "";
+  const assigneeFilter = query.get("assignee") ?? "";
+  const filters =
+    Number(Boolean(statusFilter)) +
+    Number(Boolean(priorityFilter)) +
+    Number(Boolean(assigneeFilter));
+  const my = tasks.filter(({ assignee }) => assignee === source.viewer).length;
+  const blocked = tasks.filter((item) => item.blocked).length;
+  const searchTerm = term.trim().toLowerCase();
+  const visible = tasks.filter(
+    (item) =>
+      (scope !== "my" || item.assignee === source.viewer) &&
+      (scope !== "blocked" || item.blocked) &&
+      (!statusFilter || item.status === statusFilter) &&
+      (!priorityFilter || item.priority === priorityFilter) &&
+      (!assigneeFilter || (item.assignee || "unassigned") === assigneeFilter) &&
+      (!searchTerm ||
+        (item.id + " " + item.title).toLowerCase().includes(searchTerm)),
+  );
+
+  function clearFilters() {
+    setQuery(list ? { view: "list" } : {}, { replace: true, flushSync: true });
+  }
+
+  if (taskId && !task)
+    return (
+      <Paper as="section" edge="cut" tilt={false} className="workspace-page">
+        <h1>Task not found</h1>
+        <p>This task could not be opened in {project.name}.</p>
+        <Button
+          asChild
+          size="sm"
+          variant="outline"
+          className="workspace-return"
+        >
+          <Link to={href()}>Back to Tasks</Link>
+        </Button>
+      </Paper>
+    );
+
+  return (
+    <>
+      {task ? (
+        <TaskDetail
+          key={task.id}
+          task={task}
+          data={source}
+          tasks={tasks}
+          project={project}
+          href={href}
+          canonical={taskPath(project, task.id)}
+          edit={(opener) => open(task.status, opener, task)}
+          update={(fields) => {
+            if (fields.status) move(task.id, fields.status);
+            else
+              commit(project.slug, source, {
+                type: "edit",
+                id: task.id,
+                fields: { ...task, ...fields },
+              });
+          }}
+          add={(type, text) => {
+            commit(project.slug, source, { type, id: task.id, text });
+          }}
+          toggle={(subtask, done) => {
+            commit(project.slug, source, {
+              type: "toggle",
+              id: task.id,
+              subtask,
+              done,
+            });
+          }}
+        />
+      ) : (
+        <div className="task-home">
+          <Paper as="header" edge="cut" tilt={false} className="task-toolbar">
+            <div className="task-toolbar-heading">
+              <p className="workspace-caption">{project.name} / Tasks</p>
+              <h1>Tasks</h1>
+            </div>
+            <div className="task-segment" role="group" aria-label="Task view">
+              <Button
+                size="sm"
+                variant={list ? "outline" : "highlight"}
+                aria-pressed={!list}
+                onClick={() => setControl("view", "")}
+              >
+                <Icon name="layout-dashboard" size={15} />
+                Board
+              </Button>
+              <Button
+                size="sm"
+                variant={list ? "highlight" : "outline"}
+                aria-pressed={list}
+                onClick={() => setControl("view", "list")}
+              >
+                <Icon name="list" size={15} />
+                List
+              </Button>
+            </div>
+            <div
+              className="task-filters"
+              role="group"
+              aria-label="Task filters"
+            >
+              <Button
+                size="sm"
+                variant={!scope ? "highlight" : "outline"}
+                aria-pressed={!scope}
+                onClick={() => setControl("scope", "")}
+              >
+                All tasks · {tasks.length}
+              </Button>
+              <Button
+                size="sm"
+                variant={scope === "my" ? "highlight" : "outline"}
+                aria-pressed={scope === "my"}
+                onClick={() => setControl("scope", "my")}
+              >
+                My tasks · {my}
+              </Button>
+              <Button
+                size="sm"
+                variant={scope === "blocked" ? "highlight" : "outline"}
+                aria-pressed={scope === "blocked"}
+                onClick={() => setControl("scope", "blocked")}
+              >
+                <Icon name="ban" size={14} />
+                Blocked · {blocked}
+              </Button>
+              <Button
+                size="sm"
+                variant={filters ? "highlight" : "outline"}
+                aria-expanded={filterOpen}
+                aria-controls="task-filter-fields"
+                onClick={() => setFilterOpen(!filterOpen)}
+              >
+                <Icon name="sliders-horizontal" size={14} />
+                Filter{filters ? " · " + filters : ""}
+              </Button>
+            </div>
+            <div className="task-toolbar-end">
+              <div className="task-search">
+                <Icon name="search" size={16} />
+                <Input
+                  ref={search}
+                  aria-label="Search tasks"
+                  placeholder="Search tasks…"
+                  type="search"
+                  value={term}
+                  onChange={(event) =>
+                    setControl("q", event.currentTarget.value)
+                  }
+                />
+              </div>
+              <Button
+                size="sm"
+                onClick={(event) => open("to do", event.currentTarget)}
+              >
+                <Icon name="plus" size={16} /> New task
+              </Button>
+            </div>
+            <div
+              id="task-filter-fields"
+              className="task-filter-fields"
+              hidden={!filterOpen}
+            >
+              <label>
+                Status
+                <select
+                  value={statusFilter}
+                  onChange={(event) =>
+                    setControl("status", event.currentTarget.value)
+                  }
+                >
+                  <option value="">Any status</option>
+                  {statuses.map((item) => (
+                    <option key={item} value={item}>
+                      {statusLabels[item]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Priority
+                <select
+                  value={priorityFilter}
+                  onChange={(event) =>
+                    setControl("priority", event.currentTarget.value)
+                  }
+                >
+                  <option value="">Any priority</option>
+                  {priorities.map((item) => (
+                    <option key={item} value={item}>
+                      {item.charAt(0).toUpperCase() + item.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Assignee
+                <select
+                  value={assigneeFilter}
+                  onChange={(event) =>
+                    setControl("assignee", event.currentTarget.value)
+                  }
+                >
+                  <option value="">Anyone</option>
+                  <option value="unassigned">Unassigned</option>
+                  {source.members.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button size="sm" variant="ghost" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </div>
+          </Paper>
+          {!visible.length && (
+            <Paper edge="cut" tilt={false} className="task-empty" role="status">
+              <strong>
+                {tasks.length
+                  ? "No tasks match these filters."
+                  : "No tasks yet."}
+              </strong>
+              {tasks.length ? (
+                <Button size="sm" variant="outline" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={(event) => open("to do", event.currentTarget)}
+                >
+                  Create the first task
+                </Button>
+              )}
+            </Paper>
+          )}
+          {list ? (
+            <TaskList tasks={visible} data={source} href={href} move={move} />
+          ) : (
+            <TaskBoard
+              tasks={visible}
+              data={source}
+              href={href}
+              move={move}
+              create={(status, opener) => open(status, opener)}
+            />
+          )}
+          {created && (
+            <p className="task-created" role="status">
+              Task created · <Link to={href(created)}>{created}</Link>
+            </p>
+          )}
+          <p className="task-preview-label">
+            Local preview · changes reset on reload
+          </p>
+        </div>
+      )}
+      {editor?.path === location.pathname && (
+        <TaskForm
+          task={editor.task}
+          status={editor.status}
+          data={source}
+          close={() => setEditor(undefined)}
+          restoreFocus={() => trigger.current?.focus()}
+          save={(fields) => {
+            if (editor.task)
+              commit(project.slug, source, {
+                type: "edit",
+                id: editor.task.id,
+                fields,
+              });
+            else
+              setCreated(
+                commit(project.slug, source, { type: "create", fields }),
+              );
+            setEditor(undefined);
+          }}
+        />
+      )}
+    </>
+  );
+}

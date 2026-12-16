@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Link,
+  matchPath,
   Outlet,
   useLocation,
   useMatches,
@@ -20,6 +21,7 @@ import { projectPath, type WorkspaceModule } from "./workspace-model";
 import type { ProjectWorkspaceData } from "./workspace-model";
 import { deskBackground } from "@/lib/ink/textures";
 import { WorkspaceSidebar } from "./workspace-sidebar";
+import { TasksLoading } from "../tasks/project-tasks";
 import "./workspace.css";
 
 const mobileQuery = "(width < 48rem)";
@@ -41,6 +43,15 @@ export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
   const { pathname, key } = useLocation();
   const matches = useMatches();
   const navigation = useNavigation();
+  const pendingPath = navigation.location?.pathname;
+  const loadingTasks =
+    pendingPath &&
+    pendingPath !== pathname &&
+    matchPath("/projects/:projectSlug/tasks/:taskId?", pendingPath) &&
+    !matchPath(
+      "/projects/" + encodeURIComponent(project.slug) + "/tasks/:taskId?",
+      pathname,
+    );
   const module = (
     matches.at(-1)?.handle as { workspaceModule?: WorkspaceModule } | undefined
   )?.workspaceModule;
@@ -209,7 +220,7 @@ export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
           aria-busy={navigation.state === "loading" || undefined}
           ref={mainRef}
         >
-          <Outlet context={data} />
+          {loadingTasks ? <TasksLoading /> : <Outlet context={data} />}
         </main>
       </div>
     </TooltipProvider>

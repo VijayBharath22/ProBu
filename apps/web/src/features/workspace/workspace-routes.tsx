@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Paper } from "@/components/ui/paper";
 import { OverviewNotice, ProjectOverview } from "../overview/project-overview";
 import type { OverviewSource } from "../overview/overview-model";
+import { ProjectTasks, TasksError, TasksLoading } from "../tasks/project-tasks";
+import { createTaskPreview } from "../tasks/task-preview";
+import type { TaskSource } from "../tasks/task-model";
 import { WorkspaceLayout } from "./workspace-layout";
 import {
   projectPath,
@@ -107,7 +110,9 @@ function ProjectRoute() {
 export function createWorkspaceRoutes(
   loadWorkspace: WorkspaceSource,
   loadOverview: OverviewSource,
+  loadTasks: TaskSource,
 ): RouteObject[] {
+  const taskPreview = createTaskPreview();
   return [
     {
       path: "/",
@@ -149,7 +154,7 @@ export function createWorkspaceRoutes(
       children: [
         { index: true, loader: () => redirect("overview") },
         ...workspaceModules.map((module): RouteObject => ({
-          path: module.slug,
+          path: module.slug === "tasks" ? "tasks/:taskId?" : module.slug,
           handle: { workspaceModule: module },
           ...(module.slug === "overview"
             ? {
@@ -160,7 +165,27 @@ export function createWorkspaceRoutes(
                 Component: ProjectOverview,
                 errorElement: <OverviewNotice unavailable />,
               }
-            : { element: <Destination module={module} /> }),
+            : module.slug === "tasks"
+              ? {
+                  loader: ({ params, request }) =>
+                    params.projectSlug
+                      ? loadTasks(params.projectSlug, request)
+                      : null,
+                  shouldRevalidate: ({
+                    currentParams,
+                    nextParams,
+                    currentUrl,
+                    nextUrl,
+                    defaultShouldRevalidate,
+                  }) =>
+                    currentParams.projectSlug !== nextParams.projectSlug ||
+                    (currentUrl.href === nextUrl.href &&
+                      defaultShouldRevalidate),
+                  HydrateFallback: TasksLoading,
+                  element: <ProjectTasks preview={taskPreview} />,
+                  errorElement: <TasksError />,
+                }
+              : { element: <Destination module={module} /> }),
         })),
         { path: "account", element: <Destination /> },
         { path: "*", Component: MissingModule },

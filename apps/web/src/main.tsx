@@ -18,10 +18,12 @@ async function appRoutes(): Promise<RouteObject[]> {
       { createWorkspaceRoutes },
       { loadFixtureWorkspace },
       { loadFixtureOverview },
+      { loadFixtureTasks },
     ] = await Promise.all([
       import("./features/workspace/workspace-routes"),
       import("./features/workspace/workspace-fixtures"),
       import("./features/overview/overview-fixtures"),
+      import("./features/tasks/task-fixtures"),
     ]);
 
     return [
@@ -35,7 +37,11 @@ async function appRoutes(): Promise<RouteObject[]> {
           <main aria-busy="true">Loading design gallery…</main>
         ),
       },
-      ...createWorkspaceRoutes(loadFixtureWorkspace, loadFixtureOverview),
+      ...createWorkspaceRoutes(
+        loadFixtureWorkspace,
+        loadFixtureOverview,
+        loadFixtureTasks,
+      ),
     ];
   }
 

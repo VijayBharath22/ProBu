@@ -16,6 +16,8 @@ import {
 } from "./overview-sections";
 import "./overview.css";
 
+import { taskPath } from "../tasks/task-model";
+
 const resourceIcons = {
   repository: "code",
   archive: "archive",
@@ -177,7 +179,11 @@ export function ProjectOverview() {
                               {module ? (
                                 <Link
                                   className="overview-activity-link"
-                                  to={projectPath(project, module)}
+                                  to={
+                                    module === "tasks"
+                                      ? taskPath(project, subject)
+                                      : projectPath(project, module)
+                                  }
                                 >
                                   {subject}
                                 </Link>
