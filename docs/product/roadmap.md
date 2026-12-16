@@ -20,7 +20,6 @@ Move items between sections when priorities or prerequisites materially change. 
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Minimal working repository | pnpm native workspaces (`apps/web`, `apps/api`, `packages/contracts`), pinned compatible Node LTS, strict TypeScript, React/Vite, Express 5, tsx, ESLint and Prettier; Zod when boundaries appear. Add README, root scripts, Git ignore and env placeholders. | Web and API start, health endpoint works, lint/typecheck/build pass. |
 | Light design system | Actual approved reference boards, Looseleaf, Tailwind v4, Radix/shadcn as needed, semantic tokens and licensed fonts/icons. Save references under `docs/design/`; no generic glass or unnecessary assets. | Dev-only gallery, screenshot comparisons at 1440px and 390px, accessible states and reusable primitives. |
 | Workspace shell and representative pages | React Router Data Mode; Zustand, dnd-kit, resizable panels, date-fns/Intl and React DayPicker only where needed. Project switcher, navigation, account area, overview/Project Pulse, tasks/detail and chat UI; labeled replaceable fixtures. | Navigation and representative interactions work; responsive, loading/empty/error states inspected; no claims of real data. |
 
@@ -71,12 +70,13 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 
 ## Completed
 
+- [x] Minimal working repository. The pinned toolchain passed a clean frozen install, lint, formatting, typecheck and build. Both apps started and the health endpoint worked in development and from compiled output. [Initialization plan and verification](../../prompts/01-initialize-workspace.md)
 - [x] Seven technology discussions and revised product-first technology specification.
 - [x] Product requirements specification.
 - [x] Initial AGENTS.md, planning template and plan index prepared.
 - [x] Flexible roadmap prepared.
 
-These are documentation milestones only. Repository initialization, actual application code, dependency installation, deployment and functional verification have not been completed or claimed here. Design references exist; placing them in the repository and implementing the design system remain open.
+The visual foundation milestone still requires the light design system, component gallery and representative screens.
 
 ## Key milestones
 

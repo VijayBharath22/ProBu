@@ -6,8 +6,7 @@ Use [TEMPLATE.md](TEMPLATE.md) to create `NN-feature-name.md` with a unique incr
 
 | # | Plan | Status | Roadmap phase |
 |---|---|---|---|
-
-No implementation plans have been created yet.
+| 01 | [Initialize the ProBu workspace](01-initialize-workspace.md) | done | Now · Visual foundation |
 
 ## Status and workflow
 
