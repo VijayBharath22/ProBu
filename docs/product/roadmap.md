@@ -1,0 +1,109 @@
+# ProBu — Living Roadmap
+
+**Destination:** `docs/product/roadmap.md`  
+**Updated:** 2026-12-16  
+**Status:** Advisory priorities, not an implementation instruction or fixed schedule.  
+**Companion documents:** [Product requirements](requirements.md) · [Technology specification](../architecture/tech-stack.md) · [Agent instructions](../../AGENTS.md)
+
+## How to use this roadmap
+
+This is a shared guide for the developer and coding agents to understand what is done, what is worth building next and what depends on other work. The user's current prompt defines the task. Do not implement a roadmap item just because it is listed here. The approved requirements, technology decisions and privacy invariants still apply; raise conflicts before changing them.
+
+- **Now:** immediate priorities, not necessarily in progress or authorized to implement.
+- **Next:** the shortest useful path toward a working collaboration slice.
+- **Later:** retained product scope and improvements, not a promise of dates or a strict sequence.
+- **Completed:** verified work; distinguish documentation, mock UI and functional features.
+
+Move items between sections when priorities or prerequisites materially change. Split or combine work as useful; update milestone status only with evidence. Record significant sequencing changes and their reason in the short change log below; do not rewrite the roadmap for every small fix. Changes to approved scope, stack or security rules need user approval and corresponding specification updates. For substantial features, use the plan template when appropriate; for small changes, implement and verify directly. AdMuse is inspiration only.
+
+## Now — Establish the visual foundation
+
+| Work | Dependencies / important constraints | Completion evidence |
+|---|---|---|
+| Minimal working repository | pnpm native workspaces (`apps/web`, `apps/api`, `packages/contracts`), pinned compatible Node LTS, strict TypeScript, React/Vite, Express 5, tsx, ESLint and Prettier; Zod when boundaries appear. Add README, root scripts, Git ignore and env placeholders. | Web and API start, health endpoint works, lint/typecheck/build pass. |
+| Light design system | Actual approved reference boards, Looseleaf, Tailwind v4, Radix/shadcn as needed, semantic tokens and licensed fonts/icons. Save references under `docs/design/`; no generic glass or unnecessary assets. | Dev-only gallery, screenshot comparisons at 1440px and 390px, accessible states and reusable primitives. |
+| Workspace shell and representative pages | React Router Data Mode; Zustand, dnd-kit, resizable panels, date-fns/Intl and React DayPicker only where needed. Project switcher, navigation, account area, overview/Project Pulse, tasks/detail and chat UI; labeled replaceable fixtures. | Navigation and representative interactions work; responsive, loading/empty/error states inspected; no claims of real data. |
+
+Other UI pages can be built early if requested. Do not mock every module before making a real feature work, or install future dependencies unnecessarily.
+
+## Next — Make the first useful collaboration slice
+
+| Work | Dependencies / important constraints | Completion evidence |
+|---|---|---|
+| Data foundation and authentication | Discuss minimum data model and unresolved identity/membership rules before migrations. PostgreSQL, Drizzle/Kit, pg, Better Auth persistent sessions, Zod, REST, Pino, Helmet, CORS/CSRF and rate limits; TanStack Query, Axios, forms and OpenAPI/Swagger as useful. | Clean migrations, login/logout/revocation, scope and input validation tested against isolated PostgreSQL. |
+| Projects and functional tasks | Auth and relational model; equal human membership, invitations, switching, tasks, assignees, priority, dates, comments, dependencies, progress/blockers and atomic claims. Resolve lifecycle and destructive actions first. | Real persistence, two members share tasks, outsider denied, concurrent changes safe, caches scoped. |
+| Realtime and activity | Persisted domain operations; Socket.IO, authorized subscriptions, post-commit events, actor attribution, reconnect/refetch and actual overview counts. | Two sessions receive allowed updates, revoked clients denied, reconnect reconciles, failed writes do not broadcast success. |
+| First MCP integration and connected agents | Existing services and task operations; official MCP TS SDK, Streamable HTTP, separate scoped revocable agent identities, client compatibility and connection UI. Narrow context/task tools, claims, progress and blockers; no raw DB tools. | Actual Codex smoke test (Claude Code where available), agent update visible in UI, SDK/Inspector tests for revocation, isolation and concurrent claims. |
+
+Once this slice is secure, use ProBu to manage its own development. External coding agents need no separate ProBu generation/embedding provider to use ordinary MCP tools. Closed agent sessions do not automatically wake up. Deploy a secure slice early if useful; do not wait for every AI feature.
+
+## Later — Complete the core and intelligence
+
+### Hackathon-ready core (MVP)
+
+| Work | Dependencies / important constraints | Completion evidence |
+|---|---|---|
+| Chat and resources | Auth, project policies, realtime; AI-enabled and human-only channels, participant-only private DMs, replies/threads, unread, presence, attachments and resource links. Local storage + S3 adapter/AWS SDK v3 and R2 when needed; Markdown/remark-gfm, Shiki, virtualization as useful. | Real messages and uploads, scoped downloads/events/search, no AI access to private or human-only content or metadata. |
+| Human-only vault | Human auth and project policy; Node crypto AES-256-GCM, protected keys, unique nonces, masked reveal/copy, secret versions and human ENV import/export. | Ciphertext at rest; denied AI/outsider access, tampering fails closed, no secrets in logs or activity. |
+| Collaborative documents | Authorized storage and stable links; Tiptap, Yjs, Hocuspocus, editable persistence, MCP operations that respect live collaborative state. | Two authorized editors and agent updates survive reload/reconnect; unauthorized sync denied. |
+| Editable canvas | Excalidraw, native scene/assets, stable element links, validated MCP editing and conflict semantics; Studio reference subject to license/compatibility. | Human and agent edits remain editable and persisted; invalid/unauthorized edits rejected. |
+| Search, decisions, links and overview | Existing resources; PostgreSQL FTS, pg_trgm, exact identifiers, separate human and AI-eligible search, evidence-linked decisions and cross-resource links. Complete actual overview/activity. | Relevant keyword results without AI keys; links and summaries respect both endpoints' permissions; restricted metadata excluded. |
+| Portable project archives | Stable source IDs and native formats across modules; versioned ZIP `.probu` manifest, JSON/JSONL, checksums, originals, editable docs/scenes, read-only archive and editable restore. Streaming ZIP library chosen during planning. | Clean-instance round trip, integrity/links/attribution preserved, corrupt/oversized/traversal archives rejected. Project-wide export excludes private DMs and credentials; vault omitted by default, separately encrypted inclusion only if approved. Preserve human-only restrictions; rebuild indexes; historical agents cannot authenticate. |
+
+### Project Intelligence (approved, optional for core usage)
+
+| Work | Dependencies / important constraints | Completion evidence |
+|---|---|---|
+| Built-in AI and AI canvas | Existing domain tools and canvas; Vercel AI SDK, configurable BYOK providers, Gemini initially for non-sensitive dev data, optional Ollama. Consent/budgets, bounded validated tool calls, AI actor identity, Studio reference; CopilotKit evaluation deferred. | Core works without AI; authorized actions and editable diagrams verified; invalid outputs and unauthorized actions rejected. |
+| Hybrid RAG and citations | Eligible project content, PostgreSQL FTS/pg_trgm/pgvector, exact identifiers and RRF; structure-aware TS ingestion, pg-boss, configurable embeddings, optional local Ollama/Transformers.js; unpdf/PDF.js, Mammoth, unified/remark where useful. Version/hash checks, incremental jobs, immediate access revocation, one model per index and reindex on change. | Keyword fallback, structured queries for exact state, semantic results and validated citations; edit/delete/restrict reindex tests and deterministic privacy checks. MCP can return evidence directly; no secret/ENV ingestion. |
+| Decision extraction, onboarding and evaluation | Existing decisions and retrieval; schema-validated proposals with sources and approval; evidence-linked onboarding; custom TS metrics + Promptfoo, sanitized execution records. | Actual keyword/vector/hybrid comparison, Recall@K/MRR/nDCG, citation correctness/completeness, abstention, latency and tool accuracy; initially small fictional dataset, expand as useful toward 50–100 questions. No invented benchmarks; live model tests separate from ordinary checks. |
+
+### Deployment and recovery (can move earlier)
+
+- Final hosting provider pending GitHub Student Developer Pack approval. Netlify frontend, Heroku student/Render/Northflank backend candidates, Neon PostgreSQL, Cloudflare R2; Azure student alternative. Verify eligibility, actual limits and costs, payment requirements, cold starts and resource needs. ₹0 target, no paid VPS or purchased domain required.
+- Support local Docker Compose, persistent storage and optional Caddy/Tailscale Serve/Funnel. Public tunnels still require authentication. Verify cookies across actual origins (same-origin proxy or backend-served frontend if needed), CORS/CSRF, WebSocket/Hocuspocus/MCP, timeouts, job recovery and RAM before remote real use.
+- Back up database, files and separately protected encryption keys/config; demonstrate isolated restore. Archives are not instance backups. Add simple GitHub Actions when useful; keep deployment credentials away from untrusted PRs.
+- Before publication: secret scanning, dependency/license review, README/setup/security/recovery guidance; MIT subject to compatibility. Optional simple release tags and GitHub Releases; GHCR only for distributing images. No elaborate release automation.
+
+### Future / deferred (not dropped)
+
+GitHub integration and selective repository indexing; Google Drive, Discord/Slack and Infisical integrations after data-flow review; richer onboarding and project health; continuous decision extraction; cross-encoder reranking after measurement; OCR/multimodal indexing; autonomous agent wake-up/runtime; advanced canvas layout and multiplayer cursors; dark theme after light design; participant-only personal DM export. Native mobile apps, enterprise roles and billing remain outside initial scope. See requirements and technology specification for the full status of optional/deferred capabilities.
+
+## Completed
+
+- [x] Seven technology discussions and revised product-first technology specification.
+- [x] Product requirements specification.
+- [x] Initial AGENTS.md, planning template and plan index prepared.
+- [x] Flexible roadmap prepared.
+
+These are documentation milestones only. Repository initialization, actual application code, dependency installation, deployment and functional verification have not been completed or claimed here. Design references exist; placing them in the repository and implementing the design system remain open.
+
+## Key milestones
+
+| Milestone | Exit condition | Status |
+|---|---|---|
+| Visual foundation | Dev shell, light tokens/gallery and representative fixture-based UI verified. | Not started |
+| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | Not started |
+| Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | Not started |
+| Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |
+| Distribution | Independent installation and recovery documented; public release only when ready. | Not started |
+
+Milestone order is flexible where prerequisites allow. No dates or mandatory phase numbers. MVP scope remains governed by requirements, not checklist length.
+
+## Minimum verification policy
+
+| When | Required evidence | Not required by default |
+|---|---|---|
+| Every meaningful change | Relevant lint/typecheck/build, behavior inspected, failures reported | Full suite for a minor copy change |
+| UI-only work | Browser screenshots and interaction checks | Unit tests for every component/CSS class |
+| Real data/API | Focused Vitest/Supertest with isolated real PostgreSQL | Testcontainers or arbitrary coverage thresholds |
+| Auth, privacy, vault, agents | Automated positive and negative authorization, encryption/transaction checks | Waiting until final release to test security |
+| Realtime | Two-client behavior, reconnect and denial checks | Exhaustive automated browser matrix |
+| Archive | Real export/import round trip, corruption and exclusion checks | Application release versioning system |
+| AI | Actual evidence, deterministic privacy checks, focused evaluation | Running billable AI evals on every commit |
+
+Playwright can be used for screenshots/browser verification without creating an automated E2E suite. React Testing Library, MSW, coverage reports and Testcontainers are optional/deferred. Lefthook, extensive CI, k6, CodeQL, Trivy, Storybook, Turborepo, Redis and advanced observability remain deferred until a real need. Keep Git history and reviewed database migrations from their first use; never reset production data to make tests pass.
+
+## Significant roadmap changes
+
+- 2026-12-16 — Replaced fixed numbered phases and prewritten prompts with Now/Next/Later/Completed priorities at the user's request. Retained product scope, prerequisites, security gates and milestone outcomes. Actual prompts are written against current code and user intent.
