@@ -1,3 +1,6 @@
+import { ProjectChat, ChatLoading, ChatError } from "../chat/project-chat";
+import type { ChatSource } from "../chat/chat-model";
+import { createChatPreview, type ChatPreview } from "../chat/chat-preview";
 import {
   Link,
   redirect,
@@ -111,7 +114,9 @@ export function createWorkspaceRoutes(
   loadWorkspace: WorkspaceSource,
   loadOverview: OverviewSource,
   loadTasks: TaskSource,
+  loadChat: ChatSource,
 ): RouteObject[] {
+  const chats = new Map<string, ChatPreview>();
   const taskPreview = createTaskPreview();
   return [
     {
@@ -154,7 +159,12 @@ export function createWorkspaceRoutes(
       children: [
         { index: true, loader: () => redirect("overview") },
         ...workspaceModules.map((module): RouteObject => ({
-          path: module.slug === "tasks" ? "tasks/:taskId?" : module.slug,
+          path:
+            module.slug === "tasks"
+              ? "tasks/:taskId?"
+              : module.slug === "chat"
+                ? "chat/:conversationId?/:segment?/:messageId?"
+                : module.slug,
           handle: { workspaceModule: module },
           ...(module.slug === "overview"
             ? {
@@ -185,7 +195,31 @@ export function createWorkspaceRoutes(
                   element: <ProjectTasks preview={taskPreview} />,
                   errorElement: <TasksError />,
                 }
-              : { element: <Destination module={module} /> }),
+              : module.slug === "chat"
+                ? {
+                    loader: async ({ params, request }) => {
+                      const slug = params.projectSlug!;
+                      const cached = chats.get(slug);
+                      if (cached) return cached;
+                      const data = await loadChat(slug, request);
+                      if (!data || request.signal.aborted) return null;
+                      const preview = createChatPreview(data);
+                      chats.set(slug, preview);
+                      return preview;
+                    },
+                    shouldRevalidate: ({
+                      currentParams,
+                      nextParams,
+                      currentUrl,
+                      nextUrl,
+                    }) =>
+                      currentParams.projectSlug !== nextParams.projectSlug ||
+                      currentUrl.href === nextUrl.href,
+                    Component: ProjectChat,
+                    HydrateFallback: ChatLoading,
+                    errorElement: <ChatError />,
+                  }
+                : { element: <Destination module={module} /> }),
         })),
         { path: "account", element: <Destination /> },
         { path: "*", Component: MissingModule },

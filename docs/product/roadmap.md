@@ -1,7 +1,7 @@
 # ProBu — Living Roadmap
 
 **Destination:** `docs/product/roadmap.md`  
-**Updated:** 2026-12-16  
+**Updated:** 2026-12-17\
 **Status:** Advisory priorities, not an implementation instruction or fixed schedule.  
 **Companion documents:** [Product requirements](requirements.md) · [Technology specification](../architecture/tech-stack.md) · [Agent instructions](../../AGENTS.md)
 
@@ -16,19 +16,18 @@ This is a shared guide for the developer and coding agents to understand what is
 
 Move items between sections when priorities or prerequisites materially change. Split or combine work as useful; update milestone status only with evidence. Record significant sequencing changes and their reason in the short change log below; do not rewrite the roadmap for every small fix. Changes to approved scope, stack or security rules need user approval and corresponding specification updates. For substantial features, use the plan template when appropriate; for small changes, implement and verify directly. AdMuse is inspiration only.
 
-## Now — Establish the visual foundation
+## Now — Establish real application functionality
+
+Start with the data and identity foundations needed for people to work together on persistent projects and tasks. Revisit the preview interfaces once real use shows where they get in the way.
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Workspace shell and representative pages | React Router Data Mode; Zustand, dnd-kit, resizable panels, date-fns/Intl and React DayPicker only where needed. Project switcher, navigation, account area, overview/Project Pulse, tasks/detail and chat UI; labeled replaceable fixtures. | Navigation and representative interactions work; responsive, loading/empty/error states inspected; no claims of real data. |
-
-Other UI pages can be built early if requested. Do not mock every module before making a real feature work, or install future dependencies unnecessarily.
+| Data foundation and authentication | Discuss minimum data model and unresolved identity/membership rules before migrations. PostgreSQL, Drizzle/Kit, pg, Better Auth persistent sessions, Zod, REST, Pino, Helmet, CORS/CSRF and rate limits; TanStack Query, Axios, forms and OpenAPI/Swagger as useful. | Clean migrations, login/logout/revocation, scope and input validation tested against isolated PostgreSQL. |
 
 ## Next — Make the first useful collaboration slice
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Data foundation and authentication | Discuss minimum data model and unresolved identity/membership rules before migrations. PostgreSQL, Drizzle/Kit, pg, Better Auth persistent sessions, Zod, REST, Pino, Helmet, CORS/CSRF and rate limits; TanStack Query, Axios, forms and OpenAPI/Swagger as useful. | Clean migrations, login/logout/revocation, scope and input validation tested against isolated PostgreSQL. |
 | Projects and functional tasks | Auth and relational model; equal human membership, invitations, switching, tasks, assignees, priority, dates, comments, dependencies, progress/blockers and atomic claims. Resolve lifecycle and destructive actions first. | Real persistence, two members share tasks, outsider denied, concurrent changes safe, caches scoped. |
 | Realtime and activity | Persisted domain operations; Socket.IO, authorized subscriptions, post-commit events, actor attribution, reconnect/refetch and actual overview counts. | Two sessions receive allowed updates, revoked clients denied, reconnect reconciles, failed writes do not broadcast success. |
 | First MCP integration and connected agents | Existing services and task operations; official MCP TS SDK, Streamable HTTP, separate scoped revocable agent identities, client compatibility and connection UI. Narrow context/task tools, claims, progress and blockers; no raw DB tools. | Actual Codex smoke test (Claude Code where available), agent update visible in UI, SDK/Inspector tests for revocation, isolation and concurrent claims. |
@@ -78,13 +77,15 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 - [x] Light design tokens, reusable primitives, and the development gallery. [Implementation and screenshot verification](../../prompts/02-initial-design-system.md)
 - [x] Responsive workspace shell and project navigation with development fixtures. [Implementation and screenshot verification](../../prompts/03-workspace-shell-and-navigation.md)
 
-The visual foundation milestone still requires the representative Overview, Tasks and Chat screens. The initial design system is accepted. Defer further refinement of styling, typography, colors and motion until those pages can be evaluated together. Use shared semantic tokens and component variants as the pages are built.
+- [x] Representative [Overview](../../prompts/04-project-overview.md), [Tasks and Task Details](../../prompts/05-tasks-and-task-details.md) and [Chat](../../prompts/06-chat.md) previews with fixture data and recorded browser checks. The initial Chat visuals were accepted. Messaging refinements are deferred until real project use.
+
+Keep optional ideas in [Improvements](improvements.md).
 
 ## Key milestones
 
 | Milestone | Exit condition | Status |
 |---|---|---|
-| Visual foundation | Dev shell, light tokens/gallery and representative fixture-based UI verified. | In progress |
+| Visual foundation | Dev shell, light tokens/gallery and representative fixture-based UI verified. | Complete for development previews |
 | First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | Not started |
 | Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | Not started |
 | Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |
@@ -109,3 +110,4 @@ Playwright can be used for screenshots/browser verification without creating an 
 ## Significant roadmap changes
 
 - 2026-12-16 — Replaced fixed numbered phases and prewritten prompts with Now/Next/Later/Completed priorities at the user's request. Retained product scope, prerequisites, security gates and milestone outcomes. Actual prompts are written against current code and user intent.
+- 2026-12-17 — With the representative previews in place, moved data and authentication into Now. Real collaboration will give the team evidence for future UX decisions.

@@ -11,6 +11,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 03 | [Workspace shell and navigation](03-workspace-shell-and-navigation.md) | done | Now · Visual foundation |
 | 04 | [Project overview dashboard](04-project-overview.md) | done | Now · Visual foundation |
 | 05 | [Tasks and Task Details](05-tasks-and-task-details.md) | done | Now · Visual foundation |
+| 06 | [Chat development preview](06-chat.md) | done | Now · Visual foundation |
 
 ## Status and workflow
 

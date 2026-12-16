@@ -1,3 +1,4 @@
+import { ChatLoading } from "../chat/project-chat";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Link,
@@ -44,6 +45,13 @@ export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
   const matches = useMatches();
   const navigation = useNavigation();
   const pendingPath = navigation.location?.pathname;
+  const loadingChat =
+    pendingPath &&
+    matchPath("/projects/:projectSlug/chat/*", pendingPath) &&
+    !matchPath(
+      "/projects/" + encodeURIComponent(project.slug) + "/chat/*",
+      pathname,
+    );
   const loadingTasks =
     pendingPath &&
     pendingPath !== pathname &&
@@ -220,7 +228,13 @@ export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
           aria-busy={navigation.state === "loading" || undefined}
           ref={mainRef}
         >
-          {loadingTasks ? <TasksLoading /> : <Outlet context={data} />}
+          {loadingChat ? (
+            <ChatLoading />
+          ) : loadingTasks ? (
+            <TasksLoading />
+          ) : (
+            <Outlet context={data} />
+          )}
         </main>
       </div>
     </TooltipProvider>
