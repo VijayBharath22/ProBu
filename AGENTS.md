@@ -61,9 +61,10 @@ Apply these rules to REST, MCP, internal AI, storage, realtime, search, indexing
 
 ## Commands and verification
 
-No application commands are implemented at this point. During initialization, add and verify the relevant root scripts (`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, formatting); document actual commands here or in the root README. Discover scripts from package.json rather than assuming they exist. Add test/database/evaluation scripts only when needed.
+Discover root scripts from `package.json` and see the [README](README.md#commands) for usage. Add test/database/evaluation scripts only when needed.
 
 - For each meaningful change, run relevant lint/typecheck/build and actual behavior checks. UI work starts with visual/manual browser checks (Playwright when available), not an exhaustive component suite.
+- Reuse an existing ProBu dev server for browser checks when possible. If you start a temporary server, watcher or browser, record its process or session and stop it at close-out, including after failed checks. Verify that any ports you took are free again. Leave processes that were already running alone unless the user asks you to stop them.
 - Introduce Vitest and Supertest with real business logic/API work. Use isolated real PostgreSQL for SQL/transaction tests. Test allowed and denied access, revocation, restricted attachments, encryption, concurrent claims, realtime scope and archive round trips when implemented. Never defer critical privacy checks until release.
 - Test MCP through the official client and Inspector; smoke-test actual coding clients where available. AI/RAG gets deterministic privacy checks, custom retrieval metrics and Promptfoo when implemented. Ordinary tests must not require paid models.
 - No arbitrary coverage target, mandatory Testcontainers, broad E2E suite, elaborate CI or application release versioning now. Add basic CI once useful, secret scanning before publication, distribution tooling when needed. Keep secrets out of Git from day one; review migrations and never edit applied migrations.

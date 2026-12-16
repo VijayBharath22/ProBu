@@ -7,6 +7,8 @@ import {
 } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Paper } from "@/components/ui/paper";
+import { OverviewNotice, ProjectOverview } from "../overview/project-overview";
+import type { OverviewSource } from "../overview/overview-model";
 import { WorkspaceLayout } from "./workspace-layout";
 import {
   projectPath,
@@ -18,13 +20,11 @@ import {
 
 function Destination({ module }: { module?: WorkspaceModule }) {
   const { project, profile } = useOutletContext<ProjectWorkspaceData>();
-  const isOverview = module?.slug === "overview";
 
   return (
     <Paper as="section" edge="cut" tilt={false} className="workspace-page">
       <p className="workspace-caption">{module ? project.name : "ProBu"}</p>
       <h1>{module?.label ?? "Account"}</h1>
-      {isOverview && <p>{project.description}</p>}
       <p className="workspace-page-note">
         {module
           ? `The ${module.label.toLowerCase()} page is still in development.`
@@ -106,6 +106,7 @@ function ProjectRoute() {
 
 export function createWorkspaceRoutes(
   loadWorkspace: WorkspaceSource,
+  loadOverview: OverviewSource,
 ): RouteObject[] {
   return [
     {
@@ -147,10 +148,19 @@ export function createWorkspaceRoutes(
       ),
       children: [
         { index: true, loader: () => redirect("overview") },
-        ...workspaceModules.map((module) => ({
+        ...workspaceModules.map((module): RouteObject => ({
           path: module.slug,
           handle: { workspaceModule: module },
-          element: <Destination module={module} />,
+          ...(module.slug === "overview"
+            ? {
+                loader: ({ params, request }) =>
+                  params.projectSlug
+                    ? loadOverview(params.projectSlug, request)
+                    : null,
+                Component: ProjectOverview,
+                errorElement: <OverviewNotice unavailable />,
+              }
+            : { element: <Destination module={module} /> }),
         })),
         { path: "account", element: <Destination /> },
         { path: "*", Component: MissingModule },

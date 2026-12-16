@@ -14,11 +14,15 @@ if (!root) {
 
 async function appRoutes(): Promise<RouteObject[]> {
   if (import.meta.env.DEV) {
-    const [{ createWorkspaceRoutes }, { loadFixtureWorkspace }] =
-      await Promise.all([
-        import("./features/workspace/workspace-routes"),
-        import("./features/workspace/workspace-fixtures"),
-      ]);
+    const [
+      { createWorkspaceRoutes },
+      { loadFixtureWorkspace },
+      { loadFixtureOverview },
+    ] = await Promise.all([
+      import("./features/workspace/workspace-routes"),
+      import("./features/workspace/workspace-fixtures"),
+      import("./features/overview/overview-fixtures"),
+    ]);
 
     return [
       {
@@ -31,7 +35,7 @@ async function appRoutes(): Promise<RouteObject[]> {
           <main aria-busy="true">Loading design gallery…</main>
         ),
       },
-      ...createWorkspaceRoutes(loadFixtureWorkspace),
+      ...createWorkspaceRoutes(loadFixtureWorkspace, loadFixtureOverview),
     ];
   }
 

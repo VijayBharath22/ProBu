@@ -83,6 +83,10 @@
   margin-inline-start: auto;
 }
 
+.workspace-header-end [data-size="sm"] {
+  font-size: 0.9375rem;
+}
+
 .workspace-header-end [data-variant="default"]:disabled {
   opacity: 1;
   --button-face: color-mix(in srgb, var(--action) 82%, var(--paper));
@@ -245,23 +249,6 @@
   padding: var(--space-3);
 }
 
-@media (width >= 48rem) {
-  body:has(.workspace-shell) {
-    --workspace-desktop-scale: 1.1;
-  }
-
-  /* Scale popup content while keeping Radix's positioning wrapper at 1×. */
-  .workspace-shell,
-  body:has(.workspace-shell)
-    :is([data-slot="dropdown-menu-content"], [data-slot="tooltip-content"]) {
-    zoom: var(--workspace-desktop-scale);
-  }
-
-  .workspace-shell {
-    block-size: calc(100dvh / var(--workspace-desktop-scale));
-  }
-}
-
 @media (width < 48rem) {
   .workspace-shell,
   .workspace-shell[data-rail="true"] {
@@ -281,6 +268,12 @@
     padding-inline-start: var(--space-2);
     border-inline-start: 1px solid var(--rule);
     font-size: 0.875rem;
+  }
+
+  .workspace-preview {
+    max-inline-size: 7ch;
+    text-align: end;
+    white-space: normal;
   }
 
   [data-slot="dialog-overlay"]:has(.workspace-drawer) {

@@ -25,6 +25,10 @@ pnpm dev
   the same response.
 - Restart `pnpm dev` after editing the shared contracts so their output is rebuilt.
 
+If Vite reports an existing dev process, open <http://127.0.0.1:5173> to reuse
+it. If you need to restart the full stack, stop the existing dev process with
+`Ctrl+C` in the terminal that started it, then run `pnpm dev` again.
+
 The API works with the default port of `3000`. To override it, set `PORT` in the
 shell or copy [`apps/api/.env.example`](apps/api/.env.example) to `apps/api/.env` and
 edit it. Shell values take precedence. Both development servers listen on
