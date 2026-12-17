@@ -5,21 +5,55 @@ import {
 } from "../workspace/workspace-model";
 
 export type Person = OverviewMember & { agent?: boolean };
+export type ChatFile = {
+  id: string;
+  kind: "image" | "pdf" | "document" | "source" | "archive" | "file";
+  name: string;
+  size: string;
+  image?: string;
+  alt?: string;
+};
+type ArtifactDetails = {
+  id: string;
+  title: string;
+  description?: string;
+  href?: string;
+};
+export type ChatArtifact = ArtifactDetails &
+  (
+    | {
+        kind: "pr" | "issue" | "commit";
+        repository: string;
+        reference: string;
+        author: string;
+        status?: "Open" | "Merged" | "Closed";
+        changes?: [added: number, removed: number];
+      }
+    | { kind: "task" | "document" | "link"; subtitle: string }
+  );
 export type Message = {
   id: string;
   author: string;
   body: string;
   date: string;
   root?: string;
+  replyToMessageId?: string;
   edited?: boolean;
   deleted?: boolean;
-  attachment?: string;
+  files?: ChatFile[];
+  artifacts?: ChatArtifact[];
+  reactions?: Record<string, string>;
 };
 export type Channel = {
   id: string;
   name: string;
   unread: number;
   messages: Message[];
+  description?: string;
+  createdAt?: string;
+  createdBy?: string;
+  pinned?: string[];
+  muted?: boolean;
 } & (
   | { kind: "shared" }
   | { kind: "human" }
@@ -52,27 +86,35 @@ export function chatPath(
     (message ? "/messages/" + encodeURIComponent(message) : "")
   );
 }
+export function canAccessConversation(c: Channel, actor?: Person) {
+  return (
+    !!actor &&
+    (c.kind === "shared" ||
+      (!actor.agent &&
+        (c.kind === "human" || c.participants.includes(actor.id))))
+  );
+}
 export function visibleChat(data: ChatData) {
   const viewer = data.people.find((p) => p.id === data.viewer);
+  const people = new Map(data.people.map((person) => [person.id, person]));
   const channels = data.channels
-    .filter(
-      (c) =>
-        viewer &&
-        (c.kind === "shared" ||
-          (!viewer.agent &&
-            (c.kind === "human" || c.participants.includes(viewer.id)))),
-    )
+    .filter((c) => canAccessConversation(c, viewer))
     .map((c) => ({
       ...c,
-      messages: c.messages.filter((m) =>
-        data.people.some(
-          (p) =>
-            p.id === m.author &&
-            (c.kind === "shared" ||
-              (!p.agent &&
-                (c.kind === "human" || c.participants.includes(p.id)))),
+      messages: c.messages
+        .filter((m) => canAccessConversation(c, people.get(m.author)))
+        .map((m) =>
+          m.reactions
+            ? {
+                ...m,
+                reactions: Object.fromEntries(
+                  Object.entries(m.reactions).filter(([actor]) =>
+                    canAccessConversation(c, people.get(actor)),
+                  ),
+                ),
+              }
+            : m,
         ),
-      ),
     }));
   return { ...data, channels };
 }

@@ -13,6 +13,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 05 | [Tasks and Task Details](05-tasks-and-task-details.md) | done | Now · Visual foundation |
 | 06 | [Chat development preview](06-chat.md) | done | Now · Visual foundation |
 | 07 | [Authentication and first-time onboarding interfaces](07-authentication-and-onboarding.md) | done | Now · Data foundation and authentication |
+| 08 | [Chat interface and messaging refinement](08-chat-refinement.md) | done | Now · Visual foundation follow-up before the data foundation |
 
 ## Status and workflow
 

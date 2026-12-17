@@ -11,10 +11,12 @@ A place to jot down ideas and friction we notice while using ProBu. Add examples
 
 ## Chat after real project use
 
-The initial preview looks good enough to move on. Bring back examples from real conversations before deciding what to change.
+[Plan 08](../../prompts/08-chat-refinement.md) refined the development preview before the Neon foundation. The conversation header opens Details and Shared content. Simple replies quote and link to their source, with a separate action for threads. A quick reaction menu and native emoji picker support one reaction per actor, and the same picker inserts emoji into the composer. Code blocks use Shiki and shared items have typed previews.
+
+Use these questions to guide feedback once teams use persistent Chat.
 
 - When catching up, would a first-unread marker or a jump to the latest message help?
-- When opening a thread from search, can we get back to the same message and unfinished draft easily?
-- Are reply, edit and delete actions easy to find on touchscreens and with a keyboard?
-- Which attachments need an inline preview? Would copying a message link directly into a task or document save time?
+- When opening a thread or quotation from search, can we get back to the same message and unfinished draft easily?
+- Do touch users need a reply gesture after using the visible Reply action in longer conversations?
+- Which file types need a full content viewer when uploads become available? Would copying a message link directly into a task or document save time?
 - Do long code samples, busy channels or similar names make it hard to follow who said what? Recheck human and agent labels and conversation visibility cues.

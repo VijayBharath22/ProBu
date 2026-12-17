@@ -1,10 +1,6 @@
+import replayImage from "./fixtures/telemetry-replay.png";
 import { loadFixtureOverview } from "../overview/overview-fixtures";
-import {
-  visibleChat,
-  type ChatSource,
-  type Channel,
-  type Message,
-} from "./chat-model";
+import { type ChatSource, type Channel, type Message } from "./chat-model";
 
 function post(
   id: string,
@@ -15,13 +11,64 @@ function post(
 ): Message {
   return { id, author, date: "2026-12-16T" + time + ":00", body, ...extra };
 }
+const roomInfo: Record<
+  string,
+  [description: string, creator: string, day: string]
+> = {
+  general: [
+    "Team updates and questions for everyone on the project.",
+    "maya",
+    "02",
+  ],
+  frontend: [
+    "UI reviews, telemetry replay and dashboard performance.",
+    "eli",
+    "03",
+  ],
+  backend: ["API design, sign-in and demo freeze coordination.", "eli", "03"],
+  design: ["Looseleaf components and accessibility reviews.", "nora", "04"],
+  announcements: ["Demo dates and submission deadlines.", "rae", "04"],
+  "demo-team": [
+    "Human coordination for the live demo and rehearsal.",
+    "eli",
+    "06",
+  ],
+  "core-developers": [
+    "Private team coordination for review coverage.",
+    "rae",
+    "08",
+  ],
+  fieldwork: [
+    "Survey routes, field notes and offline walk logistics.",
+    "sam",
+    "06",
+  ],
+  engineering: ["Offline drafts and sync reliability.", "maya", "07"],
+  "pilot-team": ["Human coordination for the campus pilot.", "isha", "08"],
+};
 function room(
   id: string,
   messages: Message[],
   unread = 0,
   human = false,
 ): Channel {
-  return { id, name: id, messages, unread, kind: human ? "human" : "shared" };
+  const [description, createdBy, day] = roomInfo[id]!;
+  return {
+    id,
+    name: id,
+    messages,
+    unread,
+    description,
+    createdBy,
+    createdAt: "2026-12-" + day + "T12:00:00",
+    pinned:
+      id === "frontend"
+        ? ["charts"]
+        : id === "announcements"
+          ? ["deadline"]
+          : undefined,
+    kind: human ? "human" : "shared",
+  };
 }
 const hack = [
   room(
@@ -69,21 +116,84 @@ const hack = [
         "08:26",
         "Try coalescing the samples before rendering.\n\n```ts\nrequestAnimationFrame(() => renderChart(samples.slice(-500)))\n```",
       ),
-      post("test", "rae", "08:45", "Testing on the lab laptop now."),
+      post("test", "rae", "08:45", "Testing on the lab laptop now.", {
+        files: [
+          {
+            id: "replay-logs",
+            kind: "archive",
+            name: "replay-logs.zip",
+            size: "188 KB",
+          },
+          {
+            id: "frame-samples",
+            kind: "file",
+            name: "frame-samples.csv",
+            size: "9 KB",
+          },
+        ],
+      }),
     ].map((m) => ({ ...m, date: m.date.replace("12-16", "12-15") })),
     post(
       "charts",
       "eli",
       "09:12",
       "Updated the telemetry charts with real-time data. Frame drops are fixed at 60fps.",
-      { attachment: "PR #428  ·  Telemetry chart optimization" },
+      {
+        reactions: { maya: "👍", nora: "👍", rae: "🎉" },
+        artifacts: [
+          {
+            id: "pr-428",
+            kind: "pr",
+            repository: "hackstellar/telemetry",
+            title: "Batch telemetry chart updates",
+            reference: "#428",
+            author: "Eli",
+            status: "Merged",
+            changes: [84, 31],
+            description:
+              "Coalesces incoming samples per frame and keeps the chart at 60 fps during replay.",
+          },
+        ],
+        files: [
+          {
+            id: "replay-screenshot",
+            kind: "image",
+            name: "telemetry-replay.png",
+            size: "Local image",
+            image: replayImage,
+            alt: "Frame rate before and after batching telemetry updates",
+          },
+        ],
+      },
     ),
     post(
       "panel",
       "nora",
       "09:37",
       "Pushed the anomaly alert component. Could someone review before merging?",
-      { attachment: "alert-panel.tsx  ·  4.2 KB" },
+      {
+        artifacts: [
+          {
+            id: "issue-152",
+            kind: "issue",
+            repository: "hackstellar/telemetry",
+            title: "Announce alert state changes on reconnect",
+            reference: "#152",
+            author: "Nora",
+            status: "Open",
+            description:
+              "Track accessibility follow-up from the alert panel review.",
+          },
+        ],
+        files: [
+          {
+            id: "alert-source",
+            kind: "source",
+            name: "alert-panel.tsx",
+            size: "4.2 KB",
+          },
+        ],
+      },
     ),
     post(
       "merge",
@@ -110,12 +220,51 @@ const hack = [
       "maya",
       "10:24",
       "Looks good. Let’s add a loading state for the alert panel.",
+      {
+        artifacts: [
+          {
+            id: "task-112",
+            kind: "task",
+            title: "Build WebSocket stream parser",
+            subtitle: "HS-112 · HackStellar",
+            href: "/projects/hackstellar/tasks/HS-112",
+          },
+          {
+            id: "doc-replay",
+            kind: "document",
+            title: "Telemetry replay checklist",
+            subtitle: "HackStellar · Runbook",
+            description:
+              "Benchmarks for the demo laptop and the slow connection preset.",
+          },
+          {
+            id: "frame-guide",
+            kind: "link",
+            title: "requestAnimationFrame reference",
+            subtitle: "developer.mozilla.org",
+            href: "https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame",
+          },
+        ],
+      },
     ),
     post(
       "ready",
       "nora",
       "10:42",
       "Done! Added the loading state. Ready for another look.",
+      {
+        replyToMessageId: "loading",
+        artifacts: [
+          {
+            id: "commit-loading",
+            kind: "commit",
+            repository: "hackstellar/telemetry",
+            title: "Render alert skeleton during replay initialization",
+            reference: "b71f29c",
+            author: "Nora",
+          },
+        ],
+      },
     ),
   ]),
   room(
@@ -162,6 +311,17 @@ const hack = [
         "eli",
         "14:10",
         "Meet in the lab for a dry run at five?",
+        {
+          files: [
+            {
+              id: "rehearsal",
+              kind: "document",
+              name: "rehearsal-notes.docx",
+              size: "18 KB",
+            },
+          ],
+          reactions: { maya: "👍" },
+        },
       ),
     ],
     0,
@@ -189,7 +349,20 @@ const field = [
     "fieldwork",
     [
       post("map", "sam", "17:10", "The map is ready for the offline walk.", {
-        attachment: "Campus survey map · PDF",
+        files: [
+          {
+            id: "survey-map",
+            kind: "pdf",
+            name: "campus-survey-map.pdf",
+            size: "612 KB",
+          },
+          {
+            id: "field-checklist",
+            kind: "document",
+            name: "offline-walk-checklist.docx",
+            size: "26 KB",
+          },
+        ],
       }),
       post(
         "gate",
@@ -239,11 +412,30 @@ export const loadFixtureChat: ChatSource = async (slug, request) => {
     name,
     kind: "dm",
     participants: ["maya", id],
-    messages: [post("hello-" + id, id, "13:21", greetings[id]!)],
+    messages: [
+      post(
+        "hello-" + id,
+        id,
+        "13:21",
+        greetings[id]!,
+        id === "rae"
+          ? {
+              files: [
+                {
+                  id: "review-notes",
+                  kind: "document",
+                  name: "private-review-notes.docx",
+                  size: "11 KB",
+                },
+              ],
+            }
+          : undefined,
+      ),
+    ],
     unread: 0,
   }));
   const stellar = slug === "hackstellar";
-  return visibleChat({
+  return {
     viewer: "maya",
     people: [
       ...data.members,
@@ -264,5 +456,5 @@ export const loadFixtureChat: ChatSource = async (slug, request) => {
         ],
       },
     ],
-  });
+  };
 };

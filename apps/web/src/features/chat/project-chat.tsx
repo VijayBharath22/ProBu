@@ -19,6 +19,7 @@ import {
 import { chatPath, labels, searchMessages, type Channel } from "./chat-model";
 import type { ChatPreview } from "./chat-preview";
 import { Conversation, Face } from "./conversation";
+import { ConversationInfo } from "./conversation-info";
 import "./chat.css";
 
 export function ChatLoading() {
@@ -52,7 +53,9 @@ function Chat({ preview }: { preview: ChatPreview }) {
     (item) => item.id === (conversationId ?? data.start),
   );
   const hit = c?.messages.find((m) => m.id === messageId);
-  const [panel, setPanel] = useState<"nav" | "new" | "search" | null>(null);
+  const [panel, setPanel] = useState<"nav" | "new" | "search" | "info" | null>(
+    null,
+  );
   const [query, search] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
@@ -140,21 +143,32 @@ function Chat({ preview }: { preview: ChatPreview }) {
           <button aria-label="Open conversations" onClick={() => show("nav")}>
             <Icon name="menu" />
           </button>
-          <b>{c.kind === "shared" ? "#" : <Icon name="lock" />}</b>
-          <div>
-            <h2>{c.name}</h2>
-            <p>
-              {labels[c.kind]}
-              {c.kind !== "dm" &&
-                " · " +
-                  data.people
-                    .filter((p) => !p.agent)
-                    .map((p) =>
-                      p.id === data.viewer ? "you" : p.name.split(" ")[0],
-                    )
-                    .join(", ")}
-            </p>
-          </div>
+          <button
+            className="chat-info-trigger"
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={"Conversation info for " + c.name}
+            onClick={() => show("info")}
+          >
+            {c.kind === "dm" ? (
+              <Face
+                person={data.people.find(
+                  (person) =>
+                    c.participants.includes(person.id) &&
+                    person.id !== data.viewer,
+                )!}
+              />
+            ) : (
+              <b>{c.kind === "shared" ? "#" : <Icon name="lock" />}</b>
+            )}
+            <span className="chat-head-label">
+              <span className="chat-head-title">{c.name}</span>
+              <span className="chat-head-subtitle">
+                {labels[c.kind]} · View info
+              </span>
+            </span>
+            <Icon name="chevron-right" size={16} />
+          </button>
           <button aria-label="Search messages" onClick={() => show("search")}>
             <Icon name="search" size={19} />
           </button>
@@ -185,17 +199,37 @@ function Chat({ preview }: { preview: ChatPreview }) {
                 .querySelector<HTMLElement>(".chat-head button:last-of-type")
                 ?.focus();
           }}
-          className={"chat-modal " + (panel === "nav" ? "chat-drawer" : "")}
+          className={
+            "chat-modal " +
+            (panel === "nav"
+              ? "chat-drawer"
+              : panel === "info"
+                ? "chat-info-panel"
+                : "")
+          }
         >
           <DialogTitle className={panel === "nav" ? "sr-only" : ""}>
             {panel === "new"
               ? "Create channel"
               : panel === "nav"
                 ? "Conversations"
-                : "Search " + project.name}
+                : panel === "info"
+                  ? c.kind === "dm"
+                    ? c.name
+                    : "#" + c.name
+                  : "Search " + project.name}
           </DialogTitle>
           {panel === "nav" ? (
             nav
+          ) : panel === "info" ? (
+            <ConversationInfo
+              key={c.id}
+              channel={c}
+              data={data}
+              preview={preview}
+              path={chatPath(project, c.id)}
+              close={() => show(null)}
+            />
           ) : panel === "new" ? (
             <form
               onSubmit={(e) => {
@@ -314,8 +348,8 @@ function Room({
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             (
-              trigger.current ??
-              document.querySelector<HTMLElement>(".chat-history")
+              (trigger.current?.isConnected ? trigger.current : null) ??
+              document.querySelector<HTMLElement>(".chat-info-trigger")
             )?.focus({ preventScroll: true });
           }}
         >

@@ -18,7 +18,7 @@ Move items between sections when priorities or prerequisites materially change. 
 
 ## Now — Establish real application functionality
 
-Start with the data and identity foundations needed for people to work together on persistent projects and tasks. Revisit the preview interfaces once real use shows where they get in the way.
+Start with the Neon database and identity foundations needed for people to work together on persistent projects and tasks. Revisit the preview interfaces once real use shows where they get in the way.
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
@@ -77,7 +77,8 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 - [x] Light design tokens, reusable primitives, and the development gallery. [Implementation and screenshot verification](../../prompts/02-initial-design-system.md)
 - [x] Responsive workspace shell and project navigation with development fixtures. [Implementation and screenshot verification](../../prompts/03-workspace-shell-and-navigation.md)
 
-- [x] Representative [Overview](../../prompts/04-project-overview.md), [Tasks and Task Details](../../prompts/05-tasks-and-task-details.md) and [Chat](../../prompts/06-chat.md) previews with fixture data and recorded browser checks. The initial Chat visuals were accepted. Messaging refinements are deferred until real project use.
+- [x] Representative [Overview](../../prompts/04-project-overview.md), [Tasks and Task Details](../../prompts/05-tasks-and-task-details.md) and [Chat](../../prompts/06-chat.md) previews with fixture data and recorded browser checks. The initial Chat visuals were accepted.
+- [x] Final [Chat preview refinement](../../prompts/08-chat-refinement.md) before the data foundation. Browser verification covers conversation details and shared content, quoted replies, threads, reactions, technical content and responsive interaction.
 
 Keep optional ideas in [Improvements](improvements.md).
 
@@ -109,5 +110,6 @@ Playwright can be used for screenshots/browser verification without creating an 
 
 ## Significant roadmap changes
 
+- 2026-12-17 — Completed the approved Chat preview refinement before the Neon database foundation to resolve messaging and content presentation friction before backend work.
 - 2026-12-16 — Replaced fixed numbered phases and prewritten prompts with Now/Next/Later/Completed priorities at the user's request. Retained product scope, prerequisites, security gates and milestone outcomes. Actual prompts are written against current code and user intent.
 - 2026-12-17 — With the representative previews in place, moved data and authentication into Now. Real collaboration will give the team evidence for future UX decisions.
