@@ -14,6 +14,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 06 | [Chat development preview](06-chat.md) | done | Now · Visual foundation |
 | 07 | [Authentication and first-time onboarding interfaces](07-authentication-and-onboarding.md) | done | Now · Data foundation and authentication |
 | 08 | [Chat interface and messaging refinement](08-chat-refinement.md) | done | Now · Visual foundation follow-up before the data foundation |
+| 09 | [PostgreSQL database foundation](09-database-foundation.md) | done | Now · Establish real application functionality |
 
 ## Status and workflow
 

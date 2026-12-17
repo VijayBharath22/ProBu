@@ -18,11 +18,11 @@ Move items between sections when priorities or prerequisites materially change. 
 
 ## Now — Establish real application functionality
 
-Start with the Neon database and identity foundations needed for people to work together on persistent projects and tasks. Revisit the preview interfaces once real use shows where they get in the way.
+With the PostgreSQL foundation verified, Part 2 now moves to identity for persistent projects and tasks. Revisit the preview interfaces after the team has used real project data.
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Data foundation and authentication | Discuss minimum data model and unresolved identity/membership rules before migrations. PostgreSQL, Drizzle/Kit, pg, Better Auth persistent sessions, Zod, REST, Pino, Helmet, CORS/CSRF and rate limits; TanStack Query, Axios, forms and OpenAPI/Swagger as useful. | Clean migrations, login/logout/revocation, scope and input validation tested against isolated PostgreSQL. |
+| Authentication | Database foundation, minimum identity model and resolved identity rules. Better Auth persistent sessions, Zod, REST, and scoped protections for login and sessions. | Login, logout, revocation, scope and input validation tested against isolated PostgreSQL. |
 
 ## Next — Make the first useful collaboration slice
 
@@ -57,14 +57,14 @@ Once this slice is secure, use ProBu to manage its own development. External cod
 
 ### Deployment and recovery (can move earlier)
 
-- Final hosting provider pending GitHub Student Developer Pack approval. Netlify frontend, Heroku student/Render/Northflank backend candidates, Neon PostgreSQL, Cloudflare R2; Azure student alternative. Verify eligibility, actual limits and costs, payment requirements, cold starts and resource needs. ₹0 target, no paid VPS or purchased domain required.
+- Final hosting provider pending GitHub Student Developer Pack approval. Netlify frontend, Heroku student/Render/Northflank backend candidates, PostgreSQL hosting pending, Cloudflare R2. Azure for Students is active with $100 reserved for future deployment. Verify eligibility, actual limits and costs, payment requirements, cold starts and resource needs. ₹0 target, no paid VPS or purchased domain required.
 - Support local Docker Compose, persistent storage and optional Caddy/Tailscale Serve/Funnel. Public tunnels still require authentication. Verify cookies across actual origins (same-origin proxy or backend-served frontend if needed), CORS/CSRF, WebSocket/Hocuspocus/MCP, timeouts, job recovery and RAM before remote real use.
 - Back up database, files and separately protected encryption keys/config; demonstrate isolated restore. Archives are not instance backups. Add simple GitHub Actions when useful; keep deployment credentials away from untrusted PRs.
 - Before publication: secret scanning, dependency/license review, README/setup/security/recovery guidance; MIT subject to compatibility. Optional simple release tags and GitHub Releases; GHCR only for distributing images. No elaborate release automation.
 
 ### Future / deferred (not dropped)
 
-GitHub integration and selective repository indexing; Google Drive, Discord/Slack and Infisical integrations after data-flow review; richer onboarding and project health; continuous decision extraction; cross-encoder reranking after measurement; OCR/multimodal indexing; autonomous agent wake-up/runtime; advanced canvas layout and multiplayer cursors; dark theme after light design; participant-only personal DM export. Native mobile apps, enterprise roles and billing remain outside initial scope. See requirements and technology specification for the full status of optional/deferred capabilities.
+GitHub integration and selective repository indexing; Google Drive, Discord/Slack and Infisical integrations after data-flow review; richer onboarding and project health; continuous decision extraction; cross-encoder reranking after measurement; OCR/multimodal indexing; autonomous agent wake-up/runtime; advanced canvas layout and multiplayer cursors; dark theme after light design; remaining mobile and visual preview refinements after real use; participant-only personal DM export. Native mobile apps, enterprise roles and billing remain outside initial scope. See requirements and technology specification for the full status of optional/deferred capabilities.
 
 ## Completed
 
@@ -78,7 +78,10 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 - [x] Responsive workspace shell and project navigation with development fixtures. [Implementation and screenshot verification](../../prompts/03-workspace-shell-and-navigation.md)
 
 - [x] Representative [Overview](../../prompts/04-project-overview.md), [Tasks and Task Details](../../prompts/05-tasks-and-task-details.md) and [Chat](../../prompts/06-chat.md) previews with fixture data and recorded browser checks. The initial Chat visuals were accepted.
+- [x] [Authentication and onboarding previews](../../prompts/07-authentication-and-onboarding.md) with fixture data and recorded browser checks.
 - [x] Final [Chat preview refinement](../../prompts/08-chat-refinement.md) before the data foundation. Browser verification covers conversation details and shared content, quoted replies, threads, reactions, technical content and responsive interaction.
+
+- [x] [PostgreSQL database foundation](../../prompts/09-database-foundation.md). Verified live Neon TLS and readiness, isolated migration tooling, graceful shutdown and credential exclusion.
 
 Keep optional ideas in [Improvements](improvements.md).
 
@@ -86,7 +89,8 @@ Keep optional ideas in [Improvements](improvements.md).
 
 | Milestone | Exit condition | Status |
 |---|---|---|
-| Visual foundation | Dev shell, light tokens/gallery and representative fixture-based UI verified. | Complete for development previews |
+| Part 1 · Visual foundation | Dev shell, light tokens/gallery, representative fixture previews and Chat refinement verified. | Complete. Further mobile and visual refinements deferred. |
+| PostgreSQL database foundation | Verified Neon readiness and TLS, local migration workflow and shutdown. | Complete |
 | First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | Not started |
 | Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | Not started |
 | Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |
@@ -109,6 +113,8 @@ Milestone order is flexible where prerequisites allow. No dates or mandatory pha
 Playwright can be used for screenshots/browser verification without creating an automated E2E suite. React Testing Library, MSW, coverage reports and Testcontainers are optional/deferred. Lefthook, extensive CI, k6, CodeQL, Trivy, Storybook, Turborepo, Redis and advanced observability remain deferred until a real need. Keep Git history and reviewed database migrations from their first use; never reset production data to make tests pass.
 
 ## Significant roadmap changes
+
+- 2026-12-17 — Closed Part 1 and began Part 2 with [Plan 09](../../prompts/09-database-foundation.md). Selected Neon ProBu-dev in AWS Singapore for development, reserved Azure credits for deployment and separated database infrastructure from authentication.
 
 - 2026-12-17 — Completed the approved Chat preview refinement before the Neon database foundation to resolve messaging and content presentation friction before backend work.
 - 2026-12-16 — Replaced fixed numbered phases and prewritten prompts with Now/Next/Later/Completed priorities at the user's request. Retained product scope, prerequisites, security gates and milestone outcomes. Actual prompts are written against current code and user intent.

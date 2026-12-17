@@ -170,7 +170,8 @@ Use unique nonces, authenticated encryption and key-version metadata. Keep insta
 | Hosting budget | ₹0 target; no planned paid VPS/domain | Finalized |
 | Frontend cloud host | Netlify, separate frontend deployment | Preferred |
 | Backend cloud host | Heroku student, Northflank, Render or Azure | Pending student benefits and deployment testing |
-| Cloud database | Neon PostgreSQL + pgvector; Azure/other compatible PostgreSQL alternatives | Preferred, provider pending |
+| Development database | Neon PostgreSQL, ProBu-dev, AWS Singapore | Selected for development |
+| Production database | Standard PostgreSQL, including potential Neon, Azure, Heroku and self-hosted options | Hosting pending |
 | Cloud file storage | Cloudflare R2 using S3-compatible adapter | Preferred, billing eligibility and quotas pending |
 | Local database | PostgreSQL with pgvector available | Finalized |
 | Local file storage | Filesystem adapter | Finalized |
@@ -185,11 +186,27 @@ Use unique nonces, authenticated encryption and key-version metadata. Keep insta
 | Distribution | GitHub Container Registry + source installation | Finalized |
 | Project archive | Versioned ZIP-based `.probu` export/import | Core product requirement |
 
+### Database connections
+
+[Plan 09](../../prompts/09-database-foundation.md) uses the standard PostgreSQL
+protocol with node-postgres and Drizzle. The API uses a lazy pool and the Neon
+pooled endpoint for development. The CLI uses a direct URL for migration and
+Studio. PostgreSQL URLs and credentials belong to the API environment. Remote
+TLS verifies both the certificate chain and hostname. Docker PostgreSQL remains
+an optional local development and test alternative.
+
+The API exposes separate process liveness and PostgreSQL readiness endpoints.
+A timed-out readiness request can be retried as Neon wakes. Startup and shutdown
+never run migrations. Review migrations in Git and apply them explicitly with the
+direct connection. Plan 09 starts with an empty schema and migration journal.
+Identity, domain tables and PostgreSQL extensions are introduced with their
+features. Neon Auth and additional Neon services are disabled.
+
 ### Cloud deployment
 
 Preferred topology: Netlify serves React/Vite; a separate Node/Express deployment serves REST, MCP, Socket.IO and collaboration endpoints; PostgreSQL holds structured data; R2 holds binary attachments. Provider-supplied HTTPS subdomains are sufficient. Do not require a purchased domain. Separate frontend/backend hosting must be validated for Better Auth cookie sessions, CSRF, CORS, WebSocket authorization and browser cross-site cookie restrictions. Evaluate same-origin API proxying or single-origin deployment if necessary; do not replace the approved human session model simply to accommodate hosting.
 
-GitHub Student Developer Pack application is pending. Revisit Heroku student credits, Azure student benefits, free domains and other eligible offers only after approval. Render is a familiar fallback; Northflank is another candidate. Free tiers and student credits are time-limited or quota-limited, may require payment verification, and can change. No provider is guaranteed to remain free or always-on. Before deployment verify current pricing, idle behavior, streaming/WebSocket limits, memory/CPU, database extensions and connection limits, persistent storage, billing controls and credit expiry. No paid resources or unexpected usage charges without user approval.
+GitHub Student Developer Pack application is pending. Azure for Students is active with $100 in credits reserved for deployment. Revisit Heroku student credits and other eligible offers during deployment planning. Render is a familiar fallback; Northflank is another candidate. Free tiers and student credits are time-limited or quota-limited, may require payment verification, and can change. No provider is guaranteed to remain free or always-on. Before deployment verify current pricing, idle behavior, streaming/WebSocket limits, memory/CPU, database extensions and connection limits, persistent storage, billing controls and credit expiry. No paid resources or unexpected usage charges without user approval.
 
 Use external persistent database and object storage when cloud service disks are ephemeral. A sleeping backend cannot reliably execute continuous background jobs; jobs must survive restart, be retryable and idempotent. Test cold starts and MCP client retries. Keep workers in the backend deployment initially where practical; split workers/collaboration processes only if resource measurements require it.
 

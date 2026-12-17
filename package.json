@@ -11,7 +11,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm --filter @probu/contracts build && pnpm -r run typecheck",
-    "build": "pnpm -r run build"
+    "build": "pnpm -r run build",
+    "db:generate": "pnpm --filter @probu/api db:generate",
+    "db:migrate": "pnpm --filter @probu/api db:migrate",
+    "db:studio": "pnpm --filter @probu/api db:studio"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

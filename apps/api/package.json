@@ -5,17 +5,24 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
     "start": "node --env-file-if-exists=.env dist/index.js",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tools.json",
+    "build": "tsc",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file-if-exists=.env scripts/database.ts migrate",
+    "db:studio": "tsx --env-file-if-exists=.env scripts/database.ts studio"
   },
   "dependencies": {
     "@probu/contracts": "workspace:*",
+    "drizzle-orm": "0.45.4",
     "express": "5.3.0",
+    "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/express": "5.0.6",
     "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
     "tsx": "4.23.16"
   }
 }
