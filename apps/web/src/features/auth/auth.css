@@ -382,7 +382,10 @@
 }
 @media (max-width: 960px) {
   .auth-layout {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
     max-width: 520px;
     padding: 20px 12px 32px;
   }
@@ -410,7 +413,9 @@
     font-size: 38.75px;
   }
   .auth-layout aside {
-    padding: 24px 8px;
+    order: -1;
+    align-self: stretch;
+    padding: 4px 8px 24px;
   }
   .auth-layout h2 {
     font-size: clamp(27.5px, 8.125vw, 37.5px);
