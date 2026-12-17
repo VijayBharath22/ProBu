@@ -18,11 +18,8 @@ Move items between sections when priorities or prerequisites materially change. 
 
 ## Now — Establish real application functionality
 
-With the PostgreSQL foundation verified, Part 2 now moves to identity for persistent projects and tasks. Revisit the preview interfaces after the team has used real project data.
-
-| Work | Dependencies / important constraints | Completion evidence |
-|---|---|---|
-| Authentication | Database foundation, minimum identity model and resolved identity rules. Better Auth persistent sessions, Zod, REST, and scoped protections for login and sessions. | Login, logout, revocation, scope and input validation tested against isolated PostgreSQL. |
+Human authentication and the PostgreSQL foundation are verified. Projects and
+membership are the next implementation slice.
 
 ## Next — Make the first useful collaboration slice
 
@@ -83,6 +80,8 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 
 - [x] [PostgreSQL database foundation](../../prompts/09-database-foundation.md). Verified live Neon TLS and readiness, isolated migration tooling, graceful shutdown and credential exclusion.
 
+- [x] [Human authentication and connected navigation](../../prompts/10-real-authentication-and-navigation.md). Verified database sessions, revocation, local email verification and recovery, protected onboarding and the Neon authentication migration. Manual Google OAuth and the account-linking restriction were verified. Real GitHub OAuth and production email delivery remain pending.
+
 Keep optional ideas in [Improvements](improvements.md).
 
 ## Key milestones
@@ -91,7 +90,7 @@ Keep optional ideas in [Improvements](improvements.md).
 |---|---|---|
 | Part 1 · Visual foundation | Dev shell, light tokens/gallery, representative fixture previews and Chat refinement verified. | Complete. Further mobile and visual refinements deferred. |
 | PostgreSQL database foundation | Verified Neon readiness and TLS, local migration workflow and shutdown. | Complete |
-| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | Not started |
+| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | In progress. Human authentication verified. |
 | Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | Not started |
 | Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |
 | Distribution | Independent installation and recovery documented; public release only when ready. | Not started |
@@ -113,6 +112,8 @@ Milestone order is flexible where prerequisites allow. No dates or mandatory pha
 Playwright can be used for screenshots/browser verification without creating an automated E2E suite. React Testing Library, MSW, coverage reports and Testcontainers are optional/deferred. Lefthook, extensive CI, k6, CodeQL, Trivy, Storybook, Turborepo, Redis and advanced observability remain deferred until a real need. Keep Git history and reviewed database migrations from their first use; never reset production data to make tests pass.
 
 ## Significant roadmap changes
+
+- 2026-12-17 — Completed [Plan 10](../../prompts/10-real-authentication-and-navigation.md). The next slice can build project creation and membership on real human identities.
 
 - 2026-12-17 — Closed Part 1 and began Part 2 with [Plan 09](../../prompts/09-database-foundation.md). Selected Neon ProBu-dev in AWS Singapore for development, reserved Azure credits for deployment and separated database infrastructure from authentication.
 

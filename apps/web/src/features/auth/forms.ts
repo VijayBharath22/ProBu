@@ -1,15 +1,10 @@
+import { passwordLength } from "@probu/contracts";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
 
-export const settings = {
-  minimum: 8,
-  providers: [
-    { name: "Google", available: false },
-    { name: "GitHub", available: false },
-  ],
-};
+export const passwordHint = `Use ${passwordLength.min}–${passwordLength.max} characters.`;
 export const pages = {
   "sign-in": [
     "welcome back,",
@@ -43,7 +38,8 @@ export const pages = {
 export type Mode = keyof typeof pages;
 const newPassword = z
   .string()
-  .min(settings.minimum, `Use at least ${settings.minimum} characters.`);
+  .min(passwordLength.min, passwordHint)
+  .max(passwordLength.max, passwordHint);
 function schema(mode: Mode) {
   return z
     .object({
@@ -74,9 +70,21 @@ function schema(mode: Mode) {
       { path: ["confirmation"], message: "Passwords must match." },
     );
 }
-type Values = z.input<ReturnType<typeof schema>>;
-export type Outcome = "unavailable" | "error" | "expired" | "mismatch" | "sent";
-type Submit = (mode: Mode, values: Values) => Promise<Outcome>;
+export type Values = z.input<ReturnType<typeof schema>>;
+export type Outcome =
+  | "unavailable"
+  | "error"
+  | "expired"
+  | "mismatch"
+  | "sent"
+  | "verification"
+  | "resetComplete"
+  | "rateLimited";
+
+export type Submit = (
+  mode: Mode,
+  values: Values,
+) => Promise<Outcome | undefined>;
 export function useAuthForm(mode: Mode, submit: Submit, initial?: Outcome) {
   const form = useForm<Values>({ resolver: zodResolver(schema(mode)) });
   const [feedback, setFeedback] = useState(initial);

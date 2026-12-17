@@ -44,5 +44,5 @@ export function projectPath(
   project: WorkspaceProject,
   module: WorkspaceModule["slug"] | "account" = "overview",
 ) {
-  return `/projects/${encodeURIComponent(project.slug)}/${module}`;
+  return `/dev/workspace/projects/${encodeURIComponent(project.slug)}/${module}`;
 }

@@ -144,7 +144,24 @@ Yjs/Hocuspocus handles document synchronization; Socket.IO handles application e
 
 ### Identity and authorization
 
-All human members have equal shared project access. There is no owner/admin/member hierarchy within a project. Creator metadata is attribution, not extra privilege. Private direct messages are visible only to their human participants. Agents are distinct actors, never human sessions in disguise. Each external agent credential is scoped to one project and independently revocable. Generate high-entropy tokens, store secure hashes, avoid logging or exposing tokens, and check validity and current access on requests. Use HTTPS for network deployments. Exact session duration (30-day renewable was proposed), invitation flow, token expiration/rotation policy, and OAuth onboarding are to be specified during authentication planning.
+All human members have equal shared project access. There is no owner/admin/member hierarchy within a project. Creator metadata is attribution, not extra privilege. Private direct messages are visible only to their human participants. Agents are distinct actors, never human sessions in disguise. Each external agent credential is scoped to one project and independently revocable. Generate high-entropy tokens, store secure hashes, avoid logging or exposing tokens, and check validity and current access on requests. Use HTTPS for network deployments. Human authentication uses 30-day renewable PostgreSQL sessions. Invitation flow and agent token expiration and rotation remain separate decisions.
+
+[Plan 10](../../prompts/10-real-authentication-and-navigation.md) mounts Better Auth
+before Express body parsing and uses the existing Drizzle PostgreSQL client.
+The human session cookie is HttpOnly, host scoped and SameSite=Lax, with Secure
+cookies for HTTPS. PostgreSQL is checked on protected requests. Sign-out revokes
+the current session and password reset revokes all sessions. Browser JSON
+omits session tokens and provider credentials. The frontend and API share a
+public origin. In development Vite proxies API traffic. Login rate limits use
+the approved in-memory Express middleware.
+
+Email/password requires a configured transport and verified email. Registration
+and recovery accept 8–128 characters without character class requirements.
+Mailpit provides a loopback SMTP sink for development. Production requires a
+transactional sender before enabling email/password. Google and GitHub can be
+configured separately and account linking is disabled. The first authenticated
+destination is onboarding. Project access and last project restoration require
+the future membership service.
 
 Agents can read/create/modify ordinary authorized project content and coordinate via tasks and allowed chat. They cannot access human-only channels, private DMs, vault/ENV values or associated restricted attachments. Built-in AI uses a restricted AI actor even when a human asks it a question. Proposed additional safeguards: agents cannot manage membership/credentials, delete entire projects or request unrestricted exports; destructive human operations require appropriate confirmation. Detailed deletion and recovery semantics remain pending.
 

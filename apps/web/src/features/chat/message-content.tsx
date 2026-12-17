@@ -242,7 +242,10 @@ export function ArtifactPreview({ artifact }: { artifact: ChatArtifact }) {
       )}
     </>
   );
-  if (artifact.kind === "task" && artifact.href?.startsWith("/projects/")) {
+  if (
+    artifact.kind === "task" &&
+    artifact.href?.startsWith("/dev/workspace/projects/")
+  ) {
     return (
       <Link
         className="chat-artifact"

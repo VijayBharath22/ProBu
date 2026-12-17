@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { z } from "zod";
 
 type Environment = NodeJS.ProcessEnv;
@@ -131,5 +132,95 @@ export function readApiEnv(env: Environment) {
         ? undefined
         : readDatabaseUrl(env, "DATABASE_URL"),
     pool: readPoolSettings(env),
+    trustedProxy:
+      env.AUTH_TRUSTED_PROXY === undefined
+        ? undefined
+        : read(
+            z.string().refine((value) => isIP(value) !== 0),
+            "AUTH_TRUSTED_PROXY",
+            env.AUTH_TRUSTED_PROXY,
+          ),
+  };
+}
+
+const httpOrigin = z.url().transform((value, ctx) => {
+  const url = new URL(value);
+  if (
+    (url.protocol !== "https:" &&
+      !(
+        url.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+      )) ||
+    url.origin !== value.replace(/\/$/, "")
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Expected a canonical HTTP origin.",
+    });
+    return z.NEVER;
+  }
+  return url.origin;
+});
+
+export function readAuthEnv(env: Environment) {
+  const production = env.NODE_ENV === "production";
+  if (!env.BETTER_AUTH_URL && !env.BETTER_AUTH_SECRET && !production)
+    return undefined;
+  const origin = read(httpOrigin, "BETTER_AUTH_URL", env.BETTER_AUTH_URL);
+  if (production && !origin.startsWith("https://")) {
+    throw new Error("BETTER_AUTH_URL must use HTTPS in production.");
+  }
+  const secret = read(
+    z.string().trim().min(32),
+    "BETTER_AUTH_SECRET",
+    env.BETTER_AUTH_SECRET,
+  );
+
+  const provider = (name: "GOOGLE" | "GITHUB") => {
+    const clientId = env[`${name}_CLIENT_ID`]?.trim();
+    const clientSecret = env[`${name}_CLIENT_SECRET`]?.trim();
+    return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+  };
+
+  let email: { transport: "mailpit" | URL; from: string } | undefined;
+  if (
+    env.AUTH_EMAIL_MODE === "mailpit" &&
+    !production &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)
+  ) {
+    email = { transport: "mailpit", from: "probu@example.test" };
+  } else if (env.AUTH_EMAIL_MODE === "smtp" && production) {
+    const smtp = read(
+      z.url({ protocol: /^smtps?$/ }).refine((value) => {
+        const url = new URL(value);
+        try {
+          decodeURIComponent(url.username);
+          decodeURIComponent(url.password);
+        } catch {
+          return false;
+        }
+        return (
+          Boolean(url.hostname && url.username && url.password) &&
+          !url.search &&
+          !url.hash &&
+          (url.pathname === "" || url.pathname === "/")
+        );
+      }),
+      "AUTH_SMTP_URL",
+      env.AUTH_SMTP_URL,
+    );
+    email = {
+      transport: new URL(smtp),
+      from: read(z.email(), "AUTH_EMAIL_FROM", env.AUTH_EMAIL_FROM),
+    };
+  } else if (env.AUTH_EMAIL_MODE && env.AUTH_EMAIL_MODE !== "disabled") {
+    throw new Error("Invalid AUTH_EMAIL_MODE for this environment.");
+  }
+  return {
+    origin,
+    secret,
+    google: provider("GOOGLE"),
+    github: provider("GITHUB"),
+    email,
   };
 }

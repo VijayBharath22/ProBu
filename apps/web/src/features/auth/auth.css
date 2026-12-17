@@ -574,3 +574,12 @@
     margin-block: 4px;
   }
 }
+
+.entry-verify-input {
+  display: block;
+  width: 100%;
+  margin: 0.35rem 0 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+}

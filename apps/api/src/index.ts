@@ -1,13 +1,17 @@
-import { healthResponseSchema } from "@probu/contracts";
-import express from "express";
-
+import { createApp } from "./app.js";
+import { createAuthMailer } from "./auth/email.js";
+import { createHumanAuth } from "./auth/service.js";
 import { createDatabase } from "./db/client.js";
-import { readApiEnv } from "./env.js";
+import { readApiEnv, readAuthEnv } from "./env.js";
 
 function start() {
   let env: ReturnType<typeof readApiEnv>;
+  let authEnv: ReturnType<typeof readAuthEnv>;
   try {
     env = readApiEnv(process.env);
+    authEnv = readAuthEnv(process.env);
+    if (authEnv && !env.databaseUrl)
+      throw new Error("Authentication requires DATABASE_URL.");
   } catch (error) {
     console.error(
       error instanceof Error ? error.message : "Invalid API configuration.",
@@ -18,22 +22,24 @@ function start() {
 
   const database = env.databaseUrl && createDatabase(env.databaseUrl, env.pool);
   const host = "127.0.0.1";
-  const app = express();
-  app.disable("x-powered-by");
-
-  const health = healthResponseSchema.parse({ status: "ok" });
   let stopping = false;
-
-  app.get("/health", (_request, response) => {
-    response.json(health);
-  });
-
-  app.get("/ready", async (_request, response) => {
-    const available = !stopping && (await database?.isReady()) && !stopping;
-    response.set("Cache-Control", "no-store");
-    response
-      .status(available ? 200 : 503)
-      .json({ status: available ? "ready" : "unavailable" });
+  const mail =
+    authEnv?.email &&
+    createAuthMailer(authEnv.email.transport, authEnv.email.from);
+  const auth =
+    database && authEnv
+      ? createHumanAuth(database.db, { ...authEnv, mail })
+      : undefined;
+  const app = createApp({
+    database: database || undefined,
+    auth,
+    capabilities: {
+      email: Boolean(mail),
+      google: Boolean(authEnv?.google),
+      github: Boolean(authEnv?.github),
+    },
+    isStopping: () => stopping,
+    trustedProxy: env.trustedProxy,
   });
 
   async function closeDatabase() {

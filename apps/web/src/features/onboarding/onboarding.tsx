@@ -1,129 +1,93 @@
-import { useState } from "react";
-import { Link } from "react-router";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import type { HumanProfile } from "@probu/contracts";
+import type { ReactNode } from "react";
 import { Brand, AgentNote } from "../auth/layout";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
+import { Archive, ProjectForm } from "./controls";
 import "./onboarding.css";
 
-function ProjectForm({ join = false }: { join?: boolean }) {
-  const label = join ? "Invite link or code" : "What are you building?";
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm({
-    resolver: zodResolver(
-      z.object({
-        value: z
-          .string()
-          .trim()
-          .min(
-            1,
-            join ? "Enter an invite link or code." : "Enter a project name.",
-          ),
-      }),
-    ),
-  });
-  const [notice, setNotice] = useState(false);
-  const id = join ? "invite" : "project";
+export function Onboarding({
+  profile,
+  signOut,
+  signingOut,
+  signOutFailed,
+}: {
+  profile: HumanProfile;
+  signOut: () => void;
+  signingOut?: boolean;
+  signOutFailed?: boolean;
+}) {
   return (
-    <form
-      method="post"
-      noValidate
-      onChange={() => setNotice(false)}
-      onSubmit={handleSubmit(() => setNotice(true))}
-    >
-      <label className={join ? "sr-only" : ""} htmlFor={id}>
-        {label}
-      </label>
-      <input
-        id={id}
-        {...register("value")}
-        required
-        placeholder={join ? label : "Untitled project"}
-        aria-invalid={!!errors.value}
-        aria-describedby={id + "-note"}
-      />
-      <p id={id + "-note"} role="status">
-        {errors.value?.message ||
-          (notice ? "Preview only. No project was created or joined." : null)}
-      </p>
-      {!join && (
-        <p>
-          Tasks will be numbered from the name, like <mark>HB-101</mark>. Rename
-          anytime.
-        </p>
-      )}
-      <Button
-        className={join ? "entry-secondary" : "entry-primary"}
-        type="submit"
-      >
-        {join ? "Join project" : "Create project"} →
-      </Button>
-    </form>
-  );
-}
-function Archive() {
-  const [message, setMessage] = useState("");
-  function select(files: FileList | null) {
-    setMessage(
-      files?.length === 1 && /\.probu$/i.test(files[0]!.name)
-        ? "Preview only. File selected but not opened."
-        : "Choose one .probu archive.",
-    );
-  }
-  return (
-    <section className="archive">
-      <Icon name="paperclip" size={42} />
-      <h2>
-        <Icon name="file-text" size={24} />
-        Import an archive
-      </h2>
-      <p>Bring back a project from a .probu file.</p>
-      <label
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          select(e.dataTransfer.files);
-        }}
-      >
-        <Icon name="upload" size={26} />
-        <span>
-          Drop a file or <u>browse</u>
+    <OnboardingLayout
+      name={profile.name}
+      account={
+        <span className="onboarding-account">
+          {profile.image ? (
+            <img
+              src={profile.image}
+              alt=""
+              referrerPolicy="no-referrer"
+              width={28}
+              height={28}
+            />
+          ) : (
+            <span className="onboarding-initial" aria-hidden="true">
+              {Array.from(profile.name)[0]?.toUpperCase() ?? "?"}
+            </span>
+          )}
+          <span>
+            {profile.name} · {profile.email}
+          </span>
+          <Button
+            variant="link"
+            className="onboarding-sign-out"
+            type="button"
+            onClick={signOut}
+            disabled={signingOut}
+          >
+            {signingOut ? "Signing out…" : "Sign out"}
+          </Button>
         </span>
-        <input
-          className="sr-only"
-          type="file"
-          accept=".probu"
-          onChange={(e) => {
-            select(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      </label>
-      <p role="status">{message}</p>
-    </section>
+      }
+      notice={
+        signOutFailed ? (
+          <p role="alert">Sign-out could not be confirmed. Try again.</p>
+        ) : null
+      }
+      create={<ProjectForm />}
+      join={<ProjectForm join />}
+      archive={<Archive />}
+      availability="Creating, joining and importing projects is currently unavailable."
+    />
   );
 }
-export function Onboarding() {
+
+export function OnboardingLayout({
+  name,
+  account,
+  notice,
+  availability,
+  create,
+  join,
+  archive,
+}: {
+  name: string;
+  account: ReactNode;
+  notice?: ReactNode;
+  availability?: string;
+  create: ReactNode;
+  join: ReactNode;
+  archive: ReactNode;
+}) {
   return (
-    <main
-      className="entry onboard"
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => e.preventDefault()}
-    >
+    <main className="entry onboard">
       <header>
         <Brand />
-        <span>
-          Preview · Maya (fictional){" "}
-          <Link to="../sign-in">Not you? Sign out</Link>
-        </span>
+        {account}
       </header>
       <div>
-        <em>Welcome to ProBu, Maya</em>
+        {notice}
+        <em>Welcome to ProBu, {name}</em>
         <h1>
           Every project starts
           <br />
@@ -134,10 +98,8 @@ export function Onboarding() {
           an archive.
         </p>
         <section className="entry-sheet">
-          <small>
-            NEW PROJECT <span>NO. 0001</span>
-          </small>
-          <ProjectForm />
+          <small>NEW PROJECT</small>
+          {create}
           <small>EVERY PROJECT OPENS WITH</small>
           {[
             ["message-square", "Chat", "A general channel for the team"],
@@ -167,10 +129,15 @@ export function Onboarding() {
             Your teammates are already here. Paste the invite link or code they
             sent you.
           </p>
-          <ProjectForm join />
+          {join}
         </section>
-        <Archive />
+        {archive}
         <AgentNote />
+        {availability && (
+          <p id="project-availability" className="onboarding-availability">
+            {availability}
+          </p>
+        )}
       </aside>
     </main>
   );

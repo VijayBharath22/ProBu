@@ -61,7 +61,9 @@ function WorkspaceNotice({
           className="workspace-return"
         >
           <Link to={back}>
-            {back === "/" ? "Back to workspace" : "Back to overview"}
+            {back === "/dev/workspace"
+              ? "Back to workspace"
+              : "Back to overview"}
           </Link>
         </Button>
       )}
@@ -105,7 +107,7 @@ function ProjectRoute() {
     <EntryNotice
       title="Project not found"
       detail="This project could not be opened."
-      back="/"
+      back="/dev/workspace"
     />
   );
 }
@@ -120,7 +122,7 @@ export function createWorkspaceRoutes(
   const taskPreview = createTaskPreview();
   return [
     {
-      path: "/",
+      index: true,
       loader: async ({ request }) => {
         const { projects } = await loadWorkspace(request);
         return projects[0] ? redirect(projectPath(projects[0])) : null;
@@ -139,7 +141,7 @@ export function createWorkspaceRoutes(
       ),
     },
     {
-      path: "/projects/:projectSlug",
+      path: "projects/:projectSlug",
       loader: async ({ params, request }) => {
         const workspace = await loadWorkspace(request);
         const project = workspace.projects.find(
@@ -153,7 +155,7 @@ export function createWorkspaceRoutes(
         <EntryNotice
           title="Workspace unavailable"
           detail="The project could not be loaded."
-          back="/"
+          back="/dev/workspace"
         />
       ),
       children: [
@@ -225,6 +227,9 @@ export function createWorkspaceRoutes(
         { path: "*", Component: MissingModule },
       ],
     },
-    { path: "*", element: <EntryNotice title="Page not found" back="/" /> },
+    {
+      path: "*",
+      element: <EntryNotice title="Page not found" back="/dev/workspace" />,
+    },
   ];
 }

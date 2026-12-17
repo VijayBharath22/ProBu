@@ -1,13 +1,39 @@
+import { useLocation } from "react-router";
+import type { Mode, Outcome } from "./forms";
 import { AuthPage } from "./auth-page";
-import { Onboarding } from "../onboarding/onboarding";
+import { OnboardingPreview } from "../onboarding/preview";
 import "./auth.css";
+
+function AuthPreview({ mode }: { mode: Mode }) {
+  const { search } = useLocation();
+  const state = new URLSearchParams(search).get("state");
+  const initial: Outcome | undefined =
+    state === "error" ||
+    (state === "sent" && mode === "forgot-password") ||
+    (state === "expired" && mode === "set-new-password") ||
+    (state === "mismatch" && mode === "sign-in")
+      ? state
+      : undefined;
+  return (
+    <AuthPage
+      key={search}
+      mode={mode}
+      initial={initial}
+      preview
+      previewBusy={state === "busy"}
+      submit={async () => "unavailable"}
+      emailEnabled
+      providers={[{ name: "Google" }, { name: "GitHub" }]}
+    />
+  );
+}
 
 export const previewRoutes = [
   ...(
     ["sign-in", "sign-up", "forgot-password", "set-new-password"] as const
   ).map((path) => ({
     path,
-    element: <AuthPage key={path} mode={path} />,
+    element: <AuthPreview key={path} mode={path} />,
   })),
-  { path: "onboarding", element: <Onboarding /> },
+  { path: "onboarding", element: <OnboardingPreview /> },
 ];

@@ -13,6 +13,7 @@ if (!root) {
 }
 
 async function appRoutes(): Promise<RouteObject[]> {
+  const { liveRoutes } = await import("./features/auth/routes");
   if (import.meta.env.DEV) {
     const [
       { createWorkspaceRoutes },
@@ -29,6 +30,7 @@ async function appRoutes(): Promise<RouteObject[]> {
     ]);
 
     return [
+      liveRoutes,
       {
         path: "/dev/auth",
         children: (await import("./features/auth/preview-routes"))
@@ -44,25 +46,19 @@ async function appRoutes(): Promise<RouteObject[]> {
           <main aria-busy="true">Loading design gallery…</main>
         ),
       },
-      ...createWorkspaceRoutes(
-        loadFixtureWorkspace,
-        loadFixtureOverview,
-        loadFixtureTasks,
-        loadFixtureChat,
-      ),
+      {
+        path: "/dev/workspace",
+        children: createWorkspaceRoutes(
+          loadFixtureWorkspace,
+          loadFixtureOverview,
+          loadFixtureTasks,
+          loadFixtureChat,
+        ),
+      },
     ];
   }
 
-  return [
-    {
-      path: "*",
-      element: (
-        <main>
-          <h1>ProBu</h1>
-        </main>
-      ),
-    },
-  ];
+  return [liveRoutes];
 }
 
 const app = createRoot(root);

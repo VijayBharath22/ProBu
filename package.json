@@ -14,7 +14,8 @@
     "build": "pnpm -r run build",
     "db:generate": "pnpm --filter @probu/api db:generate",
     "db:migrate": "pnpm --filter @probu/api db:migrate",
-    "db:studio": "pnpm --filter @probu/api db:studio"
+    "db:studio": "pnpm --filter @probu/api db:studio",
+    "test:auth": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:auth"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -227,7 +227,7 @@ const hack = [
             kind: "task",
             title: "Build WebSocket stream parser",
             subtitle: "HS-112 · HackStellar",
-            href: "/projects/hackstellar/tasks/HS-112",
+            href: "/dev/workspace/projects/hackstellar/tasks/HS-112",
           },
           {
             id: "doc-replay",

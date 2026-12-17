@@ -1,12 +1,19 @@
 import googleLogo from "./assets/google.png";
 import githubLogo from "./assets/github.svg";
 import { useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { InputControl } from "@/components/ui/input";
 import { AgentNote, AuthLayout } from "./layout";
-import { pages, settings, useAuthForm, type Mode, type Outcome } from "./forms";
+import {
+  pages,
+  passwordHint,
+  useAuthForm,
+  type Mode,
+  type Outcome,
+  type Submit,
+} from "./forms";
 import type { UseFormRegisterReturn } from "react-hook-form";
 
 function Field({
@@ -81,33 +88,49 @@ const messages = {
     </>
   ),
   error: "Something went wrong. Please try again.",
-  sent: "Check your inbox. If an account exists, a reset link is on its way. It may take a minute.",
+  sent: "If this address can receive a reset link, check its inbox in a few minutes.",
+  verification:
+    "Check your inbox for a verification link. If you already have an account, sign in or request another link.",
+  resetComplete: "Your password was updated. Sign in with your new password.",
+  rateLimited: "Too many attempts. Try again later.",
 };
-async function previewSubmit(): Promise<Outcome> {
-  await new Promise((resolve) => setTimeout(resolve, 650));
-  return "unavailable";
-}
-export function AuthPage({ mode }: { mode: Mode }) {
-  const { search } = useLocation();
-  return (
-    <Preview
-      key={search}
-      mode={mode}
-      state={new URLSearchParams(search).get("state")}
-    />
-  );
-}
-function Preview({ mode, state }: { mode: Mode; state: string | null }) {
+export function AuthPage({
+  mode,
+  submit,
+  initial,
+  preview = false,
+  previewBusy = false,
+  emailEnabled,
+  providers,
+  socialFeedback,
+  verifyLink = "/verify-email",
+}: {
+  mode: Mode;
+  submit: Submit;
+  initial?: Outcome;
+  preview?: boolean;
+  previewBusy?: boolean;
+  emailEnabled: boolean;
+  providers: { name: "Google" | "GitHub"; action?: () => Promise<void> }[];
+  socialFeedback?: string;
+  verifyLink?: string;
+}) {
   const login = mode === "sign-in",
     signup = mode === "sign-up",
     reset = mode === "set-new-password";
-  const initial =
-    state === "error" ||
-    (state === "sent" && mode === "forgot-password") ||
-    (state === "expired" && reset) ||
-    (state === "mismatch" && login)
-      ? state
-      : undefined;
+  const [socialError, setSocialError] = useState(socialFeedback);
+  const [socialBusy, setSocialBusy] = useState(false);
+  async function startSocial(action: () => Promise<void>) {
+    setSocialError(undefined);
+    setSocialBusy(true);
+    try {
+      await action();
+    } catch {
+      setSocialError("Could not start social sign-in. Please try again.");
+    } finally {
+      setSocialBusy(false);
+    }
+  }
   const {
     form: {
       register,
@@ -116,8 +139,8 @@ function Preview({ mode, state }: { mode: Mode; state: string | null }) {
     feedback,
     onSubmit,
     clear,
-  } = useAuthForm(mode, previewSubmit, initial);
-  const busy = isSubmitting || state === "busy";
+  } = useAuthForm(mode, submit, initial);
+  const busy = isSubmitting || previewBusy || socialBusy;
   const [note, title, description, action, pending] = pages[mode];
   return (
     <AuthLayout>
@@ -126,11 +149,26 @@ function Preview({ mode, state }: { mode: Mode; state: string | null }) {
       <p>{description}</p>
       {feedback && (
         <div className={"entry-message " + feedback} role="alert">
-          {feedback !== "unavailable" && <strong>Preview · </strong>}
-          {messages[feedback]}
+          {preview && feedback !== "unavailable" && <strong>Preview · </strong>}
+          {feedback === "unavailable" && !preview
+            ? "Email authentication is currently unavailable."
+            : messages[feedback]}
         </div>
       )}
-      {feedback === "sent" ? (
+      {socialError && (
+        <div className="entry-message error" role="alert">
+          {socialError}
+        </div>
+      )}
+      {!emailEnabled ? (
+        <p role="status">Email authentication is currently unavailable.</p>
+      ) : feedback === "verification" ? (
+        <Link className="entry-secondary" to={verifyLink}>
+          Request a verification link
+        </Link>
+      ) : feedback === "resetComplete" ||
+        (feedback === "expired" && !preview) ? null : feedback === "sent" &&
+        preview ? (
         <Link className="entry-secondary" to="../forgot-password">
           Resend link
         </Link>
@@ -164,11 +202,7 @@ function Preview({ mode, state }: { mode: Mode; state: string | null }) {
                 label={reset ? "New password" : "Password"}
                 forgot={login}
                 autoComplete={login ? "current-password" : "new-password"}
-                hint={
-                  !login
-                    ? `Use at least ${settings.minimum} characters.`
-                    : undefined
-                }
+                hint={login ? undefined : passwordHint}
                 error={errors.password?.message}
               />
             )}
@@ -195,10 +229,14 @@ function Preview({ mode, state }: { mode: Mode; state: string | null }) {
         <>
           <small className="auth-providers-label">OR CONTINUE WITH</small>
           <div className="auth-providers">
-            {settings.providers.map((p) => (
+            {providers.map((p) => (
               <button
                 key={p.name}
-                disabled={!p.available}
+                type="button"
+                disabled={!p.action || busy}
+                onClick={
+                  p.action ? () => void startSocial(p.action!) : undefined
+                }
                 aria-describedby="provider-status"
               >
                 <img
@@ -212,7 +250,11 @@ function Preview({ mode, state }: { mode: Mode; state: string | null }) {
             ))}
           </div>
           <p id="provider-status" className="entry-caption">
-            Development preview · Social sign-in unavailable
+            {preview
+              ? "Development preview · Social sign-in unavailable"
+              : providers.some((p) => p.action)
+                ? ""
+                : "Social sign-in is currently unavailable."}
           </p>
         </>
       )}

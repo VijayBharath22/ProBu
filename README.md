@@ -1,9 +1,9 @@
 # ProBu
 
 ProBu (Project Buddy) is a project workspace for small developer teams and their
-coding agents. The local development app includes a workspace shell with fixture
-projects and a light design system gallery. The Express API provides liveness
-and database readiness endpoints.
+coding agents. The application includes human authentication and onboarding.
+Development also includes a workspace preview with fixture projects and a design
+system gallery. The Express API provides liveness and database readiness.
 
 ## Get started
 
@@ -16,8 +16,8 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-- Open the workspace preview at <http://127.0.0.1:5173>. It starts at the
-  HackStellar overview. Use the sidebar's project switcher to open Fieldnotes.
+- Open <http://127.0.0.1:5173>. ProBu checks your session and opens sign-in or
+  onboarding. Development fixtures are at <http://127.0.0.1:5173/dev/workspace>.
 - Check the API with `curl -fsS http://127.0.0.1:3000/health`. It returns
   `{"status":"ok"}`.
 - Check the frontend's development proxy with
@@ -69,6 +69,77 @@ journal exits without a connection. Run `pnpm db:studio` for the local Studio
 server, open the URL it prints and stop it with `Ctrl+C` when finished. Use
 Studio only with a database you intend to inspect or edit.
 
+## Human authentication
+
+### Local setup
+
+1. Configure PostgreSQL and run the reviewed migration as described above.
+2. Set `BETTER_AUTH_URL=http://127.0.0.1:5173` in `apps/api/.env`. Generate a
+   secret with `openssl rand -base64 32` and save the output as
+   `BETTER_AUTH_SECRET` in the same ignored file. Keep the browser origin and
+   environment value identical, including the port.
+3. To enable email/password locally, install Mailpit and start it with
+   `mailpit --listen 127.0.0.1:8025 --smtp 127.0.0.1:1025`. Keep relay disabled
+   and both ports private. Add `AUTH_EMAIL_MODE=mailpit` to the API environment,
+   then restart `pnpm dev`. Use a disposable address ending in `example.test`
+   and open the verification and reset messages in the local Mailpit inbox at
+   <http://127.0.0.1:8025>. Stop the inbox when finished. No domain is needed.
+4. Register, follow the verification link, and sign in. New and reset passwords
+   accept 8–128 characters including spaces. Pasting and password managers are
+   supported. Onboarding shows the account you signed in with. Create, Join and
+   Import are unavailable until project operations are implemented.
+
+Sessions persist in PostgreSQL for 30 days, rolling forward on use after a day.
+Sign-out revokes the current browser session. A password reset revokes all
+sessions. A signed-out root visit opens sign-in. A signed-in root visit opens
+onboarding.
+
+### Optional Google and GitHub sign-in
+
+Configure either provider independently. Use the same origin for the browser,
+`BETTER_AUTH_URL` and provider callbacks. The local examples use
+`http://127.0.0.1:5173`, which is a different origin from `http://localhost:5173`.
+The development server redirects sign-in and sign-up pages to the configured
+origin when you open them using the other local address.
+Keep provider secrets in `apps/api/.env` or the server secret store.
+
+| Provider | Developer setup                                                                                                                                                                                          | Server variables                           |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Google   | In Google Cloud, configure the consent screen and test users. Create a Web application OAuth client and register `http://127.0.0.1:5173/api/auth/callback/google` as an authorized redirect URI.         | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| GitHub   | In GitHub → Settings → Developer settings → OAuth Apps, create an OAuth App. Set its homepage to `http://127.0.0.1:5173` and authorization callback to `http://127.0.0.1:5173/api/auth/callback/github`. | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+
+For deployment, use the public HTTPS origin with the same callback paths.
+Use a separate GitHub OAuth App for the deployment. A provider becomes available
+after both credentials are configured and the API is restarted. Initial OAuth
+sign-in requires a verified provider email. Account linking is disabled, so use
+the original sign-in method for an existing address.
+
+### Deployment requirements
+
+- Serve the web application and proxy `/api/` under one public HTTPS origin.
+  Forward SPA page URLs to `index.html` and API URLs to Express. Set
+  `NODE_ENV=production`, `BETTER_AUTH_URL` to the public origin, and keep all
+  database, OAuth and authentication secrets on the server. When a trusted
+  reverse proxy supplies the client address, set `AUTH_TRUSTED_PROXY` to its IP
+  and configure that proxy to replace incoming forwarded address headers.
+- Keep email/password disabled until a sender and transactional delivery are
+  ready. Then use `AUTH_EMAIL_MODE=smtp`, an authenticated `AUTH_SMTP_URL`
+  accepting TLS, and the verified sender address in `AUTH_EMAIL_FROM`.
+  Confirm real verification and recovery delivery before opening registration.
+  Mailpit is a development inbox only.
+- Keep cookies, auth request bodies, and sensitive URL queries out of API,
+  reverse proxy, frontend hosting and analytics logs. Serve auth pages, API
+  responses and callback URLs without shared cache storage or referrer capture.
+  The current rate limiter is scoped to one API process.
+
+### Authentication tests
+
+Create an isolated loopback PostgreSQL database named `probu_plan10_test`.
+Set `DATABASE_URL_DIRECT` to that database for the migration, then run
+`pnpm test:auth` with `PROBU_AUTH_TEST_DATABASE_URL` set to the same disposable
+database URL. The focused suite checks credentials, sessions, recovery,
+authorization and throttling using captured email in memory.
+
 ## Authentication previews
 
 In development, open [/dev/auth/sign-in](http://127.0.0.1:5173/dev/auth/sign-in).
@@ -93,18 +164,19 @@ See the [Looseleaf notice](apps/web/LOOSELEAF-LICENSE.txt) and the
 
 ## Commands
 
-| Command                          | Purpose                                   |
-| -------------------------------- | ----------------------------------------- |
-| `pnpm dev`                       | Start the web and API development servers |
-| `pnpm lint`                      | Lint source and configuration             |
-| `pnpm format`                    | Format source and root project files      |
-| `pnpm format:check`              | Check formatting                          |
-| `pnpm typecheck`                 | Check all three TypeScript workspaces     |
-| `pnpm build`                     | Build web, API and contracts              |
-| `pnpm db:generate`               | Generate PostgreSQL migrations offline    |
-| `pnpm db:migrate`                | Apply reviewed migrations explicitly      |
-| `pnpm db:studio`                 | Start Drizzle Studio on loopback          |
-| `pnpm --filter @probu/api start` | Run the compiled API after building       |
+| Command                          | Purpose                                       |
+| -------------------------------- | --------------------------------------------- |
+| `pnpm dev`                       | Start the web and API development servers     |
+| `pnpm lint`                      | Lint source and configuration                 |
+| `pnpm format`                    | Format source and root project files          |
+| `pnpm format:check`              | Check formatting                              |
+| `pnpm typecheck`                 | Check all three TypeScript workspaces         |
+| `pnpm build`                     | Build web, API and contracts                  |
+| `pnpm test:auth`                 | Run focused auth tests on isolated PostgreSQL |
+| `pnpm db:generate`               | Generate PostgreSQL migrations offline        |
+| `pnpm db:migrate`                | Apply reviewed migrations explicitly          |
+| `pnpm db:studio`                 | Start Drizzle Studio on loopback              |
+| `pnpm --filter @probu/api start` | Run the compiled API after building           |
 
 Build output lives in each workspace’s `dist/` directory.
 

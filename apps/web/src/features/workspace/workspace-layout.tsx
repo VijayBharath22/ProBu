@@ -47,17 +47,22 @@ export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
   const pendingPath = navigation.location?.pathname;
   const loadingChat =
     pendingPath &&
-    matchPath("/projects/:projectSlug/chat/*", pendingPath) &&
+    matchPath("/dev/workspace/projects/:projectSlug/chat/*", pendingPath) &&
     !matchPath(
-      "/projects/" + encodeURIComponent(project.slug) + "/chat/*",
+      "/dev/workspace/projects/" + encodeURIComponent(project.slug) + "/chat/*",
       pathname,
     );
   const loadingTasks =
     pendingPath &&
     pendingPath !== pathname &&
-    matchPath("/projects/:projectSlug/tasks/:taskId?", pendingPath) &&
+    matchPath(
+      "/dev/workspace/projects/:projectSlug/tasks/:taskId?",
+      pendingPath,
+    ) &&
     !matchPath(
-      "/projects/" + encodeURIComponent(project.slug) + "/tasks/:taskId?",
+      "/dev/workspace/projects/" +
+        encodeURIComponent(project.slug) +
+        "/tasks/:taskId?",
       pathname,
     );
   const module = (

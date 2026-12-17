@@ -3,26 +3,84 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { createLogger, defineConfig, type Plugin } from "vite";
 
-function getApiPort() {
+function readApiDevEnv() {
   const envFile = new URL("../api/.env", import.meta.url);
-  const filePort = existsSync(envFile)
-    ? parseEnv(readFileSync(envFile, "utf8")).PORT
-    : undefined;
-  return Number(process.env.PORT ?? filePort ?? 3000);
+  return existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
 }
 
-export default defineConfig(({ command, isPreview }) => ({
-  plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  server: {
-    host: "127.0.0.1",
-    port: 5173,
-    strictPort: true,
-    proxy:
-      command === "serve" && !isPreview
-        ? { "^/health(?:\\?|$)": `http://127.0.0.1:${getApiPort()}` }
-        : undefined,
-  },
-}));
+function canonicalAuthOrigin(value: string | undefined): Plugin {
+  const origin = URL.parse(value ?? "");
+  return {
+    name: "probu-local-auth-origin",
+    configureServer(server) {
+      if (origin?.protocol !== "http:") return;
+      const aliases = new Map([
+        ["localhost", "127.0.0.1"],
+        ["127.0.0.1", "localhost"],
+      ]);
+      const alias = aliases.get(origin.hostname);
+      if (!alias) return;
+      const aliasHost = origin.port ? `${alias}:${origin.port}` : alias;
+      server.middlewares.use((request, response, next) => {
+        if (request.method !== "GET" || request.headers.host !== aliasHost)
+          return next();
+        const target = URL.parse(request.url ?? "", origin.origin);
+        if (
+          target?.origin !== origin.origin ||
+          !["/", "/sign-in", "/sign-up"].includes(target.pathname)
+        )
+          return next();
+        response.writeHead(302, {
+          Location: target.href,
+          "Cache-Control": "no-store",
+        });
+        response.end();
+      });
+    },
+  };
+}
+
+const logger = createLogger();
+const logError = logger.error.bind(logger);
+logger.error = (message, options) => {
+  // Vite includes the full request URL when a proxy connection fails.
+  if (message.includes("http proxy error:")) {
+    logError("The development API proxy could not reach the API.", {
+      timestamp: true,
+    });
+    return;
+  }
+  logError(message, options);
+};
+
+export default defineConfig(({ command, isPreview }) => {
+  const apiEnv = command === "serve" && !isPreview ? readApiDevEnv() : {};
+  const apiPort = Number(process.env.PORT ?? apiEnv.PORT ?? 3000);
+  return {
+    customLogger: logger,
+    plugins: [
+      react(),
+      tailwindcss(),
+      canonicalAuthOrigin(
+        process.env.BETTER_AUTH_URL ?? apiEnv.BETTER_AUTH_URL,
+      ),
+    ],
+    resolve: {
+      alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    },
+    server: {
+      host: "127.0.0.1",
+      port: 5173,
+      strictPort: true,
+      proxy:
+        command === "serve" && !isPreview
+          ? {
+              "^/(?:health|ready)(?:\\?|$)": `http://127.0.0.1:${apiPort}`,
+              "/api": `http://127.0.0.1:${apiPort}`,
+            }
+          : undefined,
+    },
+  };
+});
