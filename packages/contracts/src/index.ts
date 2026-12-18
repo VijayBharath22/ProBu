@@ -38,3 +38,4 @@ export type AuthCapabilities = z.infer<typeof authCapabilitiesSchema>;
 export type HumanProfile = z.infer<typeof humanProfileSchema>;
 
 export * from "./projects.js";
+export * from "./tasks.js";

@@ -4,15 +4,8 @@ import {
   type Task,
   type TaskFields,
   type TaskProject,
-  type TaskStatus,
+  type TaskChange,
 } from "./task-model";
-
-type Change =
-  | { type: "create"; fields: TaskFields }
-  | { type: "edit"; id: string; fields: TaskFields }
-  | { type: "move"; id: string; status: TaskStatus }
-  | { type: "comment" | "subtask"; id: string; text: string }
-  | { type: "toggle"; id: string; subtask: string; done: boolean };
 
 export function createTaskPreview() {
   const projects = new Map<string, readonly Task[]>();
@@ -21,7 +14,7 @@ export function createTaskPreview() {
   function commit(
     slug: string,
     data: TaskProject,
-    change: Change,
+    change: TaskChange,
   ): string | undefined {
     const tasks = projects.get(slug) ?? data.tasks;
     const date = new Date().toISOString();
@@ -58,7 +51,7 @@ export function createTaskPreview() {
       let summary: string;
       switch (change.type) {
         case "edit": {
-          const fields = checkedFields(change.fields, data);
+          const fields = checkedFields({ ...task, ...change.fields }, data);
           updated = { ...task, ...fields };
           summary =
             fields.status === task.status
@@ -98,6 +91,8 @@ export function createTaskPreview() {
           };
           summary = "added a subtask";
           break;
+        case "remove":
+          return;
         case "toggle": {
           const subtask = task.subtasks.find(({ id }) => id === change.subtask);
           if (!subtask || subtask.done === change.done) return;

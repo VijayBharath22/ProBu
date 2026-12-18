@@ -182,6 +182,13 @@ For project integration tests, migrate an isolated loopback database named
 `probu_plan12_test`. Run `pnpm test:projects` with
 `PROBU_PROJECT_TEST_DATABASE_URL` pointing to that database.
 
+## Task integration tests
+
+Migrate an isolated loopback PostgreSQL database named `probu_plan13_test`.
+Point `PROBU_TASK_TEST_DATABASE_URL` at that database and run `pnpm test:tasks`.
+The suite exercises real sessions, board provisioning, task ordering and
+versions, membership cleanup, attributed comments and soft deletion.
+
 ## Authentication previews
 
 In development, open [/dev/auth/sign-in](http://127.0.0.1:5173/dev/auth/sign-in).
@@ -216,6 +223,7 @@ See the [Looseleaf notice](apps/web/LOOSELEAF-LICENSE.txt) and the
 | `pnpm build`                     | Build web, API and contracts                                   |
 | `pnpm test:auth`                 | Run focused auth tests on isolated PostgreSQL                  |
 | `pnpm test:projects`             | Run focused project authorization tests on isolated PostgreSQL |
+| `pnpm test:tasks`                | Run focused task integration tests on isolated PostgreSQL      |
 | `pnpm db:generate`               | Generate PostgreSQL migrations offline                         |
 | `pnpm db:migrate`                | Apply reviewed migrations explicitly                           |
 | `pnpm db:studio`                 | Start Drizzle Studio on loopback                               |

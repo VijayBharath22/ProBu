@@ -6,6 +6,9 @@ import type {
 import { and, asc, count, desc, eq, exists, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { createDatabase } from "../db/client.js";
+import type { ProjectInvalidation } from "@probu/contracts";
+import { clearDepartingAssignments } from "../tasks/assignments.js";
+import { provisionTaskBoard } from "../tasks/provision.js";
 import {
   humanProjectPreferences as preferences,
   projectInvitations as invitations,
@@ -44,7 +47,7 @@ const selection = {
 const membership = (actor: HumanActor, projectId: string) =>
   and(eq(memberships.projectId, projectId), eq(memberships.userId, actor.id));
 
-async function lockProject(tx: Transaction, projectId: string) {
+export async function lockProject(tx: Transaction, projectId: string) {
   const [project] = await tx
     .select(selection)
     .from(projects)
@@ -53,7 +56,7 @@ async function lockProject(tx: Transaction, projectId: string) {
   return project;
 }
 
-async function hasMembership(
+export async function hasMembership(
   tx: Transaction,
   actor: HumanActor,
   projectId: string,
@@ -91,7 +94,10 @@ async function clock(tx: Transaction) {
   return new Date(result.rows[0]!.now);
 }
 
-export function projectService(db: Database) {
+export function projectService(
+  db: Database,
+  publish?: (event: ProjectInvalidation) => void,
+) {
   // All mutations on an existing project take its lock before checking access.
   function mutate<T>(
     actor: HumanActor,
@@ -180,6 +186,7 @@ export function projectService(db: Database) {
         await tx
           .insert(memberships)
           .values({ projectId: created.id, userId: actor.id });
+        await provisionTaskBoard(tx, created.id);
         await remember(tx, actor, created.id);
         await record(tx, actor, created.id, "created");
         return created;
@@ -240,17 +247,19 @@ export function projectService(db: Database) {
       }));
     },
 
-    leave(actor: HumanActor, id: string) {
-      return mutate(actor, id, async (tx) => {
+    async leave(actor: HumanActor, id: string) {
+      await mutate(actor, id, async (tx) => {
         const [remaining] = await tx
           .select({ total: count() })
           .from(memberships)
           .where(eq(memberships.projectId, id));
         if (remaining!.total === 1)
           throw new ProjectError(409, "FINAL_PROJECT_MEMBER");
+        await clearDepartingAssignments(tx, id, actor);
         await tx.delete(memberships).where(membership(actor, id));
         await record(tx, actor, id, "left");
       });
+      publish?.({ projectId: id, domain: "members" });
     },
 
     async invitations(actor: HumanActor, id: string) {
@@ -328,9 +337,9 @@ export function projectService(db: Database) {
       });
     },
 
-    accept(actor: HumanActor, code: string) {
+    async accept(actor: HumanActor, code: string) {
       const hash = digest(code);
-      return db.transaction(async (tx) => {
+      const result = await db.transaction(async (tx) => {
         const [match] = await tx
           .select({ projectId: invitations.projectId })
           .from(invitations)
@@ -348,7 +357,8 @@ export function projectService(db: Database) {
             ),
           );
         if (!project || !active) throw unavailableInvitation();
-        if (!(await hasMembership(tx, actor, projectId))) {
+        const joined = !(await hasMembership(tx, actor, projectId));
+        if (joined) {
           const [previousJoin] = await tx
             .select({ id: events.id })
             .from(events)
@@ -368,8 +378,11 @@ export function projectService(db: Database) {
           await record(tx, actor, projectId, "joined", active.id);
         }
         await remember(tx, actor, projectId);
-        return project;
+        return { project, joined };
       });
+      if (result.joined)
+        publish?.({ projectId: result.project.id, domain: "members" });
+      return result.project;
     },
   };
 }

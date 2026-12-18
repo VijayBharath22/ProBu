@@ -22,11 +22,15 @@ import {
   statuses,
   taskPath,
   type Task,
+  type TaskAnchor,
+  type TaskChange,
+  type TaskOrderVersion,
   type TaskProject,
   type TaskStatus,
 } from "./task-model";
 import { statusLabels } from "./task-parts";
 import type { TaskPreview } from "./task-preview";
+import { projectError } from "../projects/api";
 import "./tasks.css";
 
 export function TasksLoading() {
@@ -45,7 +49,7 @@ export function TasksLoading() {
   );
 }
 
-export function TasksError() {
+export function TasksError({ retry }: { retry?: () => void } = {}) {
   const { project } = useOutletContext<ProjectWorkspaceData>();
   const revalidator = useRevalidator();
   return (
@@ -57,11 +61,15 @@ export function TasksError() {
       aria-busy={revalidator.state !== "idle" || undefined}
     >
       <h1>Tasks unavailable</h1>
-      <p>The task preview could not be loaded.</p>
+      <p>
+        {retry
+          ? "Tasks could not be loaded."
+          : "The task preview could not be loaded."}
+      </p>
       <div className="workspace-page-note task-form-actions">
         <Button
           size="sm"
-          onClick={() => void revalidator.revalidate()}
+          onClick={() => (retry ? retry() : void revalidator.revalidate())}
           disabled={revalidator.state !== "idle"}
         >
           {revalidator.state === "idle" ? "Try again" : "Retrying…"}
@@ -78,6 +86,10 @@ export function ProjectTasks({ preview }: { preview: TaskPreview }) {
   const { project } = useOutletContext<ProjectWorkspaceData>();
   const source = useLoaderData() as TaskProject | null;
   const { taskId } = useParams();
+  const tasks = useSyncExternalStore(
+    preview.subscribe,
+    () => preview.get(project.slug) ?? source?.tasks,
+  );
   if (!source)
     return (
       <Paper as="section" edge="cut" tilt={false} className="workspace-page">
@@ -88,29 +100,45 @@ export function ProjectTasks({ preview }: { preview: TaskPreview }) {
   return (
     <TaskWorkspace
       key={project.slug}
-      source={source}
-      preview={preview}
+      source={{ ...source, tasks: tasks ?? source.tasks }}
+      commit={(change) => preview.commit(project.slug, source, change)}
       taskId={taskId}
     />
   );
 }
 
-function TaskWorkspace({
+export function TaskWorkspace({
   source,
-  preview,
+  commit,
   taskId,
+  busy = false,
 }: {
   source: TaskProject;
-  preview: TaskPreview;
+  commit: (
+    change: TaskChange,
+  ) => string | undefined | Promise<string | undefined>;
   taskId?: string;
+  busy?: boolean;
 }) {
   const { project } = useOutletContext<ProjectWorkspaceData>();
   const location = useLocation();
   const [query, setQuery] = useSearchParams();
-  const tasks = useSyncExternalStore(
-    preview.subscribe,
-    () => preview.get(project.slug) ?? source.tasks,
-  );
+  const tasks = source.tasks;
+  const [error, setError] = useState("");
+  async function perform(change: TaskChange) {
+    setError("");
+    try {
+      await commit(change);
+      return true;
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "The task change could not be saved.",
+      );
+      return false;
+    }
+  }
   const [editor, setEditor] = useState<{
     status: TaskStatus;
     task?: Task;
@@ -143,9 +171,13 @@ function TaskWorkspace({
   }, [taskId]);
 
   const href = (id?: string) => taskPath(project, id) + location.search;
-  const { commit } = preview;
-  const move = (id: string, status: TaskStatus) => {
-    commit(project.slug, source, { type: "move", id, status });
+  const move = (
+    id: string,
+    status: TaskStatus,
+    anchor?: TaskAnchor,
+    expected?: TaskOrderVersion,
+  ) => {
+    if (!busy) void perform({ type: "move", id, status, anchor, expected });
   };
   const open = (
     status: TaskStatus,
@@ -187,7 +219,9 @@ function TaskWorkspace({
       (!priorityFilter || item.priority === priorityFilter) &&
       (!assigneeFilter || (item.assignee || "unassigned") === assigneeFilter) &&
       (!searchTerm ||
-        (item.id + " " + item.title).toLowerCase().includes(searchTerm)),
+        ((item.key ?? item.id) + " " + item.title)
+          .toLowerCase()
+          .includes(searchTerm)),
   );
 
   function clearFilters() {
@@ -212,6 +246,11 @@ function TaskWorkspace({
 
   return (
     <>
+      {error && (
+        <p className="task-error" role="alert">
+          {error}
+        </p>
+      )}
       {task ? (
         <TaskDetail
           key={task.id}
@@ -222,25 +261,21 @@ function TaskWorkspace({
           href={href}
           canonical={taskPath(project, task.id)}
           edit={(opener) => open(task.status, opener, task)}
+          busy={busy}
+          remove={
+            source.live
+              ? () => perform({ type: "remove", id: task.id })
+              : undefined
+          }
           update={(fields) => {
+            if (busy) return;
             if (fields.status) move(task.id, fields.status);
-            else
-              commit(project.slug, source, {
-                type: "edit",
-                id: task.id,
-                fields: { ...task, ...fields },
-              });
+            else void perform({ type: "edit", id: task.id, fields });
           }}
-          add={(type, text) => {
-            commit(project.slug, source, { type, id: task.id, text });
-          }}
+          add={(type, text) => perform({ type, id: task.id, text })}
           toggle={(subtask, done) => {
-            commit(project.slug, source, {
-              type: "toggle",
-              id: task.id,
-              subtask,
-              done,
-            });
+            if (!busy)
+              void perform({ type: "toggle", id: task.id, subtask, done });
           }}
         />
       ) : (
@@ -425,12 +460,17 @@ function TaskWorkspace({
           )}
           {created && (
             <p className="task-created" role="status">
-              Task created · <Link to={href(created)}>{created}</Link>
+              Task created ·{" "}
+              <Link to={href(created)}>
+                {tasks.find(({ id }) => id === created)?.key ?? created}
+              </Link>
             </p>
           )}
-          <p className="task-preview-label">
-            Local preview · changes reset on reload
-          </p>
+          {!source.live && (
+            <p className="task-preview-label">
+              Local preview · changes reset on reload
+            </p>
+          )}
         </div>
       )}
       {editor?.path === location.pathname && (
@@ -440,17 +480,41 @@ function TaskWorkspace({
           data={source}
           close={() => setEditor(undefined)}
           restoreFocus={() => trigger.current?.focus()}
-          save={(fields) => {
-            if (editor.task)
-              commit(project.slug, source, {
-                type: "edit",
-                id: editor.task.id,
-                fields,
-              });
-            else
-              setCreated(
-                commit(project.slug, source, { type: "create", fields }),
+          save={async (fields) => {
+            if (editor.task) {
+              const initial = editor.task;
+              const changed = Object.fromEntries(
+                Object.entries(fields).filter(
+                  ([key, value]) =>
+                    JSON.stringify(value) !==
+                    JSON.stringify(initial[key as keyof Task]),
+                ),
               );
+              try {
+                if (Object.keys(changed).length)
+                  await commit({
+                    type: "edit",
+                    id: initial.id,
+                    fields: changed,
+                    version: initial.version,
+                  });
+              } catch (error) {
+                // The next explicit save uses the refreshed version while keeping the original draft and field diff.
+                if (
+                  error instanceof Error &&
+                  projectError(error.cause) === "TASK_VERSION_CONFLICT"
+                )
+                  setEditor((current) =>
+                    current && current.task
+                      ? {
+                          ...current,
+                          task: { ...current.task, version: undefined },
+                        }
+                      : current,
+                  );
+                throw error;
+              }
+            } else setCreated(await commit({ type: "create", fields }));
             setEditor(undefined);
           }}
         />

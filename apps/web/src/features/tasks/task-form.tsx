@@ -33,26 +33,33 @@ export function TaskForm({
   status: TaskStatus;
   data: TaskProject;
   close: () => void;
-  save: (fields: TaskFields) => void;
+  save: (fields: TaskFields) => void | Promise<void>;
   restoreFocus: () => void;
 }) {
   const current = task ?? blankTask(status);
   const [blocked, setBlocked] = useState(current.blocked);
   const [error, setError] = useState("");
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
+    setSaving(true);
     const fields = new FormData(event.currentTarget);
     const read = (name: string) => String(fields.get(name) ?? "");
     try {
-      save({
+      await save({
         title: read("title"),
         description: read("description"),
         status: read("status") as TaskStatus,
         priority: read("priority") as TaskFields["priority"],
         assignee: read("assignee"),
         due: read("due"),
-        labels: read("labels").split(","),
+        labels: read("labels")
+          .split(",")
+          .map((label) => label.trim())
+          .filter(Boolean),
         blocked,
         blocker: read("blocker"),
       });
@@ -60,8 +67,10 @@ export function TaskForm({
       setError(
         failure instanceof Error
           ? failure.message
-          : "The preview update could not be saved.",
+          : "The task update could not be saved.",
       );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -69,7 +78,7 @@ export function TaskForm({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) close();
+        if (!open && !saving) close();
       }}
     >
       <DialogContent
@@ -83,7 +92,9 @@ export function TaskForm({
       >
         <DialogTitle>{task ? "Edit task" : "New task"}</DialogTitle>
         <DialogDescription>
-          Preview changes reset when you reload.
+          {data.live
+            ? "Set the task details for this project."
+            : "Preview changes reset when you reload."}
         </DialogDescription>
         <form className="task-form" onSubmit={submit}>
           <label className="task-span">
@@ -142,6 +153,11 @@ export function TaskForm({
             Labels{" "}
             <span className="task-help">Separate labels with commas</span>
             <Input name="labels" defaultValue={current.labels.join(", ")} />
+            {data.labels?.length ? (
+              <span className="task-help">
+                Project labels · {data.labels.join(", ")}
+              </span>
+            ) : null}
           </label>
           <label className="task-span task-form-check">
             <Checkbox
@@ -163,12 +179,12 @@ export function TaskForm({
           )}
           <div className="task-span task-form-actions">
             <DialogClose asChild>
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" disabled={saving}>
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" size="sm">
-              {task ? "Save changes" : "Create task"}
+            <Button type="submit" size="sm" disabled={saving}>
+              {saving ? "Saving…" : task ? "Save changes" : "Create task"}
             </Button>
           </div>
         </form>

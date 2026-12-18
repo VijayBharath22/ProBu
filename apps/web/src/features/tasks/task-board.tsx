@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import {
@@ -22,6 +22,8 @@ import { Tape } from "@/components/ui/tape";
 import {
   statuses,
   type Task,
+  type TaskAnchor,
+  type TaskOrderVersion,
   type TaskProject,
   type TaskStatus,
 } from "./task-model";
@@ -39,7 +41,12 @@ type ViewProps = {
   tasks: readonly Task[];
   data: TaskProject;
   href: (id: string) => string;
-  move: (id: string, status: TaskStatus) => void;
+  move: (
+    id: string,
+    status: TaskStatus,
+    anchor?: TaskAnchor,
+    expected?: TaskOrderVersion,
+  ) => void;
 };
 
 const columnTapes = {
@@ -56,20 +63,47 @@ const keyboardColumns: KeyboardCoordinateGetter = (
 ) => {
   const delta =
     event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
-  if (!delta || !context.collisionRect) return;
-  const current = context.over?.id ?? context.active?.data.current?.status;
-  const index = statuses.findIndex((status) => status === current);
-  const next = index < 0 ? undefined : statuses[index + delta];
-  const target = next && context.droppableRects.get(next);
-  if (!target) return;
+  const collision = context.collisionRect;
+  if (!collision) return;
+  const current =
+    context.over?.data.current?.status ??
+    context.over?.id ??
+    context.active?.data.current?.status;
+  if (delta) {
+    const index = statuses.findIndex((status) => status === current);
+    const next = index < 0 ? undefined : statuses[index + delta];
+    const target = next && context.droppableRects.get(next);
+    if (!target) return;
+    event.preventDefault();
+    return {
+      x:
+        currentCoordinates.x +
+        target.left +
+        (target.width - collision.width) / 2 -
+        collision.left,
+      y: currentCoordinates.y,
+    };
+  }
+  const vertical =
+    event.code === "ArrowDown" ? 1 : event.code === "ArrowUp" ? -1 : 0;
+  if (!vertical) return;
+  const center = collision.top + collision.height / 2;
+  const candidates = Array.from(context.droppableContainers.values())
+    .filter(
+      ({ data }) => data.current?.anchor && data.current.status === current,
+    )
+    .flatMap(({ id }) => {
+      const rect = context.droppableRects.get(id);
+      return rect ? [rect.top + rect.height / 2 - center] : [];
+    })
+    .filter((distance) => distance * vertical > 2)
+    .sort((a, b) => Math.abs(a) - Math.abs(b));
+  const distance = candidates[0];
+  if (distance === undefined) return;
   event.preventDefault();
   return {
-    x:
-      currentCoordinates.x +
-      target.left +
-      (target.width - context.collisionRect.width) / 2 -
-      context.collisionRect.left,
-    y: currentCoordinates.y,
+    x: currentCoordinates.x,
+    y: currentCoordinates.y + distance + vertical * 2,
   };
 };
 
@@ -84,6 +118,7 @@ function Note({
   href?: string;
   handle?: React.ReactNode;
 }) {
+  const commentCount = task.commentCount ?? task.comments.length;
   const done = task.subtasks.filter((item) => item.done).length;
   return (
     <Paper
@@ -92,10 +127,10 @@ function Note({
       edge="cut"
       tilt={false}
       className="task-note"
-      data-done={task.status === "done"}
+      data-done={task.complete ?? task.status === "done"}
     >
       <div className="task-note-head">
-        <span className="task-key">{task.id}</span>
+        <span className="task-key">{task.key ?? task.id}</span>
         <TaskPriority priority={task.priority} />
         {handle}
       </div>
@@ -112,11 +147,11 @@ function Note({
       <div className="task-note-foot">
         <div className="task-note-meta">
           <TaskDue task={task} data={data} />
-          {task.comments.length > 0 && (
+          {commentCount > 0 && (
             <span>
               <Icon name="message-square" size={13} />
               <span className="sr-only">Comments </span>
-              {task.comments.length}
+              {commentCount}
             </span>
           )}
           {task.subtasks.length > 0 && (
@@ -157,10 +192,23 @@ function DraggableNote({
 }) {
   const { setNodeRef, setActivatorNodeRef, listeners, attributes, isDragging } =
     useDraggable({ id: task.id, data: { status: task.status } });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: "anchor:" + task.id,
+    disabled: !data.live || isDragging,
+    data: { anchor: task.id, status: task.status },
+  });
+  const attach = useCallback(
+    (node: HTMLLIElement | null) => {
+      setNodeRef(node);
+      setDropRef(node);
+    },
+    [setNodeRef, setDropRef],
+  );
   const { onPointerDown, ...handleListeners } = listeners ?? {};
   return (
     <li
-      ref={setNodeRef}
+      ref={attach}
+      data-drop-anchor={isOver || undefined}
       className="task-board-item"
       data-task-id={task.id}
       data-dragging={isDragging}
@@ -206,7 +254,10 @@ function Column({
   tape: (typeof columnTapes)[TaskStatus];
   create: (status: TaskStatus, trigger: HTMLElement) => void;
 } & Omit<ViewProps, "move">) {
-  const { setNodeRef, isOver, active } = useDroppable({ id: status });
+  const { setNodeRef, isOver, active } = useDroppable({
+    id: status,
+    data: { status },
+  });
   const heading = "task-column-" + status.replaceAll(" ", "-");
   return (
     <Paper
@@ -267,6 +318,7 @@ export function TaskBoard({
   move,
   create,
 }: ViewProps & { create: (status: TaskStatus, trigger: HTMLElement) => void }) {
+  const orderVersion = useRef<TaskOrderVersion | undefined>(undefined);
   const [activeId, setActiveId] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
   const [reduced] = useState(
@@ -281,26 +333,53 @@ export function TaskBoard({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={(args) =>
-        args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args)
-      }
+      collisionDetection={(args) => {
+        const hits = args.pointerCoordinates
+          ? pointerWithin(args)
+          : rectIntersection(args);
+        const anchors = hits.filter((hit) =>
+          String(hit.id).startsWith("anchor:"),
+        );
+        return anchors.length ? anchors : hits;
+      }}
       accessibility={{
         screenReaderInstructions: {
-          draggable:
-            "Press Space to pick up a task. Use the left and right arrows to change columns, Space to drop or Escape to cancel.",
+          draggable: data.live
+            ? "Press Space to pick up a task. Use left and right to change columns or up and down to reorder, Space to drop or Escape to cancel."
+            : "Press Space to pick up a task. Use the left and right arrows to change columns, Space to drop or Escape to cancel.",
         },
       }}
       onDragStart={({ active }) => {
+        const version = tasks.find(({ id }) => id === active.id)?.version;
+        orderVersion.current =
+          version && data.revision
+            ? { version, revision: data.revision }
+            : undefined;
         setAnnouncement("");
         setActiveId(String(active.id));
       }}
       onDragCancel={() => setActiveId(undefined)}
       onDragEnd={({ active, over, activatorEvent }) => {
         setActiveId(undefined);
-        const status = statuses.find((item) => item === over?.id);
+        const status = statuses.find(
+          (item) => item === (over?.data.current?.status ?? over?.id),
+        );
         const task = tasks.find(({ id }) => id === active.id);
-        if (!status || !task || status === task.status) return;
-        move(task.id, status);
+        const anchorId: unknown = over?.data.current?.anchor;
+        const rectangle = active.rect.current.translated;
+        const anchor: TaskAnchor | undefined =
+          typeof anchorId === "string" && over && rectangle
+            ? {
+                id: anchorId,
+                side:
+                  rectangle.top + rectangle.height / 2 <
+                  over.rect.top + over.rect.height / 2
+                    ? "before"
+                    : "after",
+              }
+            : undefined;
+        if (!status || !task || (status === task.status && !anchor)) return;
+        move(task.id, status, anchor, orderVersion.current);
         setAnnouncement(task.title + " moved to " + statusLabels[status] + ".");
         if (activatorEvent instanceof KeyboardEvent) {
           requestAnimationFrame(() => {
@@ -380,9 +459,9 @@ export function TaskList({ tasks, data, href, move }: ViewProps) {
     >
       <ul>
         {tasks.map((task) => (
-          <li key={task.id} data-done={task.status === "done"}>
+          <li key={task.id} data-done={task.complete ?? task.status === "done"}>
             <div>
-              <span className="task-key">{task.id}</span>
+              <span className="task-key">{task.key ?? task.id}</span>
               <Link to={href(task.id)}>{task.title}</Link>
               <TaskLabels labels={task.labels} />
             </div>

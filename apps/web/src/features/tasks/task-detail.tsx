@@ -97,7 +97,9 @@ type DetailProps = {
   update: (
     fields: Partial<Pick<Task, "status" | "priority" | "assignee">>,
   ) => void;
-  add: (type: "comment" | "subtask", text: string) => void;
+  add: (type: "comment" | "subtask", text: string) => Promise<boolean>;
+  remove?: () => Promise<boolean>;
+  busy?: boolean;
   toggle: (id: string, done: boolean) => void;
 };
 
@@ -112,7 +114,10 @@ export function TaskDetail({
   update,
   add,
   toggle,
+  remove,
+  busy,
 }: DetailProps) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const [addingSubtask, setAddingSubtask] = useState(false);
   const index = tasks.findIndex(({ id }) => id === task.id);
@@ -137,15 +142,15 @@ export function TaskDetail({
     }
   }
 
-  function submit(
+  async function submit(
     event: FormEvent<HTMLFormElement>,
     type: "comment" | "subtask",
   ) {
     event.preventDefault();
     const form = event.currentTarget;
     const text = String(new FormData(form).get("text") ?? "").trim();
-    if (!text) return;
-    add(type, text);
+    if (!text || busy) return;
+    if (!(await add(type, text))) return;
     form.reset();
     if (type === "subtask") {
       setAddingSubtask(false);
@@ -157,6 +162,40 @@ export function TaskDetail({
 
   return (
     <div className="task-detail-scroll">
+      {confirmDelete && remove && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) setConfirmDelete(false);
+          }}
+        >
+          <DialogContent edge="cut" tilt={false}>
+            <DialogTitle>Delete task?</DialogTitle>
+            <DialogDescription>
+              {task.title} and its comments will be removed from the board.
+            </DialogDescription>
+            <div className="task-form-actions">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setConfirmDelete(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={async () => {
+                  if (await remove()) setConfirmDelete(false);
+                }}
+              >
+                Delete task
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       <Paper
         as="header"
         edge="cut"
@@ -175,10 +214,11 @@ export function TaskDetail({
           </Link>
         </Button>
         <div className="task-toolbar-heading">
-          <p className="workspace-caption">Tasks / {task.id}</p>
+          <p className="workspace-caption">Tasks / {task.key ?? task.id}</p>
           <p className="task-help">
             Created {taskDate(task.created)} by{" "}
-            {reporter?.name.split(" ")[0] ?? "Project member"}
+            {(task.reporterName ?? reporter?.name)?.split(" ")[0] ??
+              "Project member"}
             {task.updated && " · updated " + taskDate(task.updated)}
           </p>
         </div>
@@ -238,15 +278,30 @@ export function TaskDetail({
           >
             <Icon name="pencil" />
           </Button>
+          {remove && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete
+            </Button>
+          )}
           <Button
             size="sm"
-            variant={task.status === "done" ? "outline" : "default"}
+            variant={
+              (task.complete ?? task.status === "done") ? "outline" : "default"
+            }
             onClick={() =>
-              update({ status: task.status === "done" ? "to do" : "done" })
+              update({
+                status:
+                  (task.complete ?? task.status === "done") ? "to do" : "done",
+              })
             }
           >
             <Icon name="check" size={15} />
-            {task.status === "done" ? "Reopen" : "Mark done"}
+            {(task.complete ?? task.status === "done") ? "Reopen" : "Mark done"}
           </Button>
         </div>
         {copyStatus && (
@@ -272,7 +327,7 @@ export function TaskDetail({
           aria-labelledby="task-heading"
         >
           <div className="task-detail-badges">
-            <span className="task-key">{task.id}</span>
+            <span className="task-key">{task.key ?? task.id}</span>
             <StatusBadge status={task.status} />
             {isOverdue(task, data.date) && (
               <Badge tone="peach">
@@ -337,7 +392,7 @@ export function TaskDetail({
             {addingSubtask ? (
               <form
                 className="task-inline-form"
-                onSubmit={(event) => submit(event, "subtask")}
+                onSubmit={(event) => void submit(event, "subtask")}
               >
                 <Input
                   name="text"
@@ -416,7 +471,13 @@ export function TaskDetail({
                   <li key={comment.id}>
                     <TaskAvatar data={data} id={comment.actor} />
                     <div>
-                      <strong>{memberName(comment.actor).split(" ")[0]}</strong>{" "}
+                      <strong>
+                        {
+                          (comment.name ?? memberName(comment.actor)).split(
+                            " ",
+                          )[0]
+                        }
+                      </strong>{" "}
                       <time className="task-key" dateTime={comment.date}>
                         {taskDate(comment.date)}
                       </time>
@@ -430,7 +491,7 @@ export function TaskDetail({
             )}
             <form
               className="task-comment-form"
-              onSubmit={(event) => submit(event, "comment")}
+              onSubmit={(event) => void submit(event, "comment")}
             >
               <TaskAvatar data={data} id={data.viewer} />
               <div>
@@ -461,7 +522,9 @@ export function TaskDetail({
                   <li key={item.id}>
                     <Icon name="clock" size={14} />
                     <p>
-                      <strong>{memberName(item.actor).split(" ")[0]}</strong>{" "}
+                      <strong>
+                        {(item.name ?? memberName(item.actor)).split(" ")[0]}
+                      </strong>{" "}
                       {item.text}
                     </p>
                     <time className="task-key" dateTime={item.date}>
@@ -576,7 +639,11 @@ export function TaskDetail({
               <div>
                 <dt>Reporter</dt>
                 <dd>
-                  <TaskAvatar data={data} id={task.reporter} named />
+                  {reporter ? (
+                    <TaskAvatar data={data} id={task.reporter} named />
+                  ) : (
+                    (task.reporterName ?? "Project member")
+                  )}
                 </dd>
               </div>
               <div>
@@ -593,39 +660,43 @@ export function TaskDetail({
               </div>
             </dl>
           </Paper>
-          <Paper
-            as="section"
-            edge="cut"
-            tilt={false}
-            fastener="clip"
-            className="task-detail-aside"
-          >
-            <h2 className="workspace-caption">Linked</h2>
-            {resources.length ? (
-              <ul className="task-resource-list">
-                {resources.map((resource) => (
-                  <li key={resource.id}>
-                    <ResourcePreview resource={resource} project={project}>
-                      <button type="button">
-                        <Icon name={resourceIcons[resource.kind]} size={18} />
-                        <span>
-                          <strong>{resource.title}</strong>
-                          <small>{resource.summary}</small>
-                        </span>
-                      </button>
-                    </ResourcePreview>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="task-help">No linked resources yet.</p>
-            )}
-          </Paper>
+          {(!data.live || resources.length > 0) && (
+            <Paper
+              as="section"
+              edge="cut"
+              tilt={false}
+              fastener="clip"
+              className="task-detail-aside"
+            >
+              <h2 className="workspace-caption">Linked</h2>
+              {resources.length ? (
+                <ul className="task-resource-list">
+                  {resources.map((resource) => (
+                    <li key={resource.id}>
+                      <ResourcePreview resource={resource} project={project}>
+                        <button type="button">
+                          <Icon name={resourceIcons[resource.kind]} size={18} />
+                          <span>
+                            <strong>{resource.title}</strong>
+                            <small>{resource.summary}</small>
+                          </span>
+                        </button>
+                      </ResourcePreview>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="task-help">No linked resources yet.</p>
+              )}
+            </Paper>
+          )}
         </aside>
       </div>
-      <p className="task-preview-label">
-        Local preview · changes reset on reload
-      </p>
+      {!data.live && (
+        <p className="task-preview-label">
+          Local preview · changes reset on reload
+        </p>
+      )}
     </div>
   );
 }

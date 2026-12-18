@@ -15,6 +15,13 @@
       "when": 1797562838875,
       "tag": "0001_white_james_howlett",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797565843728,
+      "tag": "0002_condemned_starjammers",
+      "breakpoints": true
     }
   ]
 }

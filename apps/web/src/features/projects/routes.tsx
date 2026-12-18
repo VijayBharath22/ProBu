@@ -26,6 +26,10 @@ import {
 } from "./entry";
 import { Members, ProjectSettings } from "./pages";
 import { useProjectSignOut } from "./use-project-sign-out";
+import { LiveTasks } from "../tasks/live-tasks";
+import { liveTaskApi, taskQueryKey } from "../tasks/api";
+import { taskPath } from "../tasks/task-model";
+import { useProjectRealtime } from "../realtime/use-project-realtime";
 import "./projects.css";
 
 const ProjectContext = createContext<Project | null>(null);
@@ -106,6 +110,8 @@ function LiveWorkspace({
     query.removeQueries({ queryKey: [...projectKey(id), "related"] });
   }, [query, id, inaccessible]);
 
+  useProjectRealtime(id, authorized && !inaccessible && recording === "ready");
+
   if (inaccessible)
     return <EntryStatus title="Project could not be opened" back />;
   if (detail.isError || list.isError || recording === "failed")
@@ -166,6 +172,11 @@ function WorkspaceSignOut() {
 }
 
 function ProjectOverview({ project }: { project: Project }) {
+  const summary = useQuery({
+    queryKey: [...taskQueryKey(project.id), "summary"],
+    queryFn: ({ signal }) => liveTaskApi.summary(project.id, signal),
+  });
+  const tasksPath = taskPath(workspaceProject(project));
   return (
     <Paper
       as="section"
@@ -193,6 +204,44 @@ function ProjectOverview({ project }: { project: Project }) {
           <Link to="../settings">Project settings</Link>
         </Button>
       </div>
+      <section className="project-tasks-summary" aria-label="Project tasks">
+        <h2>Tasks</h2>
+        {summary.isPending && <p role="status">Loading tasks…</p>}
+        {summary.isError && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void summary.refetch()}
+          >
+            Retry task summary
+          </Button>
+        )}
+        {summary.data && (
+          <>
+            <p>
+              {summary.data.open} open · {summary.data.done} done ·{" "}
+              {summary.data.overdue} overdue · {summary.data.unassigned}{" "}
+              unassigned
+            </p>
+            {summary.data.tasks.length ? (
+              <ul>
+                {summary.data.tasks.map((task) => (
+                  <li key={task.id}>
+                    <Link to={taskPath(workspaceProject(project), task.id)}>
+                      {task.key} · {task.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No open tasks.</p>
+            )}
+          </>
+        )}
+        <Button variant="link" asChild>
+          <Link to={tasksPath}>Open Tasks</Link>
+        </Button>
+      </section>
     </Paper>
   );
 }
@@ -200,6 +249,7 @@ function ProjectOverview({ project }: { project: Project }) {
 function Destination({ slug, label }: { slug?: string; label: string }) {
   const project = useContext(ProjectContext)!;
   if (slug === "overview") return <ProjectOverview project={project} />;
+  if (slug === "tasks") return <LiveTasks />;
   if (slug === "members") return <Members project={project} />;
   if (slug === "settings") return <ProjectSettings project={project} />;
   return (
@@ -243,6 +293,15 @@ export const projectRoutes: RouteObject[] = [
           />
         ),
       })),
+      {
+        path: "tasks/:taskId",
+        handle: {
+          workspaceModule: workspaceModules.find(
+            ({ slug }) => slug === "tasks",
+          ),
+        },
+        Component: LiveTasks,
+      },
       { path: "*", element: <Destination label="Page not found" /> },
     ],
   },

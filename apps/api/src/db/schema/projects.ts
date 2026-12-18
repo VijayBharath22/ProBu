@@ -45,6 +45,7 @@ export const projects = pgTable(
     createdAt: time("created_at").defaultNow().notNull(),
     updatedAt: time("updated_at").defaultNow().notNull(),
     version: integer().default(1).notNull(),
+    nextTaskNumber: integer("next_task_number").default(1).notNull(),
     creationKey: uuid("creation_key").notNull(),
     creationFingerprint: varchar("creation_fingerprint", {
       length: 64,

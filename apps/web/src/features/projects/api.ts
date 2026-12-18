@@ -10,8 +10,8 @@ import {
 import axios, { isAxiosError } from "axios";
 
 export const sessionInvalid = "probu:session-invalid";
-const client = axios.create({ baseURL: "/api", timeout: 12_000 });
-client.interceptors.response.use(undefined, (error: unknown) => {
+export const projectClient = axios.create({ baseURL: "/api", timeout: 12_000 });
+projectClient.interceptors.response.use(undefined, (error: unknown) => {
   if (isAxiosError(error) && error.response?.status === 401)
     window.dispatchEvent(new Event(sessionInvalid));
   return Promise.reject(error);
@@ -30,54 +30,56 @@ export function projectError(error: unknown) {
 export const projectApi = {
   async list(signal: AbortSignal) {
     return projectsSchema.parse(
-      (await client.get("/projects", { signal })).data,
+      (await projectClient.get("/projects", { signal })).data,
     );
   },
   async get(id: string, signal: AbortSignal) {
-    return projectSchema.parse((await client.get(path(id), { signal })).data);
+    return projectSchema.parse(
+      (await projectClient.get(path(id), { signal })).data,
+    );
   },
   async remember(id: string) {
     return projectSchema.parse(
-      (await client.put(path(id) + "/last-accessed")).data,
+      (await projectClient.put(path(id) + "/last-accessed")).data,
     );
   },
   async create(data: ProjectDetails, creationKey: string) {
     return projectSchema.parse(
-      (await client.post("/projects", { ...data, creationKey })).data,
+      (await projectClient.post("/projects", { ...data, creationKey })).data,
     );
   },
   async update(id: string, data: ProjectDetails, version: number) {
     return projectSchema.parse(
-      (await client.patch(path(id), { ...data, version })).data,
+      (await projectClient.patch(path(id), { ...data, version })).data,
     );
   },
   async members(id: string, signal: AbortSignal) {
     return membersSchema.parse(
-      (await client.get(path(id) + "/members", { signal })).data,
+      (await projectClient.get(path(id) + "/members", { signal })).data,
     );
   },
   async leave(id: string) {
-    await client.delete(path(id) + "/members/me");
+    await projectClient.delete(path(id) + "/members/me");
   },
   async invitations(id: string, signal: AbortSignal) {
     return invitationsSchema.parse(
-      (await client.get(path(id) + "/invitations", { signal })).data,
+      (await projectClient.get(path(id) + "/invitations", { signal })).data,
     );
   },
   async issue(id: string) {
     return issuedInvitationSchema.parse(
-      (await client.post(path(id) + "/invitations")).data,
+      (await projectClient.post(path(id) + "/invitations")).data,
     );
   },
   async revoke(id: string, invitationId: string) {
-    await client.delete(
+    await projectClient.delete(
       path(id) + "/invitations/" + encodeURIComponent(invitationId),
     );
   },
   async accept(code: string) {
     return projectSchema.parse(
       (
-        await client.post(
+        await projectClient.post(
           "/project-invitations/accept",
           acceptInvitationSchema.parse({ code }),
         )

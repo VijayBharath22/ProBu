@@ -1,17 +1,12 @@
+import { defaultTaskColumns, taskPriorities } from "@probu/contracts";
 import {
   projectPath,
   type WorkspaceProject,
 } from "../workspace/workspace-model";
 import type { OverviewMember } from "../overview/overview-model";
 
-export const statuses = [
-  "backlog",
-  "to do",
-  "in progress",
-  "in review",
-  "done",
-] as const;
-export const priorities = ["low", "medium", "high", "urgent"] as const;
+export const statuses = defaultTaskColumns.map(({ key }) => key);
+export const priorities = taskPriorities;
 export type TaskStatus = (typeof statuses)[number];
 export type Priority = (typeof priorities)[number];
 
@@ -30,6 +25,7 @@ export type TaskFields = {
 export type TaskEntry = {
   id: string;
   actor: string;
+  name?: string;
   text: string;
   date: string;
 };
@@ -47,7 +43,28 @@ export type TaskResource = {
   module?: "documents" | "canvas" | "resources" | "chat";
 };
 
+export type TaskOrderVersion = { version: number; revision: number };
+export type TaskAnchor = { id: string; side: "before" | "after" };
+export type TaskChange =
+  | { type: "create"; fields: TaskFields }
+  | { type: "edit"; id: string; fields: Partial<TaskFields>; version?: number }
+  | {
+      type: "move";
+      id: string;
+      status: TaskStatus;
+      anchor?: TaskAnchor;
+      expected?: TaskOrderVersion;
+    }
+  | { type: "comment" | "subtask"; id: string; text: string }
+  | { type: "toggle"; id: string; subtask: string; done: boolean }
+  | { type: "remove"; id: string };
+
 export type Task = TaskFields & {
+  key?: string;
+  version?: number;
+  complete?: boolean;
+  commentCount?: number;
+  reporterName?: string;
   id: string;
   reporter: string;
   created: string;
@@ -61,6 +78,9 @@ export type Task = TaskFields & {
 
 export type TaskProject = {
   tasks: readonly Task[];
+  live?: boolean;
+  revision?: number;
+  labels?: readonly string[];
   members: readonly OverviewMember[];
   date: string;
   prefix: string;
@@ -89,7 +109,9 @@ export function taskDate(
 }
 
 export function isOverdue(task: Task, date: string) {
-  return Boolean(task.due && task.due < date && task.status !== "done");
+  return Boolean(
+    task.due && task.due < date && !(task.complete ?? task.status === "done"),
+  );
 }
 
 export function blankTask(status: TaskStatus): TaskFields {

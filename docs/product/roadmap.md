@@ -26,8 +26,7 @@ slice on top of the project authorization boundary.
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Functional tasks | Project membership authorization and relational model. Add tasks, assignees, priority, dates, comments, dependencies, progress/blockers and atomic claims. Resolve task lifecycle and destructive actions first. | Real persistence, two members share tasks, outsider denied, concurrent changes safe, caches scoped. |
-| Realtime and activity | Persisted domain operations; Socket.IO, authorized subscriptions, post-commit events, actor attribution, reconnect/refetch and actual overview counts. | Two sessions receive allowed updates, revoked clients denied, reconnect reconciles, failed writes do not broadcast success. |
+| Realtime and activity follow-up | Extend Plan 13’s project subscriptions and activity patterns as future modules gain persistence. | Each module verifies scoped updates, revocation, reconnect and attribution. |
 | First MCP integration and connected agents | Existing services and task operations; official MCP TS SDK, Streamable HTTP, separate scoped revocable agent identities, client compatibility and connection UI. Narrow context/task tools, claims, progress and blockers; no raw DB tools. | Actual Codex smoke test (Claude Code where available), agent update visible in UI, SDK/Inspector tests for revocation, isolation and concurrent claims. |
 
 Once this slice is secure, use ProBu to manage its own development. External coding agents need no separate ProBu generation/embedding provider to use ordinary MCP tools. Closed agent sessions do not automatically wake up. Deploy a secure slice early if useful; do not wait for every AI feature.
@@ -62,6 +61,10 @@ Once this slice is secure, use ProBu to manage its own development. External cod
 
 ### Future / deferred (not dropped)
 
+- Task dependencies and richer progress tracking beyond the task checklist remain deferred. Exclusive agent claims are part of the first MCP integration.
+
+- **Multiple task boards and customizable columns.** Later, allow project members to manage and navigate boards such as Frontend, Backend and AI, choose each board's columns and completion semantics, and move tasks between boards while preserving project scope, stable task links and attribution. Plan 13 shows one default board with five fixed columns. Board and column management and cross-board moves belong to a later plan. [Plan 13](../../prompts/13-persistent-tasks-and-realtime.md)
+
 GitHub integration and selective repository indexing; Google Drive, Discord/Slack and Infisical integrations after data-flow review; richer onboarding and project health; continuous decision extraction; cross-encoder reranking after measurement; OCR/multimodal indexing; autonomous agent wake-up/runtime; advanced canvas layout and multiplayer cursors; dark theme after light design; remaining mobile and visual preview refinements after real use; participant-only personal DM export. Native mobile apps, enterprise roles and billing remain outside initial scope. See requirements and technology specification for the full status of optional/deferred capabilities.
 
 ## Completed
@@ -87,6 +90,8 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 
 - [x] [Projects, membership and project authorization](../../prompts/12-projects-membership-and-authorization.md). Verified project creation, reusable invitations, equal member permissions, switching, leave rules and cross-project isolation with real sessions. Applied the reviewed migration to Neon development after disposable PostgreSQL verification.
 
+- [x] [Persistent Tasks and project realtime](../../prompts/13-persistent-tasks-and-realtime.md). Verified and manually accepted the default Kanban board, task persistence, project-authorized collaboration and single-instance realtime. Applied the reviewed migration to Neon development.
+
 Keep optional ideas in [Improvements](improvements.md).
 
 ## Key milestones
@@ -95,7 +100,7 @@ Keep optional ideas in [Improvements](improvements.md).
 |---|---|---|
 | Part 1 · Visual foundation | Dev shell, light tokens/gallery, representative fixture previews and Chat refinement verified. | Complete. Further mobile and visual refinements deferred. |
 | PostgreSQL database foundation | Verified Neon readiness and TLS, local migration workflow and shutdown. | Complete |
-| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | In progress. Human authentication and project membership verified. |
+| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | In progress. Human authentication, membership, and Tasks/realtime are complete. First MCP integration is pending. |
 | Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | Not started |
 | Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |
 | Distribution | Independent installation and recovery documented; public release only when ready. | Not started |
@@ -117,6 +122,10 @@ Milestone order is flexible where prerequisites allow. No dates or mandatory pha
 Playwright can be used for screenshots/browser verification without creating an automated E2E suite. React Testing Library, MSW, coverage reports and Testcontainers are optional/deferred. Lefthook, extensive CI, k6, CodeQL, Trivy, Storybook, Turborepo, Redis and advanced observability remain deferred until a real need. Keep Git history and reviewed database migrations from their first use; never reset production data to make tests pass.
 
 ## Significant roadmap changes
+
+- 2026-12-18 — Implemented and verified the persistent Tasks and single-instance realtime portion of the first collaboration slice. Applied the reviewed migration to Neon development. The user manually verified and accepted [Plan 13](../../prompts/13-persistent-tasks-and-realtime.md).
+
+- 2026-12-18 — Recorded multiple task boards and customizable columns as future work at the user’s request. Plan 13 retains the single-board MVP.
 
 - 2026-12-18 — Completed [Plan 12](../../prompts/12-projects-membership-and-authorization.md). The verified project membership boundary is now in place for functional tasks.
 

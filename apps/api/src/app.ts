@@ -16,6 +16,8 @@ import type { AuthMail } from "./auth/email.js";
 import { logOAuthCallbackFailure } from "./auth/oauth-errors.js";
 import type { createDatabase } from "./db/client.js";
 
+import type { projectRealtime } from "./realtime/projects.js";
+import { taskService } from "./tasks/service.js";
 import { projectRoutes } from "./projects/routes.js";
 import { ProjectError, projectService } from "./projects/service.js";
 
@@ -81,6 +83,7 @@ export function createApp(options: {
   capabilities?: Capabilities;
   isStopping?: () => boolean;
   trustedProxy?: string;
+  realtime?: ReturnType<typeof projectRealtime>;
 }) {
   const { auth, database, capabilities = noCapabilities } = options;
   const authOrigin = auth ? String(auth.options.baseURL) : undefined;
@@ -337,7 +340,15 @@ export function createApp(options: {
         response.status(403).json({ code: "AUTH_REQUEST_FAILED" });
         return;
       }
-      const run = () => Promise.resolve(handler(request, response)).catch(next);
+      const work = () => Promise.resolve(handler(request, response));
+      const run = () =>
+        (options.realtime &&
+        ["/sign-out", "/revoke-other-sessions", "/reset-password"].includes(
+          path,
+        )
+          ? options.realtime.revoke(work)
+          : work()
+        ).catch(next);
       const limit = mailLimits.get(path);
       if (limit)
         return limit(request, response, (error) =>
@@ -348,7 +359,13 @@ export function createApp(options: {
   );
 
   const projectApi = projectRoutes({
-    service: database ? projectService(database.db) : undefined,
+    service: database
+      ? projectService(database.db, options.realtime?.publish)
+      : undefined,
+    tasks: database
+      ? taskService(database.db, options.realtime?.publish)
+      : undefined,
+    revoke: options.realtime?.revoke,
     origin: authOrigin,
     async authenticate(request, response) {
       try {

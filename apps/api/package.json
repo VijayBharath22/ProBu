@@ -11,7 +11,8 @@
     "db:migrate": "tsx --env-file-if-exists=.env scripts/database.ts migrate",
     "db:studio": "tsx --env-file-if-exists=.env scripts/database.ts studio",
     "test:auth": "vitest run tests/auth.test.ts",
-    "test:projects": "vitest run tests/projects.test.ts"
+    "test:projects": "vitest run tests/projects.test.ts",
+    "test:tasks": "vitest run tests/tasks.test.ts"
   },
   "dependencies": {
     "@probu/contracts": "workspace:*",
@@ -21,6 +22,7 @@
     "express-rate-limit": "8.7.6",
     "nodemailer": "10.6.7",
     "pg": "8.23.1",
+    "socket.io": "4.8.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

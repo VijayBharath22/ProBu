@@ -196,6 +196,25 @@ Agents can read/create/modify ordinary authorized project content and coordinate
 
 ### Persistence and real-time
 
+[Plan 13](../../prompts/13-persistent-tasks-and-realtime.md) provisions one
+default board with five ordered columns per project. Tasks reference stable
+columns and carry project-scoped display numbers. Completion is a column
+property used by task counts and overdue checks. Human members can soft-delete
+tasks. Active service reads and mutations exclude deleted tasks and their
+children. PostgreSQL retains their contents and attribution. Departing members
+lose their assignments in the membership transaction.
+
+Task writes use the existing project lock, per-task edit versions and a board
+ordering revision. A task mutation and its attributed activity commit together.
+The API and future tools share the application-service authorization boundary.
+
+Socket.IO shares the Express HTTP server and uses the same development origin
+as REST via `/api/realtime`. Connection authentication uses Better Auth.
+Subscriptions and delivery are authorized with current session and project
+membership. The single-instance server coordinates delivery with application
+revocations and sends domain invalidations after commit. TanStack Query
+refetches from REST after invalidation or reconnect.
+
 Use transactions for dependent mutations and their meaningful activity records. Atomic task claiming and version-aware updates protect against concurrent agents. Publish real-time updates after commit, authorize each subscription and its payload, and reconcile missed events using TanStack Query after reconnect. Do not assume Socket.IO delivers every event. Keep private room data out of general project broadcasts. Revalidate or disconnect sessions/subscriptions when access is revoked.
 
 ### Vault

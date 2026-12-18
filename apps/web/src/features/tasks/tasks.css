@@ -892,3 +892,8 @@
     font-size: 0.69rem;
   }
 }
+
+.task-board-item[data-drop-anchor="true"] .task-note {
+  outline: 2px solid var(--ink-muted);
+  outline-offset: 2px;
+}

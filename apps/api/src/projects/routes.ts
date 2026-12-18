@@ -12,6 +12,8 @@ import {
 import express, { type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
+import { taskRoutes } from "../tasks/routes.js";
+import type { taskService } from "../tasks/service.js";
 import { ProjectError, projectService, type HumanActor } from "./service.js";
 
 function parse<T>(schema: z.ZodType<T>, input: unknown) {
@@ -32,6 +34,8 @@ const limit = (max: number) =>
 export function projectRoutes(options: {
   service?: ReturnType<typeof projectService>;
   origin?: string;
+  tasks?: ReturnType<typeof taskService>;
+  revoke?: <T>(work: () => Promise<T>) => Promise<T>;
   authenticate: (
     request: Request,
     response: Response,
@@ -54,6 +58,12 @@ export function projectRoutes(options: {
     response.locals.humanActor = actor;
     next();
   });
+  if (options.tasks)
+    router.use(
+      "/projects/:projectId/tasks",
+      express.json({ limit: "32kb" }),
+      taskRoutes(options.tasks),
+    );
   router.use(express.json({ limit: "8kb" }));
 
   function endpoint(
@@ -140,7 +150,8 @@ export function projectRoutes(options: {
   router.delete(
     "/projects/:projectId/members/me",
     endpoint(async (projects, actor, request, response) => {
-      await projects.leave(actor, projectId(request));
+      const leave = () => projects.leave(actor, projectId(request));
+      await (options.revoke ? options.revoke(leave) : leave());
       response.sendStatus(204);
     }),
   );

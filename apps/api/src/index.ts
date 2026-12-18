@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import { projectRealtime } from "./realtime/projects.js";
 import { createApp } from "./app.js";
 import { createAuthMailer } from "./auth/email.js";
 import { createHumanAuth } from "./auth/service.js";
@@ -30,7 +32,10 @@ function start() {
     database && authEnv
       ? createHumanAuth(database.db, { ...authEnv, mail })
       : undefined;
+  const realtime =
+    database && auth ? projectRealtime(database.db, auth) : undefined;
   const app = createApp({
+    realtime,
     database: database || undefined,
     auth,
     mail,
@@ -52,14 +57,15 @@ function start() {
     }
   }
 
-  const server = app.listen(env.port, host, (error) => {
-    if (error) {
-      console.error("API could not start. Check that PORT is available.");
-      process.exitCode = 1;
-      void closeDatabase();
-      return;
-    }
-
+  const server = createServer(app);
+  realtime?.attach(server);
+  server.once("error", () => {
+    console.error("API could not start. Check that PORT is available.");
+    process.exitCode = 1;
+    if (realtime) void realtime.close().finally(closeDatabase);
+    else void closeDatabase();
+  });
+  server.listen(env.port, host, () => {
     console.log(`API listening at http://${host}:${env.port}`);
   });
 
@@ -75,14 +81,16 @@ function start() {
       env.pool.connectionTimeoutMillis + env.pool.query_timeout + 2000,
     );
 
-    server.close(async (error) => {
+    const finish = async (error?: Error) => {
       if (error) {
         console.error("HTTP server shutdown failed.");
         process.exitCode = 1;
       }
       await closeDatabase();
       clearTimeout(deadline);
-    });
+    };
+    if (realtime) void realtime.close().then(() => finish(), finish);
+    else server.close(finish);
   }
 
   process.on("SIGINT", stop);

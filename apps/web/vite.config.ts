@@ -80,6 +80,10 @@ export default defineConfig(({ command, isPreview }) => {
         command === "serve" && !isPreview
           ? {
               "^/(?:health|ready)(?:\\?|$)": `http://127.0.0.1:${apiPort}`,
+              "/api/realtime": {
+                target: `http://127.0.0.1:${apiPort}`,
+                ws: true,
+              },
               "/api": `http://127.0.0.1:${apiPort}`,
             }
           : undefined,
