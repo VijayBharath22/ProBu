@@ -101,7 +101,7 @@ Development fixtures must be clearly identified and isolated behind a replaceabl
 |---|---|---|
 | Rich-text editor | Tiptap | Editable technical documents with structured content. |
 | Document collaboration | Yjs + self-hosted Hocuspocus | Collaborative document synchronization; authenticated document access. |
-| Canvas | Excalidraw | Editable native scenes and architecture diagrams. |
+| Canvas | React Flow, ProBu structured scene and POC sketch renderer | Accepted POC is the editor design baseline. Retain Perfect Freehand and lazy ELK layout subject to distribution review. |
 | Canvas AI reference | [Excalidraw Studio](https://github.com/CopilotKit/excalidraw-studio) | Adapt compatible ideas/code after source and license review; do not adopt its entire stack. |
 | Drag and drop | dnd-kit | Kanban and other appropriate reorder interactions. |
 | Resizable panels | react-resizable-panels | Workspace panes and detail panels. |
@@ -116,7 +116,7 @@ Yjs/Hocuspocus handles document synchronization; Socket.IO handles application e
 
 Tiptap’s editor schema is versioned. The collaborative body is the `body` Yjs XML fragment, stored in PostgreSQL as a debounced binary snapshot with a compare-and-swap revision. Hocuspocus shares the Express HTTP listener with Socket.IO and authenticates human sessions before loading a document. Human search reads a rebuildable text projection. Plan 16 defines the [editor extensions and durability protocol](../../prompts/16-collaborative-documents.md).
 
-CopilotKit adoption remains pending the Excalidraw Studio prototype. Advanced auto-layout, JojoPen-style visual enhancements and simultaneous canvas collaboration remain pending.
+CopilotKit adoption remains pending the Excalidraw Studio prototype. The accepted POC includes automatic layout. Plan 17 proposes revision-checked collaboration over existing Socket.IO invalidations and REST.
 
 ## 4. Backend ecosystem
 
@@ -328,7 +328,7 @@ project/                 # settings, historical identities
 chat/                    # channel metadata and JSONL messages
 tasks/                   # task data and relationships
 documents/               # native Tiptap JSON, optional Markdown
-canvases/                # Excalidraw scenes, assets and previews
+canvases/                # ProBu native scenes, assets and previews
 resources/               # metadata and external links
 attachments/             # actual uploaded files
 intelligence/            # decisions and context links
@@ -396,7 +396,7 @@ Use source versions and content hashes, debounce frequent edits, batch eligible 
 
 - Gemini generation/embeddings initially for development; use non-sensitive test data when provider terms permit product-improvement use. Model names and dimensions are configurable and not pinned here.
 - Optional OpenAI, Anthropic and other compatible generation adapters; optional Ollama for self-hosted models/embeddings; Transformers.js as a potential local embedding option.
-- PDF extraction: unpdf/PDF.js; DOCX: Mammoth; Markdown: unified/remark as needed; text: native Node; Tiptap and Excalidraw: custom structured traversal. These parser candidates are introduced only when required.
+- PDF extraction: unpdf/PDF.js; DOCX: Mammoth; Markdown: unified/remark as needed; text: native Node; Tiptap and ProBu scenes: custom structured traversal. These parser candidates are introduced only when required.
 - OCR, multimodal indexing and repository ingestion are later enhancements, with explicit eligibility rules.
 
 Cloud providers may receive eligible project content. Explain provider data-handling terms and obtain appropriate configuration/consent. Never send restricted sources or credentials. Local models remain optional and hardware-dependent.
@@ -547,7 +547,8 @@ These rules govern every feature, regardless of transport, model provider or dep
 | Database schema, API and MCP tool contracts | Pending | Dedicated design sessions before implementation |
 | Deletion/recovery and agent token rotation | Pending | Account, project lifecycle and connected agent planning |
 | Archive specification and vault portable encryption details | Pending | Archive/vault planning and round-trip tests |
-| CopilotKit, canvas multiplayer/conflict strategy | Pending | Excalidraw Studio source/license review and prototype |
+| Canvas concurrency | Proposed | Plan 17 proposes atomic revision-checked scene batches. |
+| CopilotKit | Deferred | Future AI evaluation and Studio source/license review. |
 | MIT compatibility with copied code/assets | Pending verification | Before reuse/distribution |
 | Gemini model/dimensions, chunk sizes, retrieval thresholds | Pending | AI feature implementation and evaluation |
 | Social login, OAuth MCP onboarding, stdio bridge | Optional/as needed | Client interoperability and user convenience |
@@ -580,7 +581,7 @@ The following sequencing is guidance, not an approved detailed roadmap. Do not i
 | Database/auth/projects | PostgreSQL, Drizzle/Kit/pg, Better Auth, Zod contracts, Vitest/Supertest as needed, isolated PostgreSQL tests and policies |
 | Functional tasks and early MCP | Official MCP SDK, Socket.IO, activity attribution, agent credentials and concurrency tests |
 | Chat, files and vault | Authorized chat/DM rooms, storage adapters, streaming, encryption and privacy tests |
-| Docs and canvas | Tiptap, Yjs/Hocuspocus, Excalidraw and required specialized UI libraries |
+| Docs and canvas | Tiptap, Yjs/Hocuspocus, React Flow and required specialized UI libraries |
 | Archives | Streaming ZIP tools, manifest schemas, migration/round-trip and failure tests |
 | Project intelligence | FTS/pg_trgm, pgvector, pg-boss, AI SDK, configured embedding providers, parsers, citations and Promptfoo |
 | Deployment/release | Docker Compose, cloud configuration, Caddy/Tailscale if needed, backups and deployment verification; GHCR only when distributing images |
@@ -593,7 +594,7 @@ Use official version-matched documentation during implementation. Useful startin
 
 - Core: https://react.dev/ · https://vite.dev/ · https://expressjs.com/ · https://www.postgresql.org/docs/ · https://www.typescriptlang.org/docs/
 - UI: https://kevintngo.github.io/looseleaf/ · https://tailwindcss.com/docs · https://www.radix-ui.com/ · https://ui.shadcn.com/ · https://reactrouter.com/ · https://tanstack.com/query/ · https://zustand.docs.pmnd.rs/
-- Editors: https://tiptap.dev/docs · https://docs.yjs.dev/ · https://docs.excalidraw.com/ · https://github.com/CopilotKit/excalidraw-studio
+- Editors: https://tiptap.dev/docs · https://docs.yjs.dev/ · https://reactflow.dev/ · https://github.com/CopilotKit/excalidraw-studio
 - Backend: https://orm.drizzle.team/ · https://www.better-auth.com/docs · https://modelcontextprotocol.io/ · https://github.com/modelcontextprotocol/typescript-sdk · https://socket.io/docs/v4/ · https://zod.dev/
 - Infrastructure: https://docs.docker.com/compose/ · https://caddyserver.com/docs/ · https://tailscale.com/kb/ · https://developers.cloudflare.com/r2/ · https://github.com/timgit/pg-boss · https://education.github.com/pack
 - Hosting candidates: https://www.netlify.com/ · https://render.com/docs/free · https://neon.com/docs/ · https://www.heroku.com/students/ · https://northflank.com/pricing · https://azure.microsoft.com/free/students/

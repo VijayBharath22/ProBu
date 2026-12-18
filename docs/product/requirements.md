@@ -179,7 +179,7 @@ Plan 16 defines nested folders, the rich-text editor, collaborative state persis
 | CAN-06 | Optional built-in AI can generate or modify editable diagrams from natural-language requests and authorized context. |
 | CAN-07 | Users retain manual editing control and can inspect the resulting changes. |
 
-Excalidraw is the core editor; Excalidraw Studio is the approved AI reference. Basic scene persistence and agent editing precede advanced AI assistance. Simultaneous multi-cursor canvas collaboration, advanced auto-layout and richer infrastructure iconography are deferred/pending detailed design. No arbitrary code execution is required for diagram edits.
+The accepted React Flow POC and its native structured scene define the Canvas editor; Excalidraw Studio is the approved AI reference. Basic scene persistence and agent editing precede advanced AI assistance. Simultaneous multi-cursor canvas collaboration, advanced auto-layout and richer infrastructure iconography are deferred/pending detailed design. No arbitrary code execution is required for diagram edits.
 
 **Acceptance:** An agent adds a validated component and connection; the human opens the changed editable scene; export/import preserves the relationship and assets.
 
@@ -325,7 +325,7 @@ A human can export an authorized project into one `.probu` file, keep it indepen
 | ARC-09 | Rebuild derived AI indexes if configured and eligible; do not require original model provider or original server to read core project content. |
 | ARC-10 | Preserve readable standard representations where practical alongside native editable content to improve long-term recovery. |
 
-The archive format has its own version independent of application release tags. A ZIP container with structured JSON/JSONL, native Tiptap and Excalidraw data, attachments and readable Markdown/previews is the approved direction; exact manifest/schema, snapshot consistency, password-based encryption, compatibility policy and resource limits require the archive plan. Old versions must be handled explicitly; no guarantee of indefinite compatibility without maintenance.
+The archive format has its own version independent of application release tags. A ZIP container with structured JSON/JSONL, native Tiptap and ProBu scene data, attachments and readable Markdown/previews is the approved direction; exact manifest/schema, snapshot consistency, password-based encryption, compatibility policy and resource limits require the archive plan. Old versions must be handled explicitly; no guarantee of indefinite compatibility without maintenance.
 
 Project archives are not full instance backups. Instance recovery additionally requires database, stored files and protected configuration/encryption keys. Participant-only DM export is deferred. An exported human archive containing human-only content must not be passed to an external AI agent.
 
