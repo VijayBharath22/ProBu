@@ -1,3 +1,4 @@
+import type { ProjectDetails } from "@probu/contracts";
 import type { IconName } from "@/components/ui/icon";
 
 export const workspaceModules = [
@@ -19,6 +20,7 @@ export type WorkspaceProject = {
   slug: string;
   name: string;
   description: string;
+  appearance?: Pick<ProjectDetails, "icon" | "color">;
 };
 
 export type WorkspaceProfile = {
@@ -44,5 +46,6 @@ export function projectPath(
   project: WorkspaceProject,
   module: WorkspaceModule["slug"] | "account" = "overview",
 ) {
-  return `/dev/workspace/projects/${encodeURIComponent(project.slug)}/${module}`;
+  const base = project.appearance ? "/projects" : "/dev/workspace/projects";
+  return `${base}/${encodeURIComponent(project.slug)}/${module}`;
 }

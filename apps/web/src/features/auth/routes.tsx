@@ -5,7 +5,6 @@ import {
   Outlet,
   useLocation,
   useNavigate,
-  useOutletContext,
   type RouteObject,
 } from "react-router";
 import {
@@ -13,11 +12,13 @@ import {
   authCapabilitiesSchema,
   humanProfileSchema,
   type AuthCapabilities,
-  type HumanProfile,
 } from "@probu/contracts";
 
 import { Button } from "@/components/ui/button";
-import { Onboarding } from "../onboarding/onboarding";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { sessionInvalid } from "../projects/api";
+import { projectRoutes } from "../projects/routes";
+import { SessionContext, useHumanSession } from "./session-context";
 import { AuthPage } from "./auth-page";
 import { AccountSettings } from "./account-settings";
 import { authClient } from "./client";
@@ -43,14 +44,29 @@ const oauthFeedback = new Map([
   ["email", "Use a provider account with a verified email address."],
 ]);
 
-type SessionContext = {
-  profile: HumanProfile | null;
-  refresh: () => Promise<void>;
-};
+function SessionProjects({ children }: { children: React.ReactNode }) {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, gcTime: 0 } },
+      }),
+  );
+  useEffect(() => () => client.clear(), [client]);
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
 
 function SessionBoundary() {
   const session = authClient.useSession();
   const { pathname } = useLocation();
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    const invalidate = () => {
+      setInvalid(true);
+      void session.refetch().finally(() => setInvalid(false));
+    };
+    window.addEventListener(sessionInvalid, invalidate);
+    return () => window.removeEventListener(sessionInvalid, invalidate);
+  }, [session.refetch]);
   const lastPath = useRef(pathname);
   const [checked, setChecked] = useState(false);
   useEffect(() => {
@@ -70,7 +86,7 @@ function SessionBoundary() {
   const profile = session.data
     ? humanProfileSchema.safeParse(session.data.user)
     : null;
-  if (session.isPending && !checked) {
+  if ((session.isPending && !checked) || invalid) {
     return (
       <AuthLayout>
         <p role="status" aria-busy="true">
@@ -91,52 +107,18 @@ function SessionBoundary() {
     );
   }
   return (
-    <Outlet
-      context={
-        {
-          profile: profile?.data ?? null,
-          refresh: session.refetch,
-        } satisfies SessionContext
-      }
-    />
-  );
-}
-
-function RedirectHome() {
-  const { profile } = useOutletContext<SessionContext>();
-  return <Navigate replace to={profile ? "/onboarding" : "/sign-in"} />;
-}
-
-function LiveOnboarding() {
-  const { profile, refresh } = useOutletContext<SessionContext>();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  if (!profile) return <Navigate replace to="/sign-in" />;
-  async function signOut() {
-    setBusy(true);
-    setFailed(false);
-    try {
-      const { error } = await authClient.signOut();
-      if (error) setFailed(true);
-      else await refresh();
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Onboarding
-      profile={profile}
-      signOut={() => void signOut()}
-      signingOut={busy}
-      signOutFailed={failed}
-    />
+    <SessionContext.Provider
+      value={{ profile: profile?.data ?? null, refresh: session.refetch }}
+    >
+      <SessionProjects key={profile?.data?.email ?? "guest"}>
+        <Outlet />
+      </SessionProjects>
+    </SessionContext.Provider>
   );
 }
 
 function LiveAccountSettings() {
-  const { profile, refresh } = useOutletContext<SessionContext>();
+  const { profile, refresh } = useHumanSession();
   if (!profile) return <Navigate replace to="/sign-in" />;
   return (
     <AccountSettings
@@ -188,7 +170,7 @@ function authOutcome(
 }
 
 function CredentialScreen({ mode }: { mode: Mode }) {
-  const { profile, refresh } = useOutletContext<SessionContext>();
+  const { profile, refresh } = useHumanSession();
   const location = useLocation();
   const navigate = useNavigate();
   const capabilities = useCapabilities();
@@ -399,11 +381,9 @@ function VerificationScreen() {
 export const liveRoutes: RouteObject = {
   Component: SessionBoundary,
   children: [
-    { index: true, Component: RedirectHome },
-    { path: "/onboarding", Component: LiveOnboarding },
+    ...projectRoutes,
     { path: accountSettingsPath, Component: LiveAccountSettings },
     { path: "/verify-email", Component: VerificationScreen },
-    { path: "/projects/*", Component: RedirectHome },
     ...(
       ["sign-in", "sign-up", "forgot-password", "set-new-password"] as const
     ).map((mode) => ({

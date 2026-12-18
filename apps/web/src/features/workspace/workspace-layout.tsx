@@ -1,5 +1,10 @@
-import { ChatLoading } from "../chat/project-chat";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Link,
   matchPath,
@@ -22,7 +27,6 @@ import { projectPath, type WorkspaceModule } from "./workspace-model";
 import type { ProjectWorkspaceData } from "./workspace-model";
 import { deskBackground } from "@/lib/ink/textures";
 import { WorkspaceSidebar } from "./workspace-sidebar";
-import { TasksLoading } from "../tasks/project-tasks";
 import "./workspace.css";
 
 const mobileQuery = "(width < 48rem)";
@@ -39,13 +43,23 @@ function isMobileViewport() {
 
 const workspaceDesk = deskBackground({ seed: "workspace" });
 
-export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
-  const { project, preview } = data;
+export function WorkspaceLayout({
+  data,
+  previewLoading,
+  headerAction,
+}: {
+  data: ProjectWorkspaceData;
+  headerAction?: ReactNode;
+  previewLoading?: { chat: ReactNode; tasks: ReactNode };
+}) {
+  const { project } = data;
+  const preview = import.meta.env.DEV && data.preview;
   const { pathname, key } = useLocation();
   const matches = useMatches();
   const navigation = useNavigation();
   const pendingPath = navigation.location?.pathname;
   const loadingChat =
+    preview &&
     pendingPath &&
     matchPath("/dev/workspace/projects/:projectSlug/chat/*", pendingPath) &&
     !matchPath(
@@ -53,6 +67,7 @@ export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
       pathname,
     );
   const loadingTasks =
+    preview &&
     pendingPath &&
     pendingPath !== pathname &&
     matchPath(
@@ -139,7 +154,7 @@ export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
               <Icon name="book-open" size={22} />
               <span>ProBu</span>
             </Link>
-            {mobile ? (
+            {mobile || !preview ? (
               <span className="workspace-header-project" title={project.name}>
                 {project.name}
               </span>
@@ -148,20 +163,21 @@ export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
                 className="workspace-search"
                 aria-disabled="true"
                 role="search"
-                aria-label="Search unavailable in this preview"
-                title="Search is unavailable in this preview"
+                aria-label="Search unavailable"
+                title="Search is unavailable"
               >
                 <Icon name="search" size={17} />
                 <span>Search projects, tasks, people…</span>
               </div>
             )}
             <div className="workspace-header-end">
+              {headerAction}
               {preview && (
                 <span className="workspace-caption workspace-preview">
                   Dev preview
                 </span>
               )}
-              {!mobile && (
+              {!mobile && preview && (
                 <>
                   <Button
                     variant="ghost"
@@ -234,9 +250,9 @@ export function WorkspaceLayout({ data }: { data: ProjectWorkspaceData }) {
           ref={mainRef}
         >
           {loadingChat ? (
-            <ChatLoading />
+            previewLoading?.chat
           ) : loadingTasks ? (
-            <TasksLoading />
+            previewLoading?.tasks
           ) : (
             <Outlet context={data} />
           )}

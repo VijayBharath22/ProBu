@@ -13,6 +13,9 @@ if (!root) {
 }
 
 async function appRoutes(): Promise<RouteObject[]> {
+  const { captureInvitation } =
+    await import("./features/projects/invite-intent");
+  if (captureInvitation()) history.replaceState(history.state, "", "/join");
   const { liveRoutes } = await import("./features/auth/routes");
   if (import.meta.env.DEV) {
     const [

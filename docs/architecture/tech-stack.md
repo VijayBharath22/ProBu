@@ -159,8 +159,8 @@ Email/password requires a configured transport and verified email. Registration
 and recovery accept 8–128 characters without character class requirements.
 Mailpit provides a loopback SMTP sink for development. Production requires a
 transactional sender before enabling email/password. Google and GitHub can be
-configured separately. The first authenticated destination is onboarding.
-Project access and last project restoration require the future membership service.
+configured separately. After authentication, ProBu resumes any pending invitation or selects
+the last accessible project. Onboarding opens when the user has no project.
 
 [Plan 11](../../prompts/11-explicit-account-linking.md) adds authenticated Account
 Settings. With Better Auth 1.7.30, explicit linking is enabled and implicit linking,
@@ -175,6 +175,22 @@ in the existing verification table and claims it once before Better Auth sets th
 password. Anonymous password recovery remains limited to established credentials. OAuth
 callback failures log only the provider, an allowlisted code and the HTTP status.
 Cancelled consent is excluded.
+
+[Plan 12](../../prompts/12-projects-membership-and-authorization.md) adds the
+project membership boundary. Project services verify current membership using
+a human actor derived from the Better Auth session. Members share authority to
+edit metadata and issue or revoke invitations. A project mutation locks the
+project row before the final authorization and state checks. PostgreSQL
+constraints prevent duplicate memberships and inaccessible last-project
+preferences. Lifecycle events record real actors in the same transaction as
+their changes.
+
+Invitations use random seven-day codes. PostgreSQL stores the digest and
+revocation state, and the link can admit multiple authenticated humans who
+explicitly confirm. Each new join records its own membership and lifecycle
+event. A previously used link cannot re-enroll the same human after they leave.
+The final human member must remain until another human joins. Removal of
+another member and project deletion remain deferred.
 
 Agents can read/create/modify ordinary authorized project content and coordinate via tasks and allowed chat. They cannot access human-only channels, private DMs, vault/ENV values or associated restricted attachments. Built-in AI uses a restricted AI actor even when a human asks it a question. Proposed additional safeguards: agents cannot manage membership/credentials, delete entire projects or request unrestricted exports; destructive human operations require appropriate confirmation. Detailed deletion and recovery semantics remain pending.
 
@@ -486,7 +502,7 @@ These rules govern every feature, regardless of transport, model provider or dep
 | Actual infrastructure resource requirements | Pending | Measure memory, CPU, cold starts, connection limits and indexing/export workloads |
 | Final R2/Neon eligibility and billing limits | Pending | Before provisioning cloud resources |
 | Database schema, API and MCP tool contracts | Pending | Dedicated design sessions before implementation |
-| Session duration, invitations, deletion/recovery, token rotation | Pending | Authentication/project planning |
+| Deletion/recovery and agent token rotation | Pending | Account, project lifecycle and connected agent planning |
 | Archive specification and vault portable encryption details | Pending | Archive/vault planning and round-trip tests |
 | CopilotKit, canvas multiplayer/conflict strategy | Pending | Excalidraw Studio source/license review and prototype |
 | MIT compatibility with copied code/assets | Pending verification | Before reuse/distribution |

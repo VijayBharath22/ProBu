@@ -12,11 +12,17 @@ export function Onboarding({
   signOut,
   signingOut,
   signOutFailed,
+  create,
+  join,
+  back,
 }: {
   profile: HumanProfile;
   signOut: () => void;
   signingOut?: boolean;
   signOutFailed?: boolean;
+  create?: ReactNode;
+  join?: ReactNode;
+  back?: string;
 }) {
   return (
     <OnboardingLayout
@@ -40,6 +46,11 @@ export function Onboarding({
             {profile.name} · {profile.email}
           </span>
           <span className="onboarding-account-actions">
+            {back && (
+              <Button variant="link" asChild>
+                <Link to={back}>Back to workspace</Link>
+              </Button>
+            )}
             <Button variant="link" asChild>
               <Link to={accountSettingsPath}>Account settings</Link>
             </Button>
@@ -60,10 +71,11 @@ export function Onboarding({
           <p role="alert">Sign-out could not be confirmed. Try again.</p>
         ) : null
       }
-      create={<ProjectForm />}
-      join={<ProjectForm join />}
+      create={create ?? <ProjectForm />}
+      join={join ?? <ProjectForm join />}
+      live={Boolean(create)}
       archive={<Archive />}
-      availability="Creating, joining and importing projects is currently unavailable."
+      availability="Archive import is currently unavailable."
     />
   );
 }
@@ -76,6 +88,7 @@ export function OnboardingLayout({
   create,
   join,
   archive,
+  live = false,
 }: {
   name: string;
   account: ReactNode;
@@ -84,6 +97,7 @@ export function OnboardingLayout({
   create: ReactNode;
   join: ReactNode;
   archive: ReactNode;
+  live?: boolean;
 }) {
   return (
     <main className="entry onboard">
@@ -100,28 +114,33 @@ export function OnboardingLayout({
           <mark>with a blank page.</mark>
         </h1>
         <p>
-          Open a new page, join your team’s, or bring an old project back from
-          an archive.
+          {live
+            ? "Create a workspace for your team or join one with an invitation."
+            : "Open a new page, join your team’s, or bring an old project back from an archive."}
         </p>
         <section className="entry-sheet">
           <small>NEW PROJECT</small>
           {create}
-          <small>EVERY PROJECT OPENS WITH</small>
-          {[
-            ["message-square", "Chat", "A general channel for the team"],
-            [
-              "square-check",
-              "Tasks",
-              "A blank board, ready for the first task",
-            ],
-            ["file-text", "Documents", "Docs and notes, ready to share"],
-          ].map(([icon, title, summary]) => (
-            <div className="starter" key={title}>
-              <Icon name={icon!} size={18} />
-              <strong>{title}</strong>
-              {summary}
-            </div>
-          ))}
+          {!live && (
+            <>
+              <small>EVERY PROJECT OPENS WITH</small>
+              {[
+                ["message-square", "Chat", "A general channel for the team"],
+                [
+                  "square-check",
+                  "Tasks",
+                  "A blank board, ready for the first task",
+                ],
+                ["file-text", "Documents", "Docs and notes, ready to share"],
+              ].map(([icon, title, summary]) => (
+                <div className="starter" key={title}>
+                  <Icon name={icon!} size={18} />
+                  <strong>{title}</strong>
+                  {summary}
+                </div>
+              ))}
+            </>
+          )}
         </section>
       </div>
       <aside>
@@ -138,7 +157,7 @@ export function OnboardingLayout({
           {join}
         </section>
         {archive}
-        <AgentNote />
+        {!live && <AgentNote />}
         {availability && (
           <p id="project-availability" className="onboarding-availability">
             {availability}

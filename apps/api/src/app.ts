@@ -16,6 +16,9 @@ import type { AuthMail } from "./auth/email.js";
 import { logOAuthCallbackFailure } from "./auth/oauth-errors.js";
 import type { createDatabase } from "./db/client.js";
 
+import { projectRoutes } from "./projects/routes.js";
+import { ProjectError, projectService } from "./projects/service.js";
+
 type Auth = ReturnType<typeof createHumanAuth>;
 type Capabilities = { email: boolean; google: boolean; github: boolean };
 const noCapabilities = { email: false, google: false, github: false };
@@ -128,28 +131,33 @@ export function createApp(options: {
     response.json(authCapabilitiesSchema.parse(capabilities));
   });
 
+  async function readHumanSession(
+    request: express.Request,
+    response: express.Response,
+  ) {
+    if (!auth) return null;
+    const result = await auth.api.getSession({
+      headers: fromNodeHeaders(request.headers),
+      query: { disableRefresh: true },
+      returnHeaders: true,
+    });
+    for (const cookie of result.headers.getSetCookie())
+      response.append("Set-Cookie", cookie);
+    return result.response;
+  }
+
   app.get("/api/me", limiter(60_000, 120), async (request, response) => {
-    if (!auth) {
-      response.status(401).json({ code: "SIGN_IN_REQUIRED" });
-      return;
-    }
     try {
-      const result = await auth.api.getSession({
-        headers: fromNodeHeaders(request.headers),
-        query: { disableRefresh: true },
-        returnHeaders: true,
-      });
-      for (const cookie of result.headers.getSetCookie())
-        response.append("Set-Cookie", cookie);
-      if (!result.response) {
+      const current = await readHumanSession(request, response);
+      if (!current) {
         response.status(401).json({ code: "SIGN_IN_REQUIRED" });
         return;
       }
       response.json(
         humanProfileSchema.parse({
-          ...result.response.user,
-          image: result.response.user.image?.startsWith("https://")
-            ? result.response.user.image
+          ...current.user,
+          image: current.user.image?.startsWith("https://")
+            ? current.user.image
             : null,
         }),
       );
@@ -339,6 +347,24 @@ export function createApp(options: {
     },
   );
 
+  const projectApi = projectRoutes({
+    service: database ? projectService(database.db) : undefined,
+    origin: authOrigin,
+    async authenticate(request, response) {
+      try {
+        const current = await readHumanSession(request, response);
+        return current ? { kind: "human", id: current.user.id } : null;
+      } catch {
+        throw new ProjectError(503, "AUTH_UNAVAILABLE");
+      }
+    },
+  });
+  app.use("/api", (request, response, next) => {
+    if (!/^\/(?:projects|project-invitations)(?:\/|$)/.test(request.path))
+      return next();
+    return projectApi(request, response, next);
+  });
+
   const onError: express.ErrorRequestHandler = (
     _error,
     _request,
@@ -348,6 +374,28 @@ export function createApp(options: {
     if (response.headersSent) {
       next(_error);
       return;
+    }
+    if (_error instanceof ProjectError) {
+      response.status(_error.status).json({ code: _error.code });
+      return;
+    }
+    if (
+      /^\/api\/(?:projects|project-invitations)(?:\/|[?]|$)/.test(
+        _request.originalUrl,
+      )
+    ) {
+      const parseError = z.object({ type: z.string() }).safeParse(_error);
+      switch (parseError.data?.type) {
+        case "entity.parse.failed":
+          response.status(400).json({ code: "INVALID_PROJECT_INPUT" });
+          return;
+        case "entity.too.large":
+          response.status(413).json({ code: "PROJECT_INPUT_TOO_LARGE" });
+          return;
+        default:
+          response.status(503).json({ code: "PROJECT_UNAVAILABLE" });
+          return;
+      }
     }
     response.status(503).json({ code: "AUTH_UNAVAILABLE" });
   };

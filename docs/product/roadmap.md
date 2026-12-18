@@ -18,14 +18,15 @@ Move items between sections when priorities or prerequisites materially change. 
 
 ## Now — Establish real application functionality
 
-Human authentication, explicit account linking and the PostgreSQL foundation
-are verified. Projects and membership remain the next planned slice.
+Human authentication, explicit account linking, PostgreSQL, and the project
+membership foundation are verified. Functional tasks are the next collaboration
+slice on top of the project authorization boundary.
 
 ## Next — Make the first useful collaboration slice
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Projects and functional tasks | Auth and relational model; equal human membership, invitations, switching, tasks, assignees, priority, dates, comments, dependencies, progress/blockers and atomic claims. Resolve lifecycle and destructive actions first. | Real persistence, two members share tasks, outsider denied, concurrent changes safe, caches scoped. |
+| Functional tasks | Project membership authorization and relational model. Add tasks, assignees, priority, dates, comments, dependencies, progress/blockers and atomic claims. Resolve task lifecycle and destructive actions first. | Real persistence, two members share tasks, outsider denied, concurrent changes safe, caches scoped. |
 | Realtime and activity | Persisted domain operations; Socket.IO, authorized subscriptions, post-commit events, actor attribution, reconnect/refetch and actual overview counts. | Two sessions receive allowed updates, revoked clients denied, reconnect reconciles, failed writes do not broadcast success. |
 | First MCP integration and connected agents | Existing services and task operations; official MCP TS SDK, Streamable HTTP, separate scoped revocable agent identities, client compatibility and connection UI. Narrow context/task tools, claims, progress and blockers; no raw DB tools. | Actual Codex smoke test (Claude Code where available), agent update visible in UI, SDK/Inspector tests for revocation, isolation and concurrent claims. |
 
@@ -84,6 +85,8 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 
 - [x] [Explicit account linking](../../prompts/11-explicit-account-linking.md). The account holder confirmed live Google and GitHub authentication and explicit linking. Isolated tests covered session binding, identity collisions and password setup.
 
+- [x] [Projects, membership and project authorization](../../prompts/12-projects-membership-and-authorization.md). Verified project creation, reusable invitations, equal member permissions, switching, leave rules and cross-project isolation with real sessions. Applied the reviewed migration to Neon development after disposable PostgreSQL verification.
+
 Keep optional ideas in [Improvements](improvements.md).
 
 ## Key milestones
@@ -92,7 +95,7 @@ Keep optional ideas in [Improvements](improvements.md).
 |---|---|---|
 | Part 1 · Visual foundation | Dev shell, light tokens/gallery, representative fixture previews and Chat refinement verified. | Complete. Further mobile and visual refinements deferred. |
 | PostgreSQL database foundation | Verified Neon readiness and TLS, local migration workflow and shutdown. | Complete |
-| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | In progress. Human authentication verified. |
+| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | In progress. Human authentication and project membership verified. |
 | Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | Not started |
 | Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |
 | Distribution | Independent installation and recovery documented; public release only when ready. | Not started |
@@ -114,6 +117,8 @@ Milestone order is flexible where prerequisites allow. No dates or mandatory pha
 Playwright can be used for screenshots/browser verification without creating an automated E2E suite. React Testing Library, MSW, coverage reports and Testcontainers are optional/deferred. Lefthook, extensive CI, k6, CodeQL, Trivy, Storybook, Turborepo, Redis and advanced observability remain deferred until a real need. Keep Git history and reviewed database migrations from their first use; never reset production data to make tests pass.
 
 ## Significant roadmap changes
+
+- 2026-12-18 — Completed [Plan 12](../../prompts/12-projects-membership-and-authorization.md). The verified project membership boundary is now in place for functional tasks.
 
 - 2026-12-17 — Completed [Plan 10](../../prompts/10-real-authentication-and-navigation.md). The next slice can build project creation and membership on real human identities.
 

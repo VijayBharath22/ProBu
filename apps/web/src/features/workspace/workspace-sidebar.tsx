@@ -1,3 +1,4 @@
+import { accountSettingsPath } from "@probu/contracts";
 import { Link, NavLink } from "react-router";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ export function WorkspaceSidebar({
   const { project, projects, profile } = data;
   const profileLink = (
     <NavLink
-      to={projectPath(project, "account")}
+      to={data.preview ? projectPath(project, "account") : accountSettingsPath}
       className="workspace-profile workspace-row"
       aria-label={`Account for ${profile.name}`}
     >
@@ -90,7 +91,11 @@ export function WorkspaceSidebar({
               aria-label={`Switch project, current project ${project.name}`}
               title={collapsed ? project.name : undefined}
             >
-              <Icon name="square" size={18} />
+              <Icon
+                name={project.appearance?.icon ?? "square"}
+                data-project-color={project.appearance?.color}
+                size={18}
+              />
               <span className="workspace-sidebar-text">{project.name}</span>
               <Icon
                 name="chevrons-up-down"
@@ -118,12 +123,23 @@ export function WorkspaceSidebar({
                       : undefined
                   }
                 >
-                  <Icon name="square" />
+                  <Icon
+                    name={option.appearance?.icon ?? "square"}
+                    data-project-color={option.appearance?.color}
+                  />
                   <span className="min-w-0 flex-1 truncate">{option.name}</span>
                   {option.slug === project.slug && <Icon name="check" />}
                 </Link>
               </DropdownMenuItem>
             ))}
+            {!data.preview && (
+              <DropdownMenuItem asChild>
+                <Link to="/onboarding/manage">
+                  <Icon name="plus" />
+                  Create or join a project
+                </Link>
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

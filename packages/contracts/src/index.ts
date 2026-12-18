@@ -36,3 +36,5 @@ export const humanProfileSchema = z.object({
 
 export type AuthCapabilities = z.infer<typeof authCapabilitiesSchema>;
 export type HumanProfile = z.infer<typeof humanProfileSchema>;
+
+export * from "./projects.js";

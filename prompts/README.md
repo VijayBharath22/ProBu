@@ -17,6 +17,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 09 | [PostgreSQL database foundation](09-database-foundation.md) | done | Now · Establish real application functionality |
 | 10 | [Real authentication and connected application navigation](10-real-authentication-and-navigation.md) | done | Now · Establish real application functionality |
 | 11 | [Explicit account linking](11-explicit-account-linking.md) | done | Authentication follow-up |
+| 12 | [Projects, membership and project authorization](12-projects-membership-and-authorization.md) | done | Next · First useful collaboration slice |
 
 ## Status and workflow
 

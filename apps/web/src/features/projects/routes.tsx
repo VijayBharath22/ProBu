@@ -1,0 +1,250 @@
+import { createContext, useContext, useEffect, useState } from "react";
+import { Link, Navigate, useParams, type RouteObject } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  projectIdSchema,
+  projectsSchema,
+  type Project,
+} from "@probu/contracts";
+import type { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { Paper } from "@/components/ui/paper";
+import { useHumanSession } from "../auth/session-context";
+import { WorkspaceLayout } from "../workspace/workspace-layout";
+import {
+  workspaceModules,
+  type WorkspaceProject,
+} from "../workspace/workspace-model";
+import { projectApi, projectError, projectKey, projectListKey } from "./api";
+import {
+  EntryStatus,
+  JoinProject,
+  ManageProjects,
+  ProjectEntry,
+  useProjects,
+} from "./entry";
+import { Members, ProjectSettings } from "./pages";
+import { useProjectSignOut } from "./use-project-sign-out";
+import "./projects.css";
+
+const ProjectContext = createContext<Project | null>(null);
+const workspaceProject = (project: Project): WorkspaceProject => ({
+  slug: project.id,
+  name: project.name,
+  description: project.description,
+  appearance: { icon: project.icon, color: project.color },
+});
+let preferenceWrite: Promise<unknown> = Promise.resolve();
+
+function WorkspaceGate() {
+  const { profile } = useHumanSession();
+  const { id } = useParams();
+  if (!profile) return <Navigate replace to="/sign-in" />;
+  const parsed = projectIdSchema.safeParse(id);
+  if (!parsed.success)
+    return <EntryStatus title="Project could not be opened" back />;
+  return <LiveWorkspace key={parsed.data} id={parsed.data} profile={profile} />;
+}
+
+function LiveWorkspace({
+  id,
+  profile,
+}: {
+  id: string;
+  profile: { name: string };
+}) {
+  const query = useQueryClient();
+  const list = useProjects();
+  const detail = useQuery({
+    queryKey: projectKey(id),
+    queryFn: ({ signal }) => projectApi.get(id, signal),
+  });
+  const [recording, setRecording] = useState<
+    "pending" | "ready" | "missing" | "failed"
+  >("pending");
+  const [attempt, setAttempt] = useState(0);
+  const authorized = detail.isSuccess;
+  useEffect(() => {
+    if (!authorized) return;
+    let active = true;
+    preferenceWrite = preferenceWrite.then(async () => {
+      if (!active) return;
+      try {
+        await projectApi.remember(id);
+        if (active) {
+          query.setQueryData<z.infer<typeof projectsSchema>>(
+            projectListKey,
+            (list) =>
+              list?.projects.some((project) => project.id === id)
+                ? { ...list, lastProjectId: id }
+                : list,
+          );
+          setRecording("ready");
+        }
+      } catch (error) {
+        if (active)
+          setRecording(
+            projectError(error) === "PROJECT_NOT_FOUND" ? "missing" : "failed",
+          );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [id, authorized, attempt, query]);
+
+  const inaccessible =
+    recording === "missing" ||
+    projectError(detail.error) === "PROJECT_NOT_FOUND" ||
+    (list.isSuccess &&
+      !list.data.projects.some((project) => project.id === id) &&
+      !list.isFetching);
+  useEffect(() => {
+    if (!inaccessible) return;
+    void query.cancelQueries({ queryKey: [...projectKey(id), "related"] });
+    query.removeQueries({ queryKey: [...projectKey(id), "related"] });
+  }, [query, id, inaccessible]);
+
+  if (inaccessible)
+    return <EntryStatus title="Project could not be opened" back />;
+  if (detail.isError || list.isError || recording === "failed")
+    return (
+      <EntryStatus
+        title="Project could not be loaded"
+        back
+        retry={() => {
+          setRecording("pending");
+          setAttempt((value) => value + 1);
+          void detail.refetch();
+          void list.refetch();
+        }}
+      />
+    );
+  if (!detail.data || !list.data || recording !== "ready")
+    return <EntryStatus title="Opening project…" />;
+
+  const project = detail.data;
+  return (
+    <ProjectContext.Provider value={project}>
+      <WorkspaceLayout
+        headerAction={<WorkspaceSignOut />}
+        data={{
+          project: workspaceProject(project),
+          projects: list.data.projects.map(workspaceProject),
+          profile: {
+            name: profile.name,
+            initials: profile.name
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((word) => word[0])
+              .join("")
+              .toUpperCase(),
+          },
+        }}
+      />
+    </ProjectContext.Provider>
+  );
+}
+
+function WorkspaceSignOut() {
+  const { signOut, busy, failed } = useProjectSignOut();
+  return (
+    <div className="project-sign-out">
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        onClick={() => void signOut()}
+      >
+        <Icon name="log-out" size={16} />
+        {busy ? "Logging out…" : "Log out"}
+      </Button>
+      {failed && <p role="alert">Log out failed. Try again.</p>}
+    </div>
+  );
+}
+
+function ProjectOverview({ project }: { project: Project }) {
+  return (
+    <Paper
+      as="section"
+      edge="cut"
+      tilt={false}
+      className="workspace-page project-sheet"
+    >
+      <p className="workspace-caption">Overview</p>
+      <h1>
+        <Icon
+          name={project.icon}
+          data-project-color={project.color}
+          size={25}
+        />{" "}
+        {project.name}
+      </h1>
+      <p className="project-description">
+        {project.description || "This project has no description yet."}
+      </p>
+      <div className="project-actions">
+        <Button asChild>
+          <Link to="../members">Invite teammates</Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link to="../settings">Project settings</Link>
+        </Button>
+      </div>
+    </Paper>
+  );
+}
+
+function Destination({ slug, label }: { slug?: string; label: string }) {
+  const project = useContext(ProjectContext)!;
+  if (slug === "overview") return <ProjectOverview project={project} />;
+  if (slug === "members") return <Members project={project} />;
+  if (slug === "settings") return <ProjectSettings project={project} />;
+  return (
+    <Paper
+      as="section"
+      edge="cut"
+      tilt={false}
+      className="workspace-page project-sheet"
+    >
+      <h1>{label}</h1>
+      <p>
+        {slug
+          ? `${label} is currently unavailable in live projects.`
+          : "This workspace page could not be found."}
+      </p>
+      <Button variant="link" asChild>
+        <Link to="../overview">Back to overview</Link>
+      </Button>
+    </Paper>
+  );
+}
+
+export const projectRoutes: RouteObject[] = [
+  { index: true, Component: ProjectEntry },
+  { path: "onboarding", Component: ProjectEntry },
+  { path: "onboarding/manage", Component: ManageProjects },
+  { path: "join", Component: JoinProject },
+  {
+    path: "projects/:id",
+    Component: WorkspaceGate,
+    children: [
+      { index: true, element: <Navigate replace to="overview" /> },
+      ...workspaceModules.map((module): RouteObject => ({
+        path: module.slug,
+        handle: { workspaceModule: module },
+        element: (
+          <Destination
+            key={module.slug}
+            slug={module.slug}
+            label={module.label}
+          />
+        ),
+      })),
+      { path: "*", element: <Destination label="Page not found" /> },
+    ],
+  },
+  { path: "projects/*", Component: WorkspaceGate },
+];

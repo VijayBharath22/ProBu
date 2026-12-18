@@ -102,7 +102,10 @@ function ProjectRoute() {
   const data = useLoaderData() as ProjectWorkspaceData | null;
 
   return data ? (
-    <WorkspaceLayout data={data} />
+    <WorkspaceLayout
+      data={data}
+      previewLoading={{ chat: <ChatLoading />, tasks: <TasksLoading /> }}
+    />
   ) : (
     <EntryNotice
       title="Project not found"

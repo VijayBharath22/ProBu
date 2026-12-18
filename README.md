@@ -1,7 +1,8 @@
 # ProBu
 
 ProBu (Project Buddy) is a project workspace for small developer teams and their
-coding agents. The application includes human authentication and onboarding.
+coding agents. The application includes human authentication, project
+management and membership.
 Development also includes a workspace preview with fixture projects and a design
 system gallery. The Express API provides liveness and database readiness.
 
@@ -16,8 +17,8 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-- Open <http://127.0.0.1:5173>. ProBu checks your session and opens sign-in or
-  onboarding. Development fixtures are at <http://127.0.0.1:5173/dev/workspace>.
+- Open <http://127.0.0.1:5173>. ProBu checks your session and opens sign-in,
+  invitation confirmation, onboarding or your last accessible project. Development fixtures are at <http://127.0.0.1:5173/dev/workspace>.
 - Check the API with `curl -fsS http://127.0.0.1:3000/health`. It returns
   `{"status":"ok"}`.
 - Check the frontend's development proxy with
@@ -86,13 +87,13 @@ Studio only with a database you intend to inspect or edit.
    <http://127.0.0.1:8025>. Stop the inbox when finished. No domain is needed.
 4. Register, follow the verification link, and sign in. New and reset passwords
    accept 8–128 characters including spaces. Pasting and password managers are
-   supported. Onboarding shows the account you signed in with. Create, Join and
-   Import are unavailable until project operations are implemented.
+   supported. Onboarding shows the account you signed in with and offers project
+   creation and joining. Archive import is unavailable.
 
 Sessions persist in PostgreSQL for 30 days, rolling forward on use after a day.
 Sign-out revokes the current browser session. A password reset revokes all
-sessions. A signed-out root visit opens sign-in. A signed-in root visit opens
-onboarding.
+sessions. A signed-out root visit opens sign-in. A signed-in root visit resumes an invitation, restores an accessible
+project or opens onboarding.
 
 ### Optional Google and GitHub sign-in
 
@@ -161,6 +162,26 @@ Set `DATABASE_URL_DIRECT` to that database for the migration, then run
 database URL. The focused suite checks credentials, sessions, recovery,
 authorization and throttling using captured email in memory.
 
+## Live projects
+
+Sign in to create a project or join from an invitation. Use the workspace
+switcher to open another project or create and join more projects. ProBu
+remembers the last accessible project for each account.
+
+Open **Members** to create a shareable link, copy it and send it to your team.
+The link works for seven days or until a member revokes it. Each teammate must
+sign in and confirm the join. If you create an account from an invitation,
+return to the original tab to sign in after verifying your email.
+
+Any current member can edit shared project details in **Settings** and revoke
+links in **Members**. To leave, use **Settings → Leave project**. The final
+member can leave once another human joins. To rejoin after leaving, ask for a
+fresh invitation.
+
+For project integration tests, migrate an isolated loopback database named
+`probu_plan12_test`. Run `pnpm test:projects` with
+`PROBU_PROJECT_TEST_DATABASE_URL` pointing to that database.
+
 ## Authentication previews
 
 In development, open [/dev/auth/sign-in](http://127.0.0.1:5173/dev/auth/sign-in).
@@ -185,19 +206,20 @@ See the [Looseleaf notice](apps/web/LOOSELEAF-LICENSE.txt) and the
 
 ## Commands
 
-| Command                          | Purpose                                       |
-| -------------------------------- | --------------------------------------------- |
-| `pnpm dev`                       | Start the web and API development servers     |
-| `pnpm lint`                      | Lint source and configuration                 |
-| `pnpm format`                    | Format source and root project files          |
-| `pnpm format:check`              | Check formatting                              |
-| `pnpm typecheck`                 | Check all three TypeScript workspaces         |
-| `pnpm build`                     | Build web, API and contracts                  |
-| `pnpm test:auth`                 | Run focused auth tests on isolated PostgreSQL |
-| `pnpm db:generate`               | Generate PostgreSQL migrations offline        |
-| `pnpm db:migrate`                | Apply reviewed migrations explicitly          |
-| `pnpm db:studio`                 | Start Drizzle Studio on loopback              |
-| `pnpm --filter @probu/api start` | Run the compiled API after building           |
+| Command                          | Purpose                                                        |
+| -------------------------------- | -------------------------------------------------------------- |
+| `pnpm dev`                       | Start the web and API development servers                      |
+| `pnpm lint`                      | Lint source and configuration                                  |
+| `pnpm format`                    | Format source and root project files                           |
+| `pnpm format:check`              | Check formatting                                               |
+| `pnpm typecheck`                 | Check all three TypeScript workspaces                          |
+| `pnpm build`                     | Build web, API and contracts                                   |
+| `pnpm test:auth`                 | Run focused auth tests on isolated PostgreSQL                  |
+| `pnpm test:projects`             | Run focused project authorization tests on isolated PostgreSQL |
+| `pnpm db:generate`               | Generate PostgreSQL migrations offline                         |
+| `pnpm db:migrate`                | Apply reviewed migrations explicitly                           |
+| `pnpm db:studio`                 | Start Drizzle Studio on loopback                               |
+| `pnpm --filter @probu/api start` | Run the compiled API after building                            |
 
 Build output lives in each workspace’s `dist/` directory.
 

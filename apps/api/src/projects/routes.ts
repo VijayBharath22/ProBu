@@ -1,0 +1,191 @@
+import {
+  acceptInvitationSchema,
+  createProjectSchema,
+  invitationsSchema,
+  issuedInvitationSchema,
+  membersSchema,
+  projectIdSchema,
+  projectSchema,
+  projectsSchema,
+  updateProjectSchema,
+} from "@probu/contracts";
+import express, { type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
+import { z } from "zod";
+import { ProjectError, projectService, type HumanActor } from "./service.js";
+
+function parse<T>(schema: z.ZodType<T>, input: unknown) {
+  const result = schema.safeParse(input);
+  if (!result.success) throw new ProjectError(400, "INVALID_PROJECT_INPUT");
+  return result.data;
+}
+
+const limit = (max: number) =>
+  rateLimit({
+    windowMs: 60_000,
+    limit: max,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { code: "RATE_LIMITED" },
+  });
+
+export function projectRoutes(options: {
+  service?: ReturnType<typeof projectService>;
+  origin?: string;
+  authenticate: (
+    request: Request,
+    response: Response,
+  ) => Promise<HumanActor | null>;
+}) {
+  const router = express.Router();
+  const service = options.service;
+  router.use(limit(180));
+  router.use(async (request, response, next) => {
+    if (
+      !["GET", "HEAD"].includes(request.method) &&
+      (request.get("origin") !== options.origin ||
+        request.get("sec-fetch-site") === "cross-site")
+    )
+      throw new ProjectError(403, "PROJECT_REQUEST_FORBIDDEN");
+
+    const actor = await options.authenticate(request, response);
+    if (!actor) throw new ProjectError(401, "SIGN_IN_REQUIRED");
+    if (!service) throw new ProjectError(503, "PROJECT_UNAVAILABLE");
+    response.locals.humanActor = actor;
+    next();
+  });
+  router.use(express.json({ limit: "8kb" }));
+
+  function endpoint(
+    work: (
+      service: ReturnType<typeof projectService>,
+      actor: HumanActor,
+      request: Request,
+      response: Response,
+    ) => Promise<unknown>,
+  ) {
+    return async (request: Request, response: Response) =>
+      work(service!, response.locals.humanActor, request, response);
+  }
+  function projectId(request: Request) {
+    const id = projectIdSchema.safeParse(request.params.projectId);
+    if (!id.success) throw new ProjectError(404, "PROJECT_NOT_FOUND");
+    return id.data;
+  }
+  function body(request: Request) {
+    if (!request.is("application/json"))
+      throw new ProjectError(415, "JSON_REQUIRED");
+    return request.body;
+  }
+
+  router.get(
+    "/projects",
+    endpoint(async (projects, actor, _request, response) =>
+      response.json(projectsSchema.parse(await projects.list(actor))),
+    ),
+  );
+  router.post(
+    "/projects",
+    endpoint(async (projects, actor, request, response) =>
+      response
+        .status(201)
+        .json(
+          projectSchema.parse(
+            await projects.create(
+              actor,
+              parse(createProjectSchema, body(request)),
+            ),
+          ),
+        ),
+    ),
+  );
+  router.get(
+    "/projects/:projectId",
+    endpoint(async (projects, actor, request, response) =>
+      response.json(
+        projectSchema.parse(await projects.get(actor, projectId(request))),
+      ),
+    ),
+  );
+  router.patch(
+    "/projects/:projectId",
+    endpoint(async (projects, actor, request, response) =>
+      response.json(
+        projectSchema.parse(
+          await projects.update(
+            actor,
+            projectId(request),
+            parse(updateProjectSchema, body(request)),
+          ),
+        ),
+      ),
+    ),
+  );
+  router.put(
+    "/projects/:projectId/last-accessed",
+    endpoint(async (projects, actor, request, response) =>
+      response.json(
+        projectSchema.parse(await projects.remember(actor, projectId(request))),
+      ),
+    ),
+  );
+  router.get(
+    "/projects/:projectId/members",
+    endpoint(async (projects, actor, request, response) =>
+      response.json(
+        membersSchema.parse(await projects.members(actor, projectId(request))),
+      ),
+    ),
+  );
+  router.delete(
+    "/projects/:projectId/members/me",
+    endpoint(async (projects, actor, request, response) => {
+      await projects.leave(actor, projectId(request));
+      response.sendStatus(204);
+    }),
+  );
+  router.get(
+    "/projects/:projectId/invitations",
+    endpoint(async (projects, actor, request, response) =>
+      response.json(
+        invitationsSchema.parse(
+          await projects.invitations(actor, projectId(request)),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/projects/:projectId/invitations",
+    limit(20),
+    endpoint(async (projects, actor, request, response) =>
+      response
+        .status(201)
+        .json(
+          issuedInvitationSchema.parse(
+            await projects.issue(actor, projectId(request)),
+          ),
+        ),
+    ),
+  );
+  router.delete(
+    "/projects/:projectId/invitations/:invitationId",
+    endpoint(async (projects, actor, request, response) => {
+      const id = projectIdSchema.safeParse(request.params.invitationId);
+      if (!id.success) throw new ProjectError(404, "PROJECT_NOT_FOUND");
+      await projects.revoke(actor, projectId(request), id.data);
+      response.sendStatus(204);
+    }),
+  );
+  router.post(
+    "/project-invitations/accept",
+    limit(30),
+    endpoint(async (projects, actor, request, response) => {
+      const { code } = parse(acceptInvitationSchema, body(request));
+      response.json(projectSchema.parse(await projects.accept(actor, code)));
+    }),
+  );
+  router.use((_request, _response, next) =>
+    next(new ProjectError(404, "PROJECT_NOT_FOUND")),
+  );
+  return router;
+}

@@ -8,6 +8,13 @@
       "when": 1797515795132,
       "tag": "0000_blue_shadowcat",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797562838875,
+      "tag": "0001_white_james_howlett",
+      "breakpoints": true
     }
   ]
 }
