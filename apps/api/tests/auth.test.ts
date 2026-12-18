@@ -148,6 +148,7 @@ describe.skipIf(!configured)("web authentication against PostgreSQL", () => {
       .expect(200);
     expect(Object.keys(checked.body.session)).toEqual(["expiresAt"]);
     expect(checked.body.user.email).toBe(email);
+    expect(checked.body.user.id).toBe(record!.id);
     expect(checked.headers["cache-control"]).toBe("no-store");
   });
 

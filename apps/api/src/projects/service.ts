@@ -9,6 +9,7 @@ import type { createDatabase } from "../db/client.js";
 import type { ProjectInvalidation } from "@probu/contracts";
 import { clearDepartingAssignments } from "../tasks/assignments.js";
 import { provisionTaskBoard } from "../tasks/provision.js";
+import { provisionChat } from "../chat/provision.js";
 import {
   humanProjectPreferences as preferences,
   projectInvitations as invitations,
@@ -187,6 +188,7 @@ export function projectService(
           .insert(memberships)
           .values({ projectId: created.id, userId: actor.id });
         await provisionTaskBoard(tx, created.id);
+        await provisionChat(tx, created.id);
         await remember(tx, actor, created.id);
         await record(tx, actor, created.id, "created");
         return created;

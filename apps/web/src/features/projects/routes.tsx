@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { Link, Navigate, useParams, type RouteObject } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -29,9 +36,18 @@ import { useProjectSignOut } from "./use-project-sign-out";
 import { LiveTasks } from "../tasks/live-tasks";
 import { liveTaskApi, taskQueryKey } from "../tasks/api";
 import { taskPath } from "../tasks/task-model";
-import { useProjectRealtime } from "../realtime/use-project-realtime";
+import {
+  ProjectSocketContext,
+  useProjectRealtime,
+} from "../realtime/use-project-realtime";
+import { chatOverviewKey, liveChatApi } from "../chat/api";
+
+import { chatPath } from "../chat/chat-model";
 import "./projects.css";
 
+const LiveChat = lazy(async () => ({
+  default: (await import("../chat/live-chat")).LiveChat,
+}));
 const ProjectContext = createContext<Project | null>(null);
 const workspaceProject = (project: Project): WorkspaceProject => ({
   slug: project.id,
@@ -48,7 +64,13 @@ function WorkspaceGate() {
   const parsed = projectIdSchema.safeParse(id);
   if (!parsed.success)
     return <EntryStatus title="Project could not be opened" back />;
-  return <LiveWorkspace key={parsed.data} id={parsed.data} profile={profile} />;
+  return (
+    <LiveWorkspace
+      key={profile.id + "/" + parsed.data}
+      id={parsed.data}
+      profile={profile}
+    />
+  );
 }
 
 function LiveWorkspace({
@@ -110,7 +132,10 @@ function LiveWorkspace({
     query.removeQueries({ queryKey: [...projectKey(id), "related"] });
   }, [query, id, inaccessible]);
 
-  useProjectRealtime(id, authorized && !inaccessible && recording === "ready");
+  const socket = useProjectRealtime(
+    id,
+    authorized && !inaccessible && recording === "ready",
+  );
 
   if (inaccessible)
     return <EntryStatus title="Project could not be opened" back />;
@@ -133,22 +158,24 @@ function LiveWorkspace({
   const project = detail.data;
   return (
     <ProjectContext.Provider value={project}>
-      <WorkspaceLayout
-        headerAction={<WorkspaceSignOut />}
-        data={{
-          project: workspaceProject(project),
-          projects: list.data.projects.map(workspaceProject),
-          profile: {
-            name: profile.name,
-            initials: profile.name
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((word) => word[0])
-              .join("")
-              .toUpperCase(),
-          },
-        }}
-      />
+      <ProjectSocketContext.Provider value={socket}>
+        <WorkspaceLayout
+          headerAction={<WorkspaceSignOut />}
+          data={{
+            project: workspaceProject(project),
+            projects: list.data.projects.map(workspaceProject),
+            profile: {
+              name: profile.name,
+              initials: profile.name
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((word) => word[0])
+                .join("")
+                .toUpperCase(),
+            },
+          }}
+        />
+      </ProjectSocketContext.Provider>
     </ProjectContext.Provider>
   );
 }
@@ -177,6 +204,10 @@ function ProjectOverview({ project }: { project: Project }) {
     queryFn: ({ signal }) => liveTaskApi.summary(project.id, signal),
   });
   const tasksPath = taskPath(workspaceProject(project));
+  const chat = useQuery({
+    queryKey: chatOverviewKey(project.id),
+    queryFn: ({ signal }) => liveChatApi.overview(project.id, signal),
+  });
   return (
     <Paper
       as="section"
@@ -242,12 +273,63 @@ function ProjectOverview({ project }: { project: Project }) {
           <Link to={tasksPath}>Open Tasks</Link>
         </Button>
       </section>
+      <section
+        className="project-tasks-summary"
+        aria-label="Recent AI-enabled conversations"
+      >
+        <h2>Chat</h2>
+        {chat.isPending && <p role="status">Loading conversations…</p>}
+        {chat.isError && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void chat.refetch()}
+          >
+            Retry chat previews
+          </Button>
+        )}
+        {chat.isSuccess &&
+          (chat.data.length ? (
+            <ul>
+              {chat.data.map((message) => (
+                <li key={message.id}>
+                  <Link
+                    to={chatPath(
+                      workspaceProject(project),
+                      message.conversationId,
+                      message.id,
+                    )}
+                  >
+                    #{message.name} · {message.author.name}
+                  </Link>
+                  {message.excerpt && <p>{message.excerpt}</p>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No messages in AI-enabled channels yet.</p>
+          ))}
+        <Button variant="link" asChild>
+          <Link to="../chat">Open Chat</Link>
+        </Button>
+      </section>
     </Paper>
   );
 }
 
 function Destination({ slug, label }: { slug?: string; label: string }) {
   const project = useContext(ProjectContext)!;
+  const { profile } = useHumanSession();
+  if (slug === "chat" && profile)
+    return (
+      <Suspense fallback={<EntryStatus title="Opening Chat…" />}>
+        <LiveChat
+          key={profile.id + "/" + project.id}
+          project={workspaceProject(project)}
+          viewer={{ id: profile.id, name: profile.name, tone: "teal" }}
+        />
+      </Suspense>
+    );
   if (slug === "overview") return <ProjectOverview project={project} />;
   if (slug === "tasks") return <LiveTasks />;
   if (slug === "members") return <Members project={project} />;
@@ -283,7 +365,10 @@ export const projectRoutes: RouteObject[] = [
     children: [
       { index: true, element: <Navigate replace to="overview" /> },
       ...workspaceModules.map((module): RouteObject => ({
-        path: module.slug,
+        path:
+          module.slug === "chat"
+            ? "chat/:conversationId?/:segment?/:messageId?"
+            : module.slug,
         handle: { workspaceModule: module },
         element: (
           <Destination

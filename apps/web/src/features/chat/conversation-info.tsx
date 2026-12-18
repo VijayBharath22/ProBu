@@ -106,22 +106,55 @@ export function ConversationInfo({
   preview,
   path,
   close,
+  live,
 }: {
   channel: Channel;
   data: ChatData;
-  preview: ChatPreview;
+  preview?: ChatPreview;
+  live?: {
+    creator?: string;
+    members: string[];
+    links: {
+      url: string;
+      messageId: string;
+      author: { id: string; name: string };
+      date: string;
+    }[];
+    status?: string;
+    more?: () => void;
+  };
   path: string;
   close: () => void;
 }) {
   const [filter, setFilter] = useState<(typeof categories)[number]>("All");
   const people = data.people.filter((p) => canAccessConversation(channel, p));
-  const humans = people.filter((p) => !p.agent);
+  const humans = people.filter(
+    (p) => !p.agent && (!live || live.members.includes(p.id)),
+  );
   const agents = people.filter((p) => p.agent);
   const creator = humans.find((person) => person.id === channel.createdBy);
   const pins = (channel.pinned ?? []).flatMap((id) =>
     channel.messages.filter((m) => m.id === id && !m.deleted),
   );
-  const entries = sharedContent(channel);
+  const entries: Entry[] = live
+    ? live.links.map((link) => ({
+        key: link.messageId + "/" + link.url,
+        message: {
+          id: link.messageId,
+          author: link.author.id,
+          date: link.date,
+          body: "",
+        },
+        category: "Links",
+        artifact: {
+          id: "message-link:" + link.url,
+          kind: "link",
+          href: link.url,
+          title: link.url,
+          subtitle: new URL(link.url).hostname,
+        },
+      }))
+    : sharedContent(channel);
   const filtered =
     filter === "All"
       ? entries
@@ -151,13 +184,17 @@ export function ConversationInfo({
               ? "Authorized project agents have access"
               : "AI access is blocked"}
           </p>
-          {channel.kind !== "dm" && channel.createdAt && (
+          {(live || channel.kind !== "dm") && channel.createdAt && (
             <p className="chat-info-date">
               Created{" "}
               {new Date(channel.createdAt).toLocaleDateString(undefined, {
                 dateStyle: "medium",
               })}
-              {creator && " by " + creator.name}
+              {live
+                ? live.creator
+                  ? " by " + live.creator
+                  : " · Project default"
+                : creator && " by " + creator.name}
             </p>
           )}
         </section>
@@ -192,23 +229,25 @@ export function ConversationInfo({
             </>
           )}
         </section>
-        <label className="chat-info-preference">
-          <span>
-            <strong>Mute notifications</strong>
-            <small>Preview preference</small>
-          </span>
-          <input
-            type="checkbox"
-            checked={!!channel.muted}
-            onChange={(e) =>
-              preview.commit(channel.id, {
-                type: "mute",
-                muted: e.target.checked,
-              })
-            }
-          />
-        </label>
-        {channel.kind !== "dm" && (
+        {preview && (
+          <label className="chat-info-preference">
+            <span>
+              <strong>Mute notifications</strong>
+              <small>Preview preference</small>
+            </span>
+            <input
+              type="checkbox"
+              checked={!!channel.muted}
+              onChange={(e) =>
+                preview.commit(channel.id, {
+                  type: "mute",
+                  muted: e.target.checked,
+                })
+              }
+            />
+          </label>
+        )}
+        {preview && channel.kind !== "dm" && (
           <section className="chat-info-pins">
             <h3>Pinned messages</h3>
             {pins.length ? (
@@ -238,22 +277,28 @@ export function ConversationInfo({
           role="group"
           aria-label="Filter shared content"
         >
-          {categories.map((category) => (
-            <button
-              key={category}
-              type="button"
-              aria-pressed={category === filter}
-              onClick={() => setFilter(category)}
-            >
-              {category}
-            </button>
-          ))}
+          {categories
+            .filter(
+              (category) =>
+                !live || !["Code", "Project artifacts"].includes(category),
+            )
+            .map((category) => (
+              <button
+                key={category}
+                type="button"
+                aria-pressed={category === filter}
+                onClick={() => setFilter(category)}
+              >
+                {category}
+              </button>
+            ))}
         </div>
         <p className="sr-only" role="status">
           {filtered.length} shared items
         </p>
         <div className="chat-info-items">
-          {!filtered.length && (
+          {live?.status && <p role="status">{live.status}</p>}
+          {!filtered.length && !live?.status && (
             <p>
               No {filter === "All" ? "shared content" : filter.toLowerCase()}{" "}
               yet.
@@ -278,6 +323,11 @@ export function ConversationInfo({
               </Link>
             </div>
           ))}
+          {live?.more && (
+            <button type="button" onClick={live.more}>
+              Load older links
+            </button>
+          )}
         </div>
       </TabsContent>
     </Tabs>

@@ -19,8 +19,8 @@ Move items between sections when priorities or prerequisites materially change. 
 ## Now — Establish real application functionality
 
 Human authentication, explicit account linking, PostgreSQL, and the project
-membership foundation are verified. Functional tasks are the next collaboration
-slice on top of the project authorization boundary.
+membership foundation are verified. Persistent Tasks and human Chat build on
+the project authorization boundary.
 
 ## Next — Make the first useful collaboration slice
 
@@ -31,13 +31,15 @@ slice on top of the project authorization boundary.
 
 Once this slice is secure, use ProBu to manage its own development. External coding agents need no separate ProBu generation/embedding provider to use ordinary MCP tools. Closed agent sessions do not automatically wake up. Deploy a secure slice early if useful; do not wait for every AI feature.
 
+For new MVP features, keep document sync on Yjs/Hocuspocus and keep canvas persistence scoped to the scene. Share authorized domain operations across REST, MCP and built-in AI. Keep frequent edits, agent progress and background processing from extending the existing project-wide write lock or triggering full project refetches. Keep provider and storage calls outside database transactions. Revisit current paths earlier if a new feature shows sustained lock waits, conflicts or delayed peer updates under its expected workload.
+
 ## Later — Complete the core and intelligence
 
 ### Hackathon-ready core (MVP)
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Chat and resources | Auth, project policies, realtime; AI-enabled and human-only channels, participant-only private DMs, replies/threads, unread, presence, attachments and resource links. Local storage + S3 adapter/AWS SDK v3 and R2 when needed; Markdown/remark-gfm, Shiki, virtualization as useful. | Real messages and uploads, scoped downloads/events/search, no AI access to private or human-only content or metadata. |
+| Resource links and cloud storage | Chat attachments on private local storage are done (Plan 15). Remaining: resource links, scoped search, and an S3 adapter/AWS SDK v3 or R2 when needed. | Resource links and search over files, with no AI access to attachments or derived data from private DMs or human-only channels. |
 | Human-only vault | Human auth and project policy; Node crypto AES-256-GCM, protected keys, unique nonces, masked reveal/copy, secret versions and human ENV import/export. | Ciphertext at rest; denied AI/outsider access, tampering fails closed, no secrets in logs or activity. |
 | Collaborative documents | Authorized storage and stable links; Tiptap, Yjs, Hocuspocus, editable persistence, MCP operations that respect live collaborative state. | Two authorized editors and agent updates survive reload/reconnect; unauthorized sync denied. |
 | Editable canvas | Excalidraw, native scene/assets, stable element links, validated MCP editing and conflict semantics; Studio reference subject to license/compatibility. | Human and agent edits remain editable and persisted; invalid/unauthorized edits rejected. |
@@ -60,6 +62,8 @@ Once this slice is secure, use ProBu to manage its own development. External cod
 - Before publication: secret scanning, dependency/license review, README/setup/security/recovery guidance; MIT subject to compatibility. Optional simple release tags and GitHub Releases; GHCR only for distributing images. No elaborate release automation.
 
 ### Future / deferred (not dropped)
+
+- **Performance follow-up after the functional MVP.** Compare the same Chat send and task move over loopback and remote access. Time database checkout, SQL, lock wait, mutation acknowledgement and peer refresh separately. On the laptop in the December 2026 audit, warm loopback HTTP was about 1–6 ms, warm pooled Neon queries took 56–74 ms, and read-only transactions with 9, 14 and 24 sequential commands took 0.54–0.59 s, 0.94–1.12 s and 1.54–1.63 s respectively. Funnel was off during the probes. Use the next remote test to verify the WebSocket upgrade and measure the relay path separately. Prioritize batched task reordering, shorter transactions, batched realtime authorization, narrower refetches and better mutation reconciliation. Review pool size and API/database locality with deployment measurements. Preserve revocation, operation IDs, version checks and post-commit delivery.
 
 - Task dependencies and richer progress tracking beyond the task checklist remain deferred. Exclusive agent claims are part of the first MCP integration.
 
@@ -92,6 +96,9 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 
 - [x] [Persistent Tasks and project realtime](../../prompts/13-persistent-tasks-and-realtime.md). Verified and manually accepted the default Kanban board, task persistence, project-authorized collaboration and single-instance realtime. Applied the reviewed migration to Neon development.
 
+- [x] [Persistent Chat and conversation realtime](../../prompts/14-persistent-chat-and-realtime.md). Verified human channels and private DMs, message history and author actions, unread tracking, shared previews and conversation realtime. Applied the additive migration to Neon development. Manual acceptance is pending.
+- [x] [File storage and Chat attachments](../../prompts/15-file-storage-and-attachments.md). Verified private filesystem storage, quota-bounded uploads with validation and previews, scoped downloads with immediate revocation, cleanup, and a paired database/filesystem restore. Applied the additive migration to Neon development. The user verified the flow remotely over Funnel and accepted the plan. Deferred: the mobile draft-chip "Ready" label.
+
 Keep optional ideas in [Improvements](improvements.md).
 
 ## Key milestones
@@ -101,7 +108,7 @@ Keep optional ideas in [Improvements](improvements.md).
 | Part 1 · Visual foundation | Dev shell, light tokens/gallery, representative fixture previews and Chat refinement verified. | Complete. Further mobile and visual refinements deferred. |
 | PostgreSQL database foundation | Verified Neon readiness and TLS, local migration workflow and shutdown. | Complete |
 | First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | In progress. Human authentication, membership, and Tasks/realtime are complete. First MCP integration is pending. |
-| Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | Not started |
+| Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | In progress. Human Chat and Chat attachments are implemented and verified. Remaining modules are pending. |
 | Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |
 | Distribution | Independent installation and recovery documented; public release only when ready. | Not started |
 
@@ -122,6 +129,12 @@ Milestone order is flexible where prerequisites allow. No dates or mandatory pha
 Playwright can be used for screenshots/browser verification without creating an automated E2E suite. React Testing Library, MSW, coverage reports and Testcontainers are optional/deferred. Lefthook, extensive CI, k6, CodeQL, Trivy, Storybook, Turborepo, Redis and advanced observability remain deferred until a real need. Keep Git history and reviewed database migrations from their first use; never reset production data to make tests pass.
 
 ## Significant roadmap changes
+
+
+- 2026-12-18 — Completed Chat attachments on private filesystem storage. The remaining work (renamed "Resource links and cloud storage") covers resource links, scoped search over files and an optional cloud adapter. See [Plan 15](../../prompts/15-file-storage-and-attachments.md).
+- 2026-12-19 — Kept functional MVP work ahead of performance tuning. Read-only timing probes showed that sequential Neon calls can account for much of the reported delay. Deferred tuning and recorded concurrency considerations for new modules.
+
+- 2026-12-18 — Completed the human messaging portion of the Chat and resources milestone on top of the verified Tasks realtime transport. Dedicated file storage and resources remain on the roadmap. See [Plan 14](../../prompts/14-persistent-chat-and-realtime.md).
 
 - 2026-12-18 — Implemented and verified the persistent Tasks and single-instance realtime portion of the first collaboration slice. Applied the reviewed migration to Neon development. The user manually verified and accepted [Plan 13](../../prompts/13-persistent-tasks-and-realtime.md).
 

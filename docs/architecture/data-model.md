@@ -1,7 +1,7 @@
 # ProBu database model
 
 PostgreSQL is the source of truth for human identity, projects and tasks. This
-document describes the 17 application tables defined in the checked in Drizzle
+document describes the 20 application tables defined in the checked in Drizzle
 schema and migrations. It also records the service rules that PostgreSQL
 constraints alone cannot enforce.
 
@@ -128,6 +128,37 @@ erDiagram
   the unassignment before deleting membership. Historical author and actor
   references remain. Restoration and permanent task deletion are deferred.
 
+### Chat
+
+See the [Chat schema](../../apps/api/src/db/schema/chat.ts), [service](../../apps/api/src/chat/service.ts), and [conversation policy](../../apps/api/src/chat/policy.ts).
+
+| Table | Responsibility and key relationships |
+| --- | --- |
+| `chat_conversations` | Stable UUID and project. Shared channel names and seed keys are unique per project. An immutable kind distinguishes AI-enabled channels, human-only channels, and DMs. Two ordered user references and a partial unique index represent each fixed project DM pair. A sequence counter orders committed messages. Human-created conversations record their creator. |
+| `chat_messages` | Stable UUID, conversation sequence, author, Markdown body, `attachment_count`, `attachment_fingerprint`, edit version and creation/edit/deletion attribution. Scope keys bind the quote source to the same conversation. A submission UUID is unique per conversation and author. Live messages allow a blank body only when `attachment_count > 0`. Deletion requires a null body, null quote origin and `attachment_count = 0`. |
+| `chat_reactions` | One Unicode reaction per message and human actor. A composite foreign key scopes the reaction to its message, conversation and project. Deletion clears the reactions in the message transaction. |
+| `chat_read_states` | One monotonically increasing cursor per conversation and human. Composite foreign keys bind it to a message sequence and a current project membership. Departure clears the cursor. Unread counts exclude own and deleted messages and start at the current membership's join time. |
+| `chat_shared_activity` | Body-free, attributed AI-enabled channel creation and message edit/deletion events. A composite foreign key and check constraint limit rows to AI-enabled channels. Sends are attributed on their message rows. Restricted attribution stays with the conversation, message or reaction. |
+
+- The project creation transaction provisions AI-enabled `#general` and human-only `#team-private`. Migration `0003` provisions the same defaults for existing projects. All current human members have equal shared-channel access. Both DM participants must be current members. Leaving hides the DM from both without discarding the pair or history. A valid rejoin restores access.
+- Chat writes take the project lock and recheck membership before acting. Sending advances the conversation sequence and inserts the message atomically. A replay returns the original receipt without another change or event. Edit and delete verify the author's expected version. The read cursor only advances, and an observed sequence refers to a row in that conversation. The service reads compound results in a repeatable-read snapshot.
+- History uses sequence cursor pagination, including a bounded window around a live direct-link target. Chat keyword search reads authorized live bodies directly. Deletion keeps a minimal attributed timeline tombstone, clears the body and reactions, and removes the source from direct-link lookups, quote excerpts, search, unread counts, shared links and Overview. The application retains no body revisions or restoration mechanism.
+- Chat and realtime use the same conversation policy. Restricted conversations, identifiers and derived metadata are excluded from AI/agent eligibility, project-wide events, shared activity and Overview.
+
+### File storage and attachments
+
+See the [files schema](../../apps/api/src/db/schema/files.ts), [file service](../../apps/api/src/files/service.ts), [Chat bindings](../../apps/api/src/files/chat-bindings.ts) and [local storage adapter](../../apps/api/src/files/storage.ts).
+
+| Table | Responsibility and key relationships |
+| --- | --- |
+| `stored_files` | Stable UUID, project, uploader, client `upload_id`, normalized filename, verified media type, byte size, `charged_bytes` (including reserved preview headroom), SHA-256 checksum, opaque `original_key` and `preview_key`, `preview_bytes`, lifecycle `state` (`reserved`, `uploading`, `ready`, `attached`, `purging`, `purged`), expiry and bounded purge retry fields. Enforces unique `(project_id, id)`, unique `(project_id, uploader_id, upload_id)` and unique storage keys. |
+| `chat_file_bindings` | One binding per file, scoped by composite foreign keys to `(project_id, file_id)`, `(project_id, conversation_id)` and, once attached, `(project_id, conversation_id, message_id)` with a unique `(message_id, position)` index. |
+| `file_usage` | Per `(project_id, uploader_id)` quota ledger tracking `bytes` (including pending cleanup and reserved preview space) and open `drafts`, with non-negative check constraints. |
+
+- Actual file bytes and generated WebP previews live outside PostgreSQL in the private `FILE_STORAGE_ROOT` directory (`0700`, outside the repository and web root). Database write transactions never perform file I/O or preview processing.
+- Reservations, uploads and downloads verify current human session, project membership and conversation access. Drafts are uploader-scoped; live attachments require live message and conversation visibility.
+- Removing an attachment or deleting a message marks the file `purging` in PostgreSQL before physical deletion runs outside the transaction, and quota is released only after physical deletion is confirmed and the row transitions to `purged` (clearing filename, media type, checksum and keys).
+
 ## Authorization and future AI boundaries
 
 The server derives the actor from Better Auth and scopes domain operations to
@@ -139,7 +170,7 @@ invalidations for refetch through the authorized API.
 ### Future persistence
 
 New tables for agent credentials, AI retrieval and its derived data, persistent
-chat and DMs, documents, canvas, attachments, vault and archives are future work.
+documents, canvas, attachments, vault and archives are future work.
 Each feature plan will define its own tables. The existing board and column
 tables provide the foundation for future management of multiple boards and
 custom columns.
@@ -160,9 +191,9 @@ and [product permissions](../product/requirements.md#6-permissions-and-privacy).
 The [schema entry point](../../apps/api/src/db/schema/index.ts) exports the
 module files consumed by the API and Drizzle Kit. Committed
 [migrations](../../apps/api/drizzle/) include SQL, the journal and snapshots.
-Migration groups `0000`, `0001` and `0002` establish auth, projects and tasks
-respectively. Drizzle tracks applied migrations in `drizzle.__drizzle_migrations`,
-separate from the application tables above.
+Migration groups `0000` through `0004` establish auth, projects, tasks, Chat and
+file storage/attachments respectively. Drizzle tracks applied migrations in
+`drizzle.__drizzle_migrations`, separate from the application tables above.
 
 Generate with `pnpm db:generate`, review the SQL and metadata together, and
 verify on disposable PostgreSQL before applying with `pnpm db:migrate` using

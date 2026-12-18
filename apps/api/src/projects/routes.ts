@@ -13,6 +13,9 @@ import express, { type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { taskRoutes } from "../tasks/routes.js";
+import { chatRoutes } from "../chat/routes.js";
+import type { chatService } from "../chat/service.js";
+import type { FileService } from "../files/service.js";
 import type { taskService } from "../tasks/service.js";
 import { ProjectError, projectService, type HumanActor } from "./service.js";
 
@@ -35,6 +38,8 @@ export function projectRoutes(options: {
   service?: ReturnType<typeof projectService>;
   origin?: string;
   tasks?: ReturnType<typeof taskService>;
+  chat?: ReturnType<typeof chatService>;
+  files?: FileService;
   revoke?: <T>(work: () => Promise<T>) => Promise<T>;
   authenticate: (
     request: Request,
@@ -43,7 +48,14 @@ export function projectRoutes(options: {
 }) {
   const router = express.Router();
   const service = options.service;
-  router.use(limit(180));
+  const projectLimit = limit(180);
+  // Chat reconciliation can issue several bounded reads per change across teammates.
+  // Its traffic shares an IP guard and each authenticated human has a separate budget.
+  const chatIpLimit = limit(1200);
+  router.use((request, response, next) => {
+    const chatPath = /^\/projects\/[^/]+\/chat(?:\/|$)/i.test(request.path);
+    return (chatPath ? chatIpLimit : projectLimit)(request, response, next);
+  });
   router.use(async (request, response, next) => {
     if (
       !["GET", "HEAD"].includes(request.method) &&
@@ -63,6 +75,21 @@ export function projectRoutes(options: {
       "/projects/:projectId/tasks",
       express.json({ limit: "32kb" }),
       taskRoutes(options.tasks),
+    );
+  if (options.chat)
+    router.use(
+      "/projects/:projectId/chat",
+      rateLimit({
+        windowMs: 60_000,
+        limit: 240,
+        keyGenerator: (_request, response) =>
+          (response.locals.humanActor as HumanActor).id,
+        standardHeaders: "draft-8",
+        legacyHeaders: false,
+        message: { code: "RATE_LIMITED" },
+      }),
+      express.json({ limit: "112kb" }),
+      chatRoutes(options.chat, options.files),
     );
   router.use(express.json({ limit: "8kb" }));
 

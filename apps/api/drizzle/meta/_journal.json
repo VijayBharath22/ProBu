@@ -22,6 +22,20 @@
       "when": 1797565843728,
       "tag": "0002_condemned_starjammers",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797568970892,
+      "tag": "0003_jazzy_aaron_stack",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797573314077,
+      "tag": "0004_unknown_nico_minoru",
+      "breakpoints": true
     }
   ]
 }

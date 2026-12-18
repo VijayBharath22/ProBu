@@ -12,6 +12,8 @@ export type ChatFile = {
   size: string;
   image?: string;
   alt?: string;
+  downloadUrl?: string;
+  mediaType?: string;
 };
 type ArtifactDetails = {
   id: string;
@@ -39,6 +41,11 @@ export type Message = {
   root?: string;
   replyToMessageId?: string;
   edited?: boolean;
+  version?: number;
+  sequence?: string;
+  quotePreview?: { source?: Message };
+  pending?: "sending" | "retry";
+  submissionId?: string;
   deleted?: boolean;
   files?: ChatFile[];
   artifacts?: ChatArtifact[];

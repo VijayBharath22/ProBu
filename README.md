@@ -186,8 +186,35 @@ For project integration tests, migrate an isolated loopback database named
 
 Migrate an isolated loopback PostgreSQL database named `probu_plan13_test`.
 Point `PROBU_TASK_TEST_DATABASE_URL` at that database and run `pnpm test:tasks`.
-The suite exercises real sessions, board provisioning, task ordering and
+
+For Chat, migrate a disposable loopback PostgreSQL database named
+`probu_plan14_test` with the same command. Set
+`PROBU_CHAT_TEST_DATABASE_URL` to that database and run `pnpm test:chat`.
+For the PostgreSQL-backed attachment tests, migrate a disposable loopback
+database and set `PROBU_FILES_TEST_DATABASE_URL` before running
+`pnpm test:files`. The suite creates its own private temporary directories.
+Without the test database URL, only the storage and validation cases run.
+The Chat suite covers message persistence, retries, read state, search,
+deletion redaction, conversation isolation and DM departure/rejoin.
+The Tasks suite exercises real sessions, board provisioning, task ordering and
 versions, membership cleanup, attributed comments and soft deletion.
+
+## Attachment storage and restore
+
+Create the local directory with `install -d -m 700 ~/.local/share/probu-files`.
+Set `FILE_STORAGE_ROOT` in `apps/api/.env` to its absolute path. Keep the
+directory user-owned and outside the repository and web root. Use one
+attachment-enabled API process for the associated database and directory.
+If Funnel and local development use the same Neon database, use the same
+directory and run those API processes at different times.
+
+To make a paired backup, stop the API and its cleanup worker before taking a
+`pg_dump --format=custom` with the direct database connection and archiving the
+private storage directory. Protect both artifacts together. Restore the
+database with `pg_restore --exit-on-error` into an empty isolated database,
+extract the files into a separate private directory, and point an isolated API
+instance at both. Verify you can sign in and retrieve known original bytes and
+a preview before relying on the backup.
 
 ## Authentication previews
 
@@ -224,6 +251,8 @@ See the [Looseleaf notice](apps/web/LOOSELEAF-LICENSE.txt) and the
 | `pnpm test:auth`                 | Run focused auth tests on isolated PostgreSQL                  |
 | `pnpm test:projects`             | Run focused project authorization tests on isolated PostgreSQL |
 | `pnpm test:tasks`                | Run focused task integration tests on isolated PostgreSQL      |
+| `pnpm test:chat`                 | Run focused Chat integration tests on isolated PostgreSQL      |
+| `pnpm test:files`                | Run focused file storage and attachment tests                  |
 | `pnpm db:generate`               | Generate PostgreSQL migrations offline                         |
 | `pnpm db:migrate`                | Apply reviewed migrations explicitly                           |
 | `pnpm db:studio`                 | Start Drizzle Studio on loopback                               |
@@ -241,3 +270,71 @@ See the [product requirements](docs/product/requirements.md),
 [technology specification](docs/architecture/tech-stack.md),
 [database model](docs/architecture/data-model.md),
 [roadmap](docs/product/roadmap.md), and [implementation plans](prompts/README.md).
+
+## Remote testing on Omarchy
+
+The proposed tester URL for this laptop is
+`https://omarchy.tailede38a.ts.net`. Friends open it in a browser and sign in
+with Google. Project invitations still control project membership. Keep the
+laptop awake, connected, and running Tailscale during the session.
+
+### One-time account configuration
+
+1. In the [Tailscale DNS console](https://login.tailscale.com/admin/dns), leave
+   **MagicDNS** on. Under **HTTPS Certificates**, choose **Enable HTTPS** and
+   acknowledge certificate transparency. The device and tailnet hostname can
+   appear in the public certificate log even after Funnel is stopped.
+2. In [Tailscale Access controls](https://login.tailscale.com/admin/acls), add a
+   **Node attributes** rule for **Funnel**. In the JSON editor, append an entry
+   to the existing `nodeAttrs` array with
+   `"target": ["YOUR_TAILSCALE_SIGN_IN_EMAIL"]` and `"attr": ["funnel"]`.
+   Create the array if it is absent. Replace the placeholder with the account
+   that owns this laptop in **Machines**. Save while preserving the other
+   rules. This grants that account's devices the ability to start Funnel.
+   The public binding is created only by the start command.
+3. In [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients),
+   select the project and the existing **Web application** client that matches
+   `GOOGLE_CLIENT_ID` in `apps/api/.env`. Under **Authorized redirect URIs**,
+   add `https://omarchy.tailede38a.ts.net/api/auth/callback/google`, keep the
+   existing localhost URI, and click **Save**. The app uses server-side OAuth.
+4. In [Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience),
+   check that friends can use the app. For an **External** app in **Testing**,
+   use **Test users → Add users** to enter the Google sign-in emails for your
+   testers if required by the consent configuration. Leave the existing
+   publishing status and scopes in place. If the existing project is
+   **Internal** or **Personal** and friends are ineligible, or Google rejects
+   the Funnel hostname, record the console error before changing the OAuth
+   client or audience.
+
+Set `PROBU_REMOTE_ORIGIN=https://omarchy.tailede38a.ts.net` in the ignored
+root `.env.remote` file. Keep the existing Neon ProBu-dev URLs, Better Auth
+secret and Google credentials in `apps/api/.env`. The remote process selects
+Google only and uses the approved HTTPS origin. Mailpit and other local
+authentication settings stay in the normal development environment.
+
+### Start, stop, and verify
+
+| Command              | Behavior                                                                                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm remote:start`  | Check Tailscale and Neon configuration. Build the app, start the dedicated Express listener on `127.0.0.1:43114`, wait for database readiness, then create the public Funnel. Run from a terminal with `sudo` access for the transient system units. |
+| `pnpm remote:status` | Show the recorded URL and the current app and Funnel states.                                                                                                                                                                                         |
+| `pnpm remote:stop`   | Stop the owned Funnel, verify its mapping is gone, then stop the owned Express instance.                                                                                                                                                             |
+
+Express runs as the desktop user. The transient Funnel unit runs the Tailscale
+CLI in foreground mode and is tied to the app unit. Both units are explicitly
+started and disappear on shutdown. The commands check for a conflicting
+Tailscale HTTPS port 443 binding before publishing. They leave the Tailscale
+daemon, other bindings and local Vite/API processes alone.
+
+Open the public URL from a phone on mobile data or a browser outside the
+tailnet. Sign in with Google, issue a new invitation from the public project
+workspace, and have a second account accept it. Refresh after saving a task.
+Open Chat in both sessions and confirm delivery when a message is sent.
+In browser DevTools under **Network → WS**, verify the Socket.IO connection
+upgrades on `/api/realtime` to HTTP `101`. After stopping, verify that
+`pnpm remote:status` reports stopped and the public URL no longer serves
+ProBu. Keep the test activity in a dedicated ProBu project.
+
+See [Tailscale Funnel requirements](https://tailscale.com/docs/features/tailscale-funnel),
+[Google OAuth client configuration](https://support.google.com/cloud/answer/15549257),
+and [Google audience settings](https://support.google.com/cloud/answer/15549945).

@@ -3,6 +3,7 @@ import {
   authCapabilitiesSchema,
   healthResponseSchema,
   humanProfileSchema,
+  humanSessionProfileSchema,
   socialProviderSchema,
 } from "@probu/contracts";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
@@ -18,11 +19,14 @@ import type { createDatabase } from "./db/client.js";
 
 import type { projectRealtime } from "./realtime/projects.js";
 import { taskService } from "./tasks/service.js";
+import { chatService } from "./chat/service.js";
+import type { FileService } from "./files/service.js";
+import type { AuthCapabilities as Capabilities } from "@probu/contracts";
+import { remoteWeb } from "./remote-web.js";
 import { projectRoutes } from "./projects/routes.js";
 import { ProjectError, projectService } from "./projects/service.js";
 
 type Auth = ReturnType<typeof createHumanAuth>;
-type Capabilities = { email: boolean; google: boolean; github: boolean };
 const noCapabilities = { email: false, google: false, github: false };
 
 const publicErrors = new Set([
@@ -42,7 +46,7 @@ const emailRoutes = new Set([
 ]);
 const sessionBody = z
   .object({
-    user: humanProfileSchema.extend({
+    user: humanSessionProfileSchema.extend({
       image: z.string().nullable().optional(),
     }),
     session: z.object({ expiresAt: z.iso.datetime() }),
@@ -83,7 +87,9 @@ export function createApp(options: {
   capabilities?: Capabilities;
   isStopping?: () => boolean;
   trustedProxy?: string;
+  remoteWebDirectory?: string;
   realtime?: ReturnType<typeof projectRealtime>;
+  files?: FileService;
 }) {
   const { auth, database, capabilities = noCapabilities } = options;
   const authOrigin = auth ? String(auth.options.baseURL) : undefined;
@@ -91,20 +97,22 @@ export function createApp(options: {
   app.disable("x-powered-by");
   if (options.trustedProxy) app.set("trust proxy", options.trustedProxy);
 
-  app.get("/health", (_request, response) => {
-    response.json(healthResponseSchema.parse({ status: "ok" }));
-  });
+  if (!options.remoteWebDirectory) {
+    app.get("/health", (_request, response) => {
+      response.json(healthResponseSchema.parse({ status: "ok" }));
+    });
 
-  app.get("/ready", async (_request, response) => {
-    const ready =
-      !options.isStopping?.() &&
-      (await database?.isReady()) &&
-      !options.isStopping?.();
-    response.set("Cache-Control", "no-store");
-    response
-      .status(ready ? 200 : 503)
-      .json({ status: ready ? "ready" : "unavailable" });
-  });
+    app.get("/ready", async (_request, response) => {
+      const ready =
+        !options.isStopping?.() &&
+        (await database?.isReady()) &&
+        !options.isStopping?.();
+      response.set("Cache-Control", "no-store");
+      response
+        .status(ready ? 200 : 503)
+        .json({ status: ready ? "ready" : "unavailable" });
+    });
+  }
 
   const limiter = (
     windowMs: number,
@@ -280,6 +288,7 @@ export function createApp(options: {
           session
             ? {
                 user: {
+                  id: session.user.id,
                   name: session.user.name,
                   email: session.user.email,
                   emailVerified: session.user.emailVerified,
@@ -340,13 +349,20 @@ export function createApp(options: {
         response.status(403).json({ code: "AUTH_REQUEST_FAILED" });
         return;
       }
+      const revoke = <T>(work: () => Promise<T>): Promise<T> => {
+        const runFiles = options.files
+          ? () => options.files!.revoke(work)
+          : work;
+        return options.realtime
+          ? options.realtime.revoke(runFiles)
+          : runFiles();
+      };
       const work = () => Promise.resolve(handler(request, response));
       const run = () =>
-        (options.realtime &&
-        ["/sign-out", "/revoke-other-sessions", "/reset-password"].includes(
+        (["/sign-out", "/revoke-other-sessions", "/reset-password"].includes(
           path,
         )
-          ? options.realtime.revoke(work)
+          ? revoke(work)
           : work()
         ).catch(next);
       const limit = mailLimits.get(path);
@@ -358,6 +374,10 @@ export function createApp(options: {
     },
   );
 
+  const revoke = <T>(work: () => Promise<T>): Promise<T> => {
+    const runFiles = options.files ? () => options.files!.revoke(work) : work;
+    return options.realtime ? options.realtime.revoke(runFiles) : runFiles();
+  };
   const projectApi = projectRoutes({
     service: database
       ? projectService(database.db, options.realtime?.publish)
@@ -365,12 +385,23 @@ export function createApp(options: {
     tasks: database
       ? taskService(database.db, options.realtime?.publish)
       : undefined,
-    revoke: options.realtime?.revoke,
+    chat: database
+      ? chatService(database.db, options.realtime?.publishChat, options.files)
+      : undefined,
+    files: options.files,
+    revoke,
     origin: authOrigin,
     async authenticate(request, response) {
       try {
         const current = await readHumanSession(request, response);
-        return current ? { kind: "human", id: current.user.id } : null;
+        return current
+          ? {
+              kind: "human",
+              id: current.user.id,
+              sessionId: current.session.id,
+              expiresAt: new Date(current.session.expiresAt),
+            }
+          : null;
       } catch {
         throw new ProjectError(503, "AUTH_UNAVAILABLE");
       }
@@ -416,6 +447,8 @@ export function createApp(options: {
     }
     response.status(503).json({ code: "AUTH_UNAVAILABLE" });
   };
+  if (options.remoteWebDirectory)
+    app.use(remoteWeb(options.remoteWebDirectory));
   app.use(onError);
 
   return app;

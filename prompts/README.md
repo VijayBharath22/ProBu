@@ -19,6 +19,9 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 11 | [Explicit account linking](11-explicit-account-linking.md) | done | Authentication follow-up |
 | 12 | [Projects, membership and project authorization](12-projects-membership-and-authorization.md) | done | Next · First useful collaboration slice |
 | 13 | [Persistent Tasks and project realtime](13-persistent-tasks-and-realtime.md) | done | Next · First useful collaboration slice |
+| 14 | [Persistent Chat and conversation realtime](14-persistent-chat-and-realtime.md) | done | Later · Hackathon-ready core |
+| 14.1 | [Remote testing with Tailscale Funnel](14.1-remote-testing-with-tailscale-funnel.md) | approved | Plan 14 acceptance follow-up |
+| 15 | [File Storage and Attachments](15-file-storage-and-attachments.md) | done | Later · Hackathon-ready core |
 
 ## Status and workflow
 

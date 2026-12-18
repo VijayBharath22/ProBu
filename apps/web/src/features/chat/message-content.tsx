@@ -153,7 +153,14 @@ const fileTypes = {
   file: ["paperclip", "File"],
 } as const;
 
-export function FilePreview({ file }: { file: ChatFile }) {
+export function FilePreview({
+  file,
+  onRemove,
+}: {
+  file: ChatFile;
+  onRemove?: () => Promise<void>;
+}) {
+  const [removing, setRemoving] = useState(false);
   const [icon, label] = fileTypes[file.kind];
   const metadata = (
     <span className="chat-file-details">
@@ -166,27 +173,81 @@ export function FilePreview({ file }: { file: ChatFile }) {
       </span>
     </span>
   );
-  return file.kind === "image" && file.image ? (
-    <Dialog>
-      <DialogTrigger asChild>
-        <button
-          className="chat-file chat-image"
-          type="button"
-          aria-label={"View " + file.name}
+  const actions = (file.downloadUrl || onRemove) && (
+    <div className="chat-file-actions">
+      {file.downloadUrl && (
+        <a
+          href={file.downloadUrl}
+          download={file.name}
+          aria-label={"Download " + file.name}
         >
-          <img src={file.image} alt="" loading="lazy" />
-          {metadata}
+          <Icon name="download" size={14} /> Download
+        </a>
+      )}
+      {onRemove && (
+        <button
+          type="button"
+          disabled={removing}
+          aria-label={"Remove " + file.name}
+          onClick={() => {
+            if (!confirm(`Remove ${file.name}?`)) return;
+            setRemoving(true);
+            void onRemove().finally(() => setRemoving(false));
+          }}
+        >
+          <Icon name="x" size={14} /> Remove
         </button>
-      </DialogTrigger>
-      <DialogContent
-        className="chat-media-dialog"
-        tilt={false}
-        aria-describedby={undefined}
+      )}
+    </div>
+  );
+  return file.kind === "image" && file.image ? (
+    <div className="chat-file chat-image">
+      <Dialog>
+        <DialogTrigger asChild>
+          <button
+            className="chat-image-trigger"
+            type="button"
+            aria-label={"View " + file.name}
+          >
+            <img src={file.image} alt="" loading="lazy" />
+            {metadata}
+          </button>
+        </DialogTrigger>
+        <DialogContent
+          className="chat-media-dialog"
+          tilt={false}
+          aria-describedby={undefined}
+        >
+          <DialogTitle>{file.name}</DialogTitle>
+          <img src={file.image} alt={file.alt ?? file.name} />
+          {file.downloadUrl && (
+            <div className="chat-file-actions">
+              <a
+                href={file.downloadUrl}
+                download={file.name}
+                aria-label={"Download " + file.name}
+              >
+                <Icon name="download" size={15} /> Download original (
+                {file.size})
+              </a>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+      {actions}
+    </div>
+  ) : file.downloadUrl ? (
+    <div className="chat-file">
+      <a
+        className="chat-file-link"
+        href={file.downloadUrl}
+        download={file.name}
+        aria-label={"Download " + file.name}
       >
-        <DialogTitle>{file.name}</DialogTitle>
-        <img src={file.image} alt={file.alt ?? file.name} />
-      </DialogContent>
-    </Dialog>
+        {metadata}
+      </a>
+      {actions}
+    </div>
   ) : (
     <div className="chat-file">{metadata}</div>
   );

@@ -291,61 +291,68 @@ export function AccountSettings({
               </div>
             )}
             <ul className="account-methods" aria-busy={Boolean(pending)}>
-              <li>
-                <div>
-                  <strong>Email and password</strong>
-                  <p>
-                    {methods.connected.email
-                      ? methods.available.email
-                        ? "Password set"
-                        : "Password set · unavailable"
-                      : methods.available.email
-                        ? "No password set"
-                        : "Unavailable"}
-                  </p>
-                </div>
-                {!methods.connected.email &&
-                  methods.available.email &&
-                  !token && (
-                    <Button
-                      variant="outline"
-                      onClick={() => void passwordRequest("request")}
-                      disabled={!canChange}
-                    >
-                      {pending === "request"
-                        ? "Sending email…"
-                        : "Set password"}
-                    </Button>
-                  )}
-              </li>
-              {providers.map(({ id, label, logo }) => (
-                <li key={id}>
-                  <div className="account-method-provider">
-                    <img src={logo} width={22} height={22} alt="" />
-                    <div>
-                      <strong>{label}</strong>
-                      <p>
-                        {methods.connected[id]
-                          ? methods.available[id]
-                            ? "Connected"
-                            : "Connected · unavailable"
-                          : methods.available[id]
-                            ? "Not connected"
-                            : "Unavailable"}
-                      </p>
-                    </div>
+              {!methods.available.remoteGoogleOnly && (
+                <li>
+                  <div>
+                    <strong>Email and password</strong>
+                    <p>
+                      {methods.connected.email
+                        ? methods.available.email
+                          ? "Password set"
+                          : "Password set · unavailable"
+                        : methods.available.email
+                          ? "No password set"
+                          : "Unavailable"}
+                    </p>
                   </div>
-                  {!methods.connected[id] && methods.available[id] && (
-                    <Button
-                      variant="outline"
-                      disabled={!canChange}
-                      onClick={() => void connect(id)}
-                    >
-                      {pending === id ? "Connecting…" : `Connect ${label}`}
-                    </Button>
-                  )}
+                  {!methods.connected.email &&
+                    methods.available.email &&
+                    !token && (
+                      <Button
+                        variant="outline"
+                        onClick={() => void passwordRequest("request")}
+                        disabled={!canChange}
+                      >
+                        {pending === "request"
+                          ? "Sending email…"
+                          : "Set password"}
+                      </Button>
+                    )}
                 </li>
-              ))}
+              )}
+              {providers
+                .filter(
+                  ({ id }) =>
+                    !methods.available.remoteGoogleOnly || id === "google",
+                )
+                .map(({ id, label, logo }) => (
+                  <li key={id}>
+                    <div className="account-method-provider">
+                      <img src={logo} width={22} height={22} alt="" />
+                      <div>
+                        <strong>{label}</strong>
+                        <p>
+                          {methods.connected[id]
+                            ? methods.available[id]
+                              ? "Connected"
+                              : "Connected · unavailable"
+                            : methods.available[id]
+                              ? "Not connected"
+                              : "Unavailable"}
+                        </p>
+                      </div>
+                    </div>
+                    {!methods.connected[id] && methods.available[id] && (
+                      <Button
+                        variant="outline"
+                        disabled={!canChange}
+                        onClick={() => void connect(id)}
+                      >
+                        {pending === id ? "Connecting…" : `Connect ${label}`}
+                      </Button>
+                    )}
+                  </li>
+                ))}
             </ul>
             {token && methods.available.email && !methods.connected.email && (
               <form className="account-password-form" onSubmit={savePassword}>

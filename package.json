@@ -17,7 +17,12 @@
     "db:studio": "pnpm --filter @probu/api db:studio",
     "test:auth": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:auth",
     "test:projects": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:projects",
-    "test:tasks": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:tasks"
+    "test:tasks": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:tasks",
+    "test:chat": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:chat",
+    "test:files": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:files",
+    "remote:start": "node scripts/remote.mjs start",
+    "remote:stop": "node scripts/remote.mjs stop",
+    "remote:status": "node scripts/remote.mjs status"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

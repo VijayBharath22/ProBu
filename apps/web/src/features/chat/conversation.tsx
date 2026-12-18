@@ -12,6 +12,7 @@ import {
   FilePreview,
   MessageMarkdown,
 } from "./message-content";
+import { formatBytes, type QueuedUpload } from "./live-model";
 
 export function Face({ person }: { person: Person }) {
   return (
@@ -42,6 +43,7 @@ function Quote({
   people: Person[];
   path: string;
 }) {
+  if (!source) return <div className="chat-quote">Message unavailable</div>;
   const author = people.find((person) => person.id === source?.author);
   const excerpt = source?.deleted
     ? "Message deleted"
@@ -58,7 +60,7 @@ function Quote({
       <span>{excerpt}</span>
     </>
   );
-  return source ? (
+  return !source.deleted ? (
     <Link
       className="chat-quote"
       to={path + "/messages/" + encodeURIComponent(source.id)}
@@ -71,8 +73,22 @@ function Quote({
   );
 }
 
-function Composer({
-  preview,
+export type ComposerAttachments = {
+  enabled: boolean;
+  accept: string;
+  maxAttachments: number;
+  maxMessageBytes: number;
+  items: QueuedUpload[];
+  onSelect: (files: FileList) => void;
+  onRemove: (localId: string) => void;
+  onRetry: (localId: string) => void;
+};
+
+export function Composer({
+  drafts,
+  people,
+  live,
+  onTyping,
   id,
   placeholder,
   send,
@@ -80,8 +96,12 @@ function Composer({
   quote,
   path,
   clearQuote,
+  attachments,
 }: {
-  preview: ChatPreview;
+  drafts: Map<string, string>;
+  people: Person[];
+  live?: boolean;
+  onTyping?: (typing: boolean) => void;
   id: string;
   placeholder: string;
   send: (text: string) => boolean;
@@ -89,15 +109,37 @@ function Composer({
   quote?: Message;
   path: string;
   clearQuote: () => void;
+  attachments?: ComposerAttachments;
 }) {
-  const [body, set] = useState(preview.drafts.get(id) ?? "");
+  const [body, set] = useState(drafts.get(id) ?? "");
   const [picker, setPicker] = useState(false);
   const emojiButton = useRef<HTMLButtonElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const inserted = useRef(false);
+
+  const uploadItems = attachments?.items ?? [];
+  const readyUploads = uploadItems.filter((item) => item.state === "ready");
+  const activeUploads = uploadItems.some((item) =>
+    ["queued", "reserving", "uploading", "validating"].includes(item.state),
+  );
+  const readyBytes = readyUploads.reduce(
+    (sum, item) => sum + item.file.size,
+    0,
+  );
+  const overAttachmentCount =
+    Boolean(attachments) && readyUploads.length > attachments!.maxAttachments;
+  const overMessageBytes =
+    Boolean(attachments) && readyBytes > attachments!.maxMessageBytes;
+  const canSend =
+    (Boolean(body.trim()) || readyUploads.length > 0) &&
+    !activeUploads &&
+    !overAttachmentCount &&
+    !overMessageBytes;
 
   function change(value: string) {
     set(value);
-    preview.drafts.set(id, value);
+    drafts.set(id, value);
+    onTyping?.(Boolean(value.trim()));
   }
   function insert(start: string, end = "", format = false) {
     const el = field.current;
@@ -106,14 +148,17 @@ function Composer({
     const b = el.selectionEnd;
     const selected = format ? body.slice(a, b) || "text" : "";
     const caret = a + start.length;
-    change(body.slice(0, a) + start + selected + end + body.slice(b));
+    const next = body.slice(0, a) + start + selected + end + body.slice(b);
+    if (live && next.length > 16000) return;
+    change(next);
     if (format) el.focus();
     requestAnimationFrame(() =>
       el.setSelectionRange(caret, caret + selected.length),
     );
   }
   function submit() {
-    if (!body.trim() || !send(body)) return;
+    const current = field.current?.value ?? body;
+    if (!canSend || !send(current)) return;
     change("");
     clearQuote();
     field.current?.focus({ preventScroll: true });
@@ -127,11 +172,7 @@ function Composer({
     >
       {quote && (
         <div className="chat-compose-quote">
-          <Quote
-            source={quote}
-            people={preview.snapshot().people}
-            path={path}
-          />
+          <Quote source={quote} people={people} path={path} />
           <button
             type="button"
             aria-label="Cancel reply"
@@ -162,6 +203,8 @@ function Composer({
       <textarea
         ref={field}
         rows={1}
+        maxLength={live ? 16000 : undefined}
+        onBlur={() => onTyping?.(false)}
         aria-label={placeholder}
         placeholder={placeholder}
         value={body}
@@ -176,6 +219,71 @@ function Composer({
           }
         }}
       />
+      {uploadItems.length > 0 && attachments && (
+        <div className="chat-compose-files" aria-label="Pending attachments">
+          {uploadItems.map((item) => (
+            <div
+              key={item.localId}
+              className="chat-upload-row"
+              data-state={item.state}
+            >
+              <div className="chat-upload-info">
+                <strong>{item.file.name}</strong>
+                <small>
+                  {formatBytes(item.file.size)} ·{" "}
+                  {item.state === "queued"
+                    ? "Queued"
+                    : item.state === "reserving"
+                      ? "Preparing…"
+                      : item.state === "uploading"
+                        ? `Uploading ${item.progress}%`
+                        : item.state === "validating"
+                          ? "Validating…"
+                          : item.state === "ready"
+                            ? "Ready"
+                            : item.error || "Upload failed"}
+                </small>
+                {["uploading", "validating"].includes(item.state) && (
+                  <div
+                    className="chat-upload-progress"
+                    role="progressbar"
+                    aria-label={`Upload progress for ${item.file.name}`}
+                    aria-valuenow={item.progress}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <span style={{ width: `${item.progress}%` }} />
+                  </div>
+                )}
+              </div>
+              <div className="chat-upload-actions">
+                {item.state === "error" && (
+                  <button
+                    type="button"
+                    onClick={() => attachments.onRetry(item.localId)}
+                  >
+                    Retry
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label={"Remove " + item.file.name}
+                  onClick={() => attachments.onRemove(item.localId)}
+                >
+                  <Icon name="x" size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
+          {(overAttachmentCount || overMessageBytes) && (
+            <p className="chat-upload-limit" role="alert">
+              {overAttachmentCount
+                ? `At most ${attachments.maxAttachments} attachments per message.`
+                : `Combined attachments exceed ${formatBytes(attachments.maxMessageBytes)}.`}
+            </p>
+          )}
+        </div>
+      )}
       <div className="chat-line chat-compose-foot">
         <EmojiPickerDialog
           open={picker}
@@ -202,11 +310,41 @@ function Composer({
             inserted.current = false;
           }}
         />
-        <button disabled aria-label="Upload unavailable">
-          <Icon name="paperclip" size={17} />
-        </button>
-        <span>Uploads unavailable</span>
-        <Button size="sm" disabled={!body.trim()} onClick={submit}>
+        {attachments?.enabled ? (
+          <>
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              accept={attachments.accept}
+              className="sr-only"
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={(e) => {
+                if (e.target.files?.length)
+                  attachments.onSelect(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              className="chat-icon-action"
+              aria-label="Attach files"
+              title="Attach files"
+              onClick={() => fileInput.current?.click()}
+            >
+              <Icon name="paperclip" size={17} />
+            </button>
+          </>
+        ) : (
+          <>
+            <button disabled aria-label="Upload unavailable">
+              <Icon name="paperclip" size={17} />
+            </button>
+            <span>Uploads unavailable</span>
+          </>
+        )}
+        <Button size="sm" disabled={!canSend} onClick={submit}>
           Send <span aria-hidden>➤</span>
         </Button>
       </div>
@@ -219,7 +357,7 @@ const time = (m: Message) =>
     hour: "numeric",
     minute: "2-digit",
   });
-const day = (m: Message) =>
+export const messageDay = (m: Message) =>
   new Date(m.date).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -232,23 +370,54 @@ type Props = {
   target?: string;
   open: (id: string) => void;
 };
-function Row({
-  preview,
+export function MessageRow({
+  data,
   c,
   path,
   root,
   open,
   m,
   reply,
-}: { m: Message; reply: (id: string) => void } & Props) {
-  const data = preview.snapshot();
+  onReact,
+  onEdit,
+  onDelete,
+  onRemoveFile,
+  onRetry,
+}: {
+  data: { viewer: string; people: Person[] };
+  c: Channel;
+  path: string;
+  root?: string;
+  open?: (id: string) => void;
+  m: Message;
+  reply: (id: string) => void;
+  onReact: (emoji: string) => void;
+  onEdit: (body: string, version?: number) => Promise<void>;
+  onDelete: () => Promise<void>;
+  onRemoveFile?: (fileId: string) => Promise<void>;
+  onRetry?: () => void;
+}) {
   const person = data.people.find((p) => p.id === m.author)!;
   const mine = data.viewer === person.id;
-  const replies = c.messages.filter((r) => r.root === m.id);
+  const replies = open ? c.messages.filter((r) => r.root === m.id) : [];
   const [edit, set] = useState<string | null>(null);
-  const source = c.messages.find((item) => item.id === m.replyToMessageId);
-  function react(emoji: string) {
-    preview.commit(c.id, { type: "react", id: m.id, emoji });
+  const [editVersion, setEditVersion] = useState<number>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
+  const source =
+    m.quotePreview?.source ??
+    c.messages.find((item) => item.id === m.replyToMessageId);
+  async function update(action: () => Promise<void>, failure: string) {
+    setBusy(true);
+    setFailed("");
+    try {
+      await action();
+      set(null);
+    } catch {
+      setFailed(failure);
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <article data-message={m.id} className={mine ? "mine" : ""}>
@@ -257,61 +426,95 @@ function Row({
         <div className="chat-meta">
           <strong>{person.name.split(" ")[0]}</strong>
           {person.agent && <b>AI agent</b>}
-          <Link title="Link to message" to={path + "/messages/" + m.id}>
-            {time(m)}
-          </Link>
+          {m.deleted || m.pending ? (
+            <time dateTime={m.date}>{time(m)}</time>
+          ) : (
+            <Link title="Link to message" to={path + "/messages/" + m.id}>
+              {time(m)}
+            </Link>
+          )}
+          {m.pending === "sending" && <span>Sending…</span>}
+          {m.pending === "retry" && (
+            <button onClick={onRetry}>Retry send</button>
+          )}
           {m.edited && !m.deleted && " · edited"}
         </div>
-        {edit !== null ? (
+        {edit !== null && !m.deleted ? (
           <div className="chat-edit">
             <textarea
+              maxLength={m.version ? 16000 : undefined}
               autoFocus
               aria-label="Edit message"
               value={edit}
               onChange={(e) => set(e.target.value)}
             />
             <button
-              disabled={!edit.trim()}
-              onClick={() => {
-                preview.commit(c.id, { type: "edit", id: m.id, body: edit });
-                set(null);
-              }}
+              disabled={busy || (!edit.trim() && !(m.files?.length ?? 0))}
+              onClick={() =>
+                void update(
+                  () => onEdit(edit, editVersion),
+                  "Could not save. Copy your edit or cancel and reopen the current version.",
+                )
+              }
             >
               Save
             </button>{" "}
             <button onClick={() => set(null)}>Cancel</button>
           </div>
         ) : (
-          <div className="chat-bubble">
-            {m.deleted ? (
-              <em>Message deleted</em>
-            ) : (
-              <>
-                {m.replyToMessageId && (
-                  <Quote source={source} people={data.people} path={path} />
-                )}
-                <MessageMarkdown body={m.body} />
-              </>
-            )}
-          </div>
+          (m.deleted ||
+            Boolean(m.replyToMessageId || m.quotePreview) ||
+            Boolean(m.body.trim())) && (
+            <div className="chat-bubble">
+              {m.deleted ? (
+                <em>Message deleted</em>
+              ) : (
+                <>
+                  {(m.replyToMessageId || m.quotePreview) && (
+                    <Quote source={source} people={data.people} path={path} />
+                  )}
+                  {m.body.trim() ? <MessageMarkdown body={m.body} /> : null}
+                </>
+              )}
+            </div>
+          )
         )}
+        {failed && <p role="alert">{failed}</p>}
         {!m.deleted && (
           <>
-            {m.artifacts?.map((artifact) => (
-              <ArtifactPreview key={artifact.id} artifact={artifact} />
-            ))}
+            {!m.pending &&
+              m.artifacts?.map((artifact) => (
+                <ArtifactPreview key={artifact.id} artifact={artifact} />
+              ))}
             {m.files?.map((file) => (
-              <FilePreview key={file.id} file={file} />
+              <FilePreview
+                key={file.id}
+                file={file}
+                onRemove={
+                  !m.pending &&
+                  mine &&
+                  onRemoveFile &&
+                  (Boolean(m.body.trim()) || (m.files?.length ?? 0) > 1)
+                    ? () =>
+                        update(
+                          () => onRemoveFile(file.id),
+                          "Could not remove attachment. Refresh and try again.",
+                        )
+                    : undefined
+                }
+              />
             ))}
-            <ReactionChips
-              message={m}
-              people={data.people}
-              viewer={data.viewer}
-              onReact={react}
-            />
+            {!m.pending && (
+              <ReactionChips
+                message={m}
+                people={data.people}
+                viewer={data.viewer}
+                onReact={onReact}
+              />
+            )}
           </>
         )}
-        {!root && replies.length > 0 && (
+        {open && !root && replies.length > 0 && (
           <button className="chat-replies" onClick={() => open(m.id)}>
             {replies.slice(0, 2).map((r) => (
               <Face
@@ -324,27 +527,38 @@ function Row({
           </button>
         )}
       </div>
-      {!m.deleted && edit === null && (
+      {!m.deleted && !m.pending && edit === null && !busy && (
         <div className="chat-actions">
           <ReactToMessage
             current={m.reactions?.[data.viewer]}
-            onReact={react}
+            onReact={onReact}
           />
           <button type="button" onClick={() => reply(m.id)}>
             ↩ Reply
           </button>
-          {!root && !replies.length && (
+          {open && !root && !replies.length && (
             <button type="button" onClick={() => open(m.id)}>
               Start thread
             </button>
           )}
           {mine && (
             <>
-              <button onClick={() => set(m.body)}>Edit</button>
+              <button
+                onClick={() => {
+                  set(m.body);
+                  setEditVersion(m.version);
+                  setFailed("");
+                }}
+              >
+                Edit
+              </button>
               <button
                 onClick={() => {
                   if (confirm("Delete this message?"))
-                    preview.commit(c.id, { type: "delete", id: m.id });
+                    void update(
+                      onDelete,
+                      "Could not delete this message. Refresh and try again.",
+                    );
                 }}
               >
                 Delete
@@ -425,17 +639,32 @@ export function Conversation(props: Props) {
           {!rows.length && <p>Start the conversation in #{c.name}.</p>}
           {rows.map((m, i) => (
             <div key={m.id}>
-              {(!i || day(rows[i - 1]!) !== day(m)) && (
-                <div className="chat-date">{day(m)}</div>
+              {(!i || messageDay(rows[i - 1]!) !== messageDay(m)) && (
+                <div className="chat-date">{messageDay(m)}</div>
               )}
-              <Row {...props} m={m} reply={reply} />
+              <MessageRow
+                {...props}
+                data={preview.snapshot()}
+                m={m}
+                reply={reply}
+                onReact={(emoji) => {
+                  preview.commit(c.id, { type: "react", id: m.id, emoji });
+                }}
+                onEdit={async (body) => {
+                  preview.commit(c.id, { type: "edit", id: m.id, body });
+                }}
+                onDelete={async () => {
+                  preview.commit(c.id, { type: "delete", id: m.id });
+                }}
+              />
             </div>
           ))}
         </div>
       </Paper>
       <Composer
         key={id}
-        preview={preview}
+        drafts={preview.drafts}
+        people={preview.snapshot().people}
         id={id}
         field={field}
         path={props.path}

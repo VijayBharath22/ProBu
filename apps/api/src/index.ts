@@ -5,13 +5,44 @@ import { createAuthMailer } from "./auth/email.js";
 import { createHumanAuth } from "./auth/service.js";
 import { createDatabase } from "./db/client.js";
 import { readApiEnv, readAuthEnv } from "./env.js";
+import { fileConfig } from "./files/config.js";
+import { fileService, type FileService } from "./files/service.js";
+import { localStorage } from "./files/storage.js";
+import { remotePort, remoteWebDirectory } from "./remote-web.js";
 
-function start() {
+async function start() {
+  const remote = process.env.PROBU_REMOTE_TEST === "1";
+  let webDirectory: string | undefined;
   let env: ReturnType<typeof readApiEnv>;
   let authEnv: ReturnType<typeof readAuthEnv>;
+  let filesEnv: ReturnType<typeof fileConfig>;
   try {
     env = readApiEnv(process.env);
-    authEnv = readAuthEnv(process.env);
+    filesEnv = fileConfig(process.env);
+    authEnv = readAuthEnv(
+      remote
+        ? {
+            ...process.env,
+            AUTH_EMAIL_MODE: "disabled",
+            GITHUB_CLIENT_ID: undefined,
+            GITHUB_CLIENT_SECRET: undefined,
+          }
+        : process.env,
+    );
+    if (remote) {
+      if (
+        process.env.NODE_ENV !== "production" ||
+        !authEnv?.google ||
+        !/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(authEnv.origin) ||
+        env.port !== remotePort ||
+        env.trustedProxy
+      ) {
+        throw new Error(
+          "Remote testing requires production mode, the Funnel HTTPS origin, Google OAuth, port 43114, and no trusted proxy override.",
+        );
+      }
+      webDirectory = remoteWebDirectory();
+    }
     if (authEnv && !env.databaseUrl)
       throw new Error("Authentication requires DATABASE_URL.");
   } catch (error) {
@@ -23,6 +54,12 @@ function start() {
   }
 
   const database = env.databaseUrl && createDatabase(env.databaseUrl, env.pool);
+  if (remote && (!database || !(await database.isReady()))) {
+    console.error("Remote testing could not reach PostgreSQL.");
+    await database?.close();
+    process.exitCode = 1;
+    return;
+  }
   const host = "127.0.0.1";
   let stopping = false;
   const mail =
@@ -34,8 +71,25 @@ function start() {
       : undefined;
   const realtime =
     database && auth ? projectRealtime(database.db, auth) : undefined;
+  let files: FileService | undefined;
+  if (database && filesEnv.root) {
+    try {
+      const local = await localStorage(filesEnv.root, filesEnv.headroom);
+      files = fileService(database.db, filesEnv, local);
+    } catch (error) {
+      console.error(
+        error instanceof Error
+          ? error.message
+          : "File storage configuration failed.",
+      );
+      await database.close();
+      process.exitCode = 1;
+      return;
+    }
+  }
   const app = createApp({
     realtime,
+    files,
     database: database || undefined,
     auth,
     mail,
@@ -43,9 +97,11 @@ function start() {
       email: Boolean(mail),
       google: Boolean(authEnv?.google),
       github: Boolean(authEnv?.github),
+      remoteGoogleOnly: remote ? true : undefined,
     },
     isStopping: () => stopping,
     trustedProxy: env.trustedProxy,
+    remoteWebDirectory: webDirectory,
   });
 
   async function closeDatabase() {
@@ -67,6 +123,7 @@ function start() {
   });
   server.listen(env.port, host, () => {
     console.log(`API listening at http://${host}:${env.port}`);
+    files?.start();
   });
 
   function stop() {
@@ -86,6 +143,10 @@ function start() {
         console.error("HTTP server shutdown failed.");
         process.exitCode = 1;
       }
+      await files?.close().catch(() => {
+        console.error("File service shutdown failed.");
+        process.exitCode = 1;
+      });
       await closeDatabase();
       clearTimeout(deadline);
     };
@@ -97,4 +158,7 @@ function start() {
   process.on("SIGTERM", stop);
 }
 
-start();
+void start().catch(() => {
+  console.error("API startup failed.");
+  process.exitCode = 1;
+});

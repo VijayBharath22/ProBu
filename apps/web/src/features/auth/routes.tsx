@@ -10,7 +10,7 @@ import {
 import {
   accountSettingsPath,
   authCapabilitiesSchema,
-  humanProfileSchema,
+  humanSessionProfileSchema,
   type AuthCapabilities,
 } from "@probu/contracts";
 
@@ -84,7 +84,7 @@ function SessionBoundary() {
     }
   }, [pathname, session.refetch]);
   const profile = session.data
-    ? humanProfileSchema.safeParse(session.data.user)
+    ? humanSessionProfileSchema.safeParse(session.data.user)
     : null;
   if ((session.isPending && !checked) || invalid) {
     return (
@@ -259,6 +259,12 @@ function CredentialScreen({ mode }: { mode: Mode }) {
       ? (oauthFeedback.get(query.get("feedback") ?? "") ??
         "Social sign-in could not be completed. If you already have a ProBu account, use your original sign-in method.")
       : undefined;
+  if (
+    capabilities.value.remoteGoogleOnly &&
+    mode !== "sign-in" &&
+    mode !== "sign-up"
+  )
+    return <Navigate replace to="/sign-in" />;
   return (
     <AuthPage
       mode={mode}
@@ -267,6 +273,7 @@ function CredentialScreen({ mode }: { mode: Mode }) {
       }
       submit={submit}
       emailEnabled={capabilities.value.email}
+      googleOnly={capabilities.value.remoteGoogleOnly}
       socialFeedback={socialFeedback}
       providers={[
         {

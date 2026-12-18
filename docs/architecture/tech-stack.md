@@ -218,6 +218,25 @@ membership. The single-instance server coordinates delivery with application
 revocations and sends domain invalidations after commit. TanStack Query
 refetches from REST after invalidation or reconnect.
 
+[Plan 14](../../prompts/14-persistent-chat-and-realtime.md) adds persistent
+human Chat over the same Socket.IO connection. All current humans can create
+equal-access AI-enabled and human-only channels. A private DM is visible only
+to its two participants while both are current members. The Chat service uses
+the project lock for mutations, per-conversation sequences for ordering, and
+the same conversation policy for REST and socket delivery. Private read
+cursors synchronize across a user's sessions. User-facing live history and
+counts reconcile through REST.
+
+The transport checks current session and conversation access for subscription
+and delivery. Session expiration compares the UTC timestamps used by Better
+Auth against the database clock in UTC. Invalidation bursts are coalesced. Room invalidations identify
+only the authorized conversation, while sidebar hints go individually to
+eligible Chat sessions. Overview invalidation covers AI-enabled channels and
+carries only project scope. Typing and presence remain ephemeral and scoped to
+the open conversation. Chat messages and restricted metadata stay outside
+project-wide broadcasts and AI/agent paths. Socket replay and distributed
+services remain deferred.
+
 Use transactions for dependent mutations and their meaningful activity records. Atomic task claiming and version-aware updates protect against concurrent agents. Publish real-time updates after commit, authorize each subscription and its payload, and reconcile missed events using TanStack Query after reconnect. Do not assume Socket.IO delivers every event. Keep private room data out of general project broadcasts. Revalidate or disconnect sessions/subscriptions when access is revoked.
 
 ### Vault

@@ -101,6 +101,7 @@ export function AuthPage({
   preview = false,
   previewBusy = false,
   emailEnabled,
+  googleOnly,
   providers,
   socialFeedback,
   verifyLink = "/verify-email",
@@ -111,6 +112,7 @@ export function AuthPage({
   preview?: boolean;
   previewBusy?: boolean;
   emailEnabled: boolean;
+  googleOnly?: boolean;
   providers: { name: "Google" | "GitHub"; action?: () => Promise<void> }[];
   socialFeedback?: string;
   verifyLink?: string;
@@ -146,7 +148,11 @@ export function AuthPage({
     <AuthLayout>
       <em>{note}</em>
       <h1>{title}</h1>
-      <p>{description}</p>
+      <p>
+        {googleOnly
+          ? "Continue with Google to open your workspace."
+          : description}
+      </p>
       {feedback && (
         <div className={"entry-message " + feedback} role="alert">
           {preview && feedback !== "unavailable" && <strong>Preview · </strong>}
@@ -161,7 +167,9 @@ export function AuthPage({
         </div>
       )}
       {!emailEnabled ? (
-        <p role="status">Email authentication is currently unavailable.</p>
+        googleOnly ? null : (
+          <p role="status">Email authentication is currently unavailable.</p>
+        )
       ) : feedback === "verification" ? (
         <Link className="entry-secondary" to={verifyLink}>
           Request a verification link
@@ -227,27 +235,31 @@ export function AuthPage({
       )}
       {(login || signup) && (
         <>
-          <small className="auth-providers-label">OR CONTINUE WITH</small>
+          {!googleOnly && (
+            <small className="auth-providers-label">OR CONTINUE WITH</small>
+          )}
           <div className="auth-providers">
-            {providers.map((p) => (
-              <button
-                key={p.name}
-                type="button"
-                disabled={!p.action || busy}
-                onClick={
-                  p.action ? () => void startSocial(p.action!) : undefined
-                }
-                aria-describedby="provider-status"
-              >
-                <img
-                  src={p.name === "Google" ? googleLogo : githubLogo}
-                  alt=""
-                  width="18"
-                  height="18"
-                />
-                {p.name}
-              </button>
-            ))}
+            {providers
+              .filter((p) => !googleOnly || p.action)
+              .map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  disabled={!p.action || busy}
+                  onClick={
+                    p.action ? () => void startSocial(p.action!) : undefined
+                  }
+                  aria-describedby="provider-status"
+                >
+                  <img
+                    src={p.name === "Google" ? googleLogo : githubLogo}
+                    alt=""
+                    width="18"
+                    height="18"
+                  />
+                  {p.name}
+                </button>
+              ))}
           </div>
           <p id="provider-status" className="entry-caption">
             {preview

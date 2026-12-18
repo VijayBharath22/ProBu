@@ -12,6 +12,7 @@ export const authCapabilitiesSchema = z.object({
   email: z.boolean(),
   google: z.boolean(),
   github: z.boolean(),
+  remoteGoogleOnly: z.boolean().optional(),
 });
 
 export const socialProviderSchema = z.enum(["google", "github"]);
@@ -34,8 +35,16 @@ export const humanProfileSchema = z.object({
   image: z.url().nullable(),
 });
 
+export const humanSessionProfileSchema = humanProfileSchema.extend({
+  id: z.string().min(1),
+});
+export type HumanSessionProfile = z.infer<typeof humanSessionProfileSchema>;
+
 export type AuthCapabilities = z.infer<typeof authCapabilitiesSchema>;
 export type HumanProfile = z.infer<typeof humanProfileSchema>;
 
 export * from "./projects.js";
 export * from "./tasks.js";
+
+export * from "./chat.js";
+export * from "./files.js";

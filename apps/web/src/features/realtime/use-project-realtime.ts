@@ -1,17 +1,23 @@
-import { useEffect } from "react";
+import { createContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { projectInvalidationSchema } from "@probu/contracts";
-import { io } from "socket.io-client";
+import { io, type Socket } from "socket.io-client";
 import { projectKey, projectListKey, sessionInvalid } from "../projects/api";
+import { chatOverviewKey } from "../chat/api";
 import { taskQueryKey } from "../tasks/api";
+
+export const ProjectSocketContext = createContext<Socket | null>(null);
 
 export function useProjectRealtime(projectId: string, authorized: boolean) {
   const query = useQueryClient();
+  const [socket] = useState(() =>
+    io({ path: "/api/realtime", autoConnect: false, forceNew: true }),
+  );
   useEffect(() => {
     if (!authorized) return;
-    const socket = io({ path: "/api/realtime", autoConnect: false });
     const related = [...projectKey(projectId), "related"];
     const accessLost = () => {
+      socket.emit("chat:watch", false);
       void query.cancelQueries({ queryKey: related });
       query.removeQueries({ queryKey: related });
       void query.invalidateQueries({
@@ -29,13 +35,21 @@ export function useProjectRealtime(projectId: string, authorized: boolean) {
           (error: Error | null, ack?: { ok: boolean }) => {
             if (error) {
               if (socket.connected) socket.disconnect().connect();
-            } else if (ack?.ok)
+            } else if (ack?.ok) {
               void query.invalidateQueries({ queryKey: related });
-            else accessLost();
+              window.dispatchEvent(
+                new CustomEvent("probu:project-subscribed", { detail: socket }),
+              );
+            } else accessLost();
           },
         );
     };
+    const disconnected = (reason: string) => {
+      if (reason === "io server disconnect")
+        window.dispatchEvent(new Event(sessionInvalid));
+    };
     socket.on("connect", subscribe);
+    socket.on("disconnect", disconnected);
     socket.on("project:access-lost", accessLost);
     socket.on("connect_error", (error) => {
       if (error.message === "SIGN_IN_REQUIRED") {
@@ -46,17 +60,30 @@ export function useProjectRealtime(projectId: string, authorized: boolean) {
     socket.on("project:changed", (value: unknown) => {
       const parsed = projectInvalidationSchema.safeParse(value);
       if (!parsed.success || parsed.data.projectId !== projectId) return;
+      if (parsed.data.domain === "chat") {
+        void query.invalidateQueries(
+          { queryKey: chatOverviewKey(projectId) },
+          { cancelRefetch: false },
+        );
+        return;
+      }
       void query.invalidateQueries({ queryKey: taskQueryKey(projectId) });
       if (parsed.data.domain === "members") {
         void query.invalidateQueries({ queryKey: [...related, "members"] });
+        void query.invalidateQueries({ queryKey: [...related, "chat"] });
       }
     });
     socket.connect();
     return () => {
-      socket.removeAllListeners();
+      socket.off("connect", subscribe);
+      socket.off("disconnect", disconnected);
+      socket.off("project:access-lost", accessLost);
+      socket.off("connect_error");
+      socket.off("project:changed");
       socket.disconnect();
       void query.cancelQueries({ queryKey: related });
       query.removeQueries({ queryKey: related });
     };
-  }, [projectId, authorized, query]);
+  }, [projectId, authorized, query, socket]);
+  return authorized ? socket : null;
 }
