@@ -1,4 +1,9 @@
-import { useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as RPointerEvent,
+} from "react";
 import { view } from "./actions";
 import { strokeOutline } from "./nodes";
 import { absPos, newId, type NewNode, type Op, type StrokeEl } from "./scene";
@@ -27,12 +32,44 @@ const CREATE = new Set<Tool>([
   "eraser",
 ]);
 
-export function ToolLayer() {
+export function ToolLayer({
+  uploadImage,
+}: {
+  uploadImage?: (file: File) => void;
+}) {
   const tool = useCanvas((s) => s.tool);
+  if (tool === "image" && uploadImage)
+    return <ImagePicker uploadImage={uploadImage} />;
   if (!CREATE.has(tool)) return null;
   if (tool === "pen") return <PenLayer />;
   if (tool === "eraser") return <EraserLayer />;
   return <ShapeLayer tool={tool} />;
+}
+
+function ImagePicker({ uploadImage }: { uploadImage: (file: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const picker = input.current;
+    if (!picker) return;
+    const cancel = () => setTool("select");
+    picker.addEventListener("cancel", cancel);
+    picker.click();
+    return () => picker.removeEventListener("cancel", cancel);
+  }, []);
+  return (
+    <input
+      ref={input}
+      type="file"
+      aria-label="Choose a Canvas image"
+      accept="image/png,image/jpeg,image/webp"
+      className="sr-only"
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        setTool("select");
+        if (file) uploadImage(file);
+      }}
+    />
+  );
 }
 
 // ---- shape, frame, text, sticky, image placeholder -------------------------------------------------

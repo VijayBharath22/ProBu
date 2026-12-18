@@ -288,7 +288,13 @@ async function loadFonts() {
   );
 }
 
-export default function Editor() {
+export default function Editor({
+  live = false,
+  uploadImage,
+}: {
+  live?: boolean;
+  uploadImage?: (file: File, point?: { x: number; y: number }) => void;
+}) {
   const rootRef = useRef<HTMLDivElement>(null);
   const scene = useCanvas((s) => s.scene);
   const selection = useCanvas((s) => s.selection);
@@ -303,10 +309,14 @@ export default function Editor() {
   const edges = useRfEdges(scene, selection);
   useShortcuts();
 
-  useEffect(() => installDebugApi(), []);
+  useEffect(
+    () => (!import.meta.env.DEV || live ? undefined : installDebugApi()),
+    [live],
+  );
 
   // First load: URL parameters allow deterministic screenshots (?scene=complex&theme=light&font=caveat).
   useEffect(() => {
+    if (!import.meta.env.DEV || live) return;
     let alive = true;
     const q = new URLSearchParams(window.location.search);
     const patch: Record<string, unknown> = {};
@@ -331,7 +341,7 @@ export default function Editor() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [live]);
 
   const onNodesChange = useCallback<OnNodesChange<CNode>>((changeset) => {
     const changes = changeset.toArray();
@@ -391,6 +401,27 @@ export default function Editor() {
       data-font={font}
       data-tool={tool}
       data-zen={zen}
+      data-live={live}
+      onDragOver={
+        uploadImage
+          ? (e) => {
+              if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+            }
+          : undefined
+      }
+      onDrop={
+        uploadImage
+          ? (e) => {
+              const file = e.dataTransfer.files[0];
+              if (!file) return;
+              e.preventDefault();
+              uploadImage(
+                file,
+                view.screenToFlow({ x: e.clientX, y: e.clientY }),
+              );
+            }
+          : undefined
+      }
     >
       <ReactFlow<CNode, Edge>
         nodes={nodes}
@@ -458,9 +489,9 @@ export default function Editor() {
         ) : null}
         <ViewBridge rootRef={rootRef} />
       </ReactFlow>
-      <ToolLayer />
-      <TopBar />
-      <ToolBar />
+      <ToolLayer uploadImage={uploadImage} />
+      <TopBar live={live} />
+      <ToolBar live={live} />
       <PenPalette />
       <ContextBar />
       <ZoomBar />

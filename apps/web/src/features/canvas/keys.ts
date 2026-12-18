@@ -90,6 +90,7 @@ function handle(e: KeyboardEvent) {
       case lk === "x":
         return void (e.preventDefault(), cutSelection());
       case lk === "v":
+        if (s.imageBase) return;
         return void (e.preventDefault(), paste());
       case lk === "d":
         return void (e.preventDefault(), duplicateSelection());

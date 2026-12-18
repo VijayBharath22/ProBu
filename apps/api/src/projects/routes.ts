@@ -1,3 +1,5 @@
+import { canvasRoutes } from "../canvas/routes.js";
+import type { canvasService } from "../canvas/service.js";
 import {
   acceptInvitationSchema,
   createProjectSchema,
@@ -41,6 +43,7 @@ export function projectRoutes(options: {
   origin?: string;
   tasks?: ReturnType<typeof taskService>;
   chat?: ReturnType<typeof chatService>;
+  canvas?: ReturnType<typeof canvasService>;
   documents?: ReturnType<typeof documentService>;
   files?: FileService;
   revoke?: <T>(work: () => Promise<T>) => Promise<T>;
@@ -57,7 +60,9 @@ export function projectRoutes(options: {
   const interactiveIpLimit = limit(1200);
   router.use((request, response, next) => {
     const interactivePath =
-      /^\/projects\/[^/]+\/(chat|documents)(?:\/|$)/i.test(request.path);
+      /^\/projects\/[^/]+\/(chat|documents|canvases)(?:\/|$)/i.test(
+        request.path,
+      );
     return (interactivePath ? interactiveIpLimit : projectLimit)(
       request,
       response,
@@ -98,6 +103,11 @@ export function projectRoutes(options: {
       }),
       express.json({ limit: "112kb" }),
       chatRoutes(options.chat, options.files),
+    );
+  if (options.canvas)
+    router.use(
+      "/projects/:projectId/canvases",
+      canvasRoutes(options.canvas, options.files),
     );
   if (options.documents)
     router.use(

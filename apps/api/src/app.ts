@@ -1,3 +1,4 @@
+import { canvasService } from "./canvas/service.js";
 import {
   accountSettingsPath,
   authCapabilitiesSchema,
@@ -387,6 +388,9 @@ export function createApp(options: {
       : undefined,
     chat: database
       ? chatService(database.db, options.realtime?.publishChat, options.files)
+      : undefined,
+    canvas: database
+      ? canvasService(database.db, options.realtime?.publish)
       : undefined,
     documents: database
       ? documentService(database.db, {

@@ -1,6 +1,6 @@
 # 17 · Persistent Collaborative Canvas
 
-Status: review
+Status: approved
 
 **Request**
 
@@ -212,12 +212,12 @@ Existing Drizzle 0.45.4, Zod 4.6.7 and Socket.IO 4.8.3 suffice. No new service o
 
 ## Implementation steps
 
-- [ ] 1. Verify the checkpoint and port its renderer and fixtures into the integration branch. Isolate the shared scene reducer in packages/contracts; add strict validators and v1 fixture round trips. Check all accepted interaction cases and ELK runtime against the checkpoint.
-- [ ] 2. Add reviewed Drizzle schema, migration, scoped policy and receipt-backed Canvas services. Verify constraints, concurrency and membership races on disposable PostgreSQL. Update data-model.md.
-- [ ] 3. Add REST management and ops routes plus post-commit Socket.IO invalidations. Verify stale/retry, restart, missed event and revocation behavior with independent clients.
-- [ ] 4. Extend the existing file scope, bindings, reference sync and sweeper. Verify content validation, purge races, quota recovery and paired backup/restore.
-- [ ] 5. Wire the accepted editor and management routes to React Query and scoped editor state. Implement gesture batching, durable feedback, conflict-aware undo/redo and real images. Check gallery and live views at 1440 and 390 px.
-- [ ] 6. Run regression, privacy, performance and license checks. Record measurements, user acceptance and limitations in this plan and index. Obtain separate authorization before applying any shared database migration or deployment.
+- [x] 1. Verify the checkpoint and port its renderer and fixtures into the integration branch. Isolate the shared scene reducer in packages/contracts; add strict validators and v1 fixture round trips. Check all accepted interaction cases and ELK runtime against the checkpoint.
+- [x] 2. Add reviewed Drizzle schema, migration, scoped policy and receipt-backed Canvas services. Verify constraints, concurrency and membership races on disposable PostgreSQL. Update data-model.md.
+- [x] 3. Add REST management and ops routes plus post-commit Socket.IO invalidations. Verify stale/retry, restart, missed event and revocation behavior with independent clients.
+- [x] 4. Extend the existing file scope, bindings, reference sync and sweeper. Verify content validation, purge races, quota recovery and paired backup/restore.
+- [x] 5. Wire the accepted editor and management routes to React Query and scoped editor state. Implement gesture batching, durable feedback, conflict-aware undo/redo and real images. Check gallery and live views at 1440 and 390 px.
+- [x] 6. Run regression, privacy, performance and license checks. Record measurements, user acceptance and limitations in this plan and index. Obtain separate authorization before applying any shared database migration or deployment.
 
 ## Acceptance and verification
 
@@ -235,7 +235,72 @@ Approval covers the proposed equal-member soft delete policy, Documents visibili
 
 ## Result (close-out)
 
-Pending Plan 17 approval. The accepted POC is checkpointed locally. Live editor integration, schema, migrations and persistence verification remain future work.
+The implementation is on `feat/persistent-canvas`. The original checkpoint
+`df0347f` remains on `poc/canvas`. The production module imports the original
+checkpoint editor, with its renderer, shapes, connectors, icons, shortcuts and
+layout. The source moved into `apps/web/src/features/canvas`, while the native
+reducer moved to `packages/contracts/src/canvas`. The existing development route
+still exercises the shared editor. Production removes fixture controls, mock
+collaboration, benchmark controls and browser-local scene saves.
+
+Migration `0006_military_penance.sql` was applied only to disposable PostgreSQL
+17. The implemented tables and retention behavior are in
+[data-model.md](../docs/architecture/data-model.md). There were no shared Neon
+writes, deployments or external service costs.
+
+### Verification evidence
+
+- Lint, typecheck and build passed. Repository-wide formatting still reports
+  pre-existing unrelated violations. The changed code and generated migration
+  metadata were formatted.
+- Canvas tests passed on disposable PostgreSQL and the web store, covering
+  membership, revocation, metadata and visibility, competing writes, receipts,
+  rollback on invalid batches, image binding and cleanup, version-one scene
+  compatibility, gesture survival, and conflict-safe undo and redo. Projects
+  (5), Files (15), Documents (4) and collaboration (6) regression tests passed.
+- Chromium development fixtures passed 56/56 and 25/25 accepted POC cases.
+  The live build at 1440 px used two signed-in sessions. It verified peer
+  invalidation, a deliberately delayed 409 and explicit reapply, undo and redo
+  preserving peer edits, missed revision recovery on reconnect, and private
+  images from picker, pasted file and drop. Reloading as the peer displayed
+  the stored previews. Chromium at 390 px verified create, rename, visibility,
+  stable link and confirmed deletion. [Desktop](../docs/design/verification/canvas/desktop.png)
+  and [mobile](../docs/design/verification/canvas/mobile.png) captures use
+  disposable fixtures.
+- An isolated restore of a custom PostgreSQL dump and paired private file copy
+  recovered scene revision 10 and five elements. All three image originals
+  matched their recorded SHA-256 hashes.
+- Production-build fixture timings are in
+  [production-performance.json](../docs/design/verification/canvas/production-performance.json).
+  On Chromium 159 and a Ryzen 5 7640HS, first node-set visibility across normal
+  and 4× CPU runs ranged from 401 to 821 ms, including workspace load and
+  authenticated reads. Loopback commits of fixture insertion took 14–57 ms.
+  Pan frame p95 was about 17 ms on shortener and complex scenes and reached
+  167 ms for the 600-node synthetic scene at 4×. This is a workflow measurement
+  with a different start point from the POC render-only baseline. Large
+  selections and dense scenes remain future performance work.
+- Built assets included the lazy ELK bundle and matching packaged notices.
+  [Canvas notices](../apps/web/public/licenses/canvas-notices.txt) describe the
+  EPL source offer, font licenses, and brand artwork records. Before public
+  distribution, audit the generated worker's embedded runtime notices and
+  corresponding source, individual trademark and recoloring terms, and final
+  outbound license compatibility.
+
+### Implementation choices and remaining verification
+
+Socket.IO uses the existing authorized project room. Since every current
+human member can read every live Canvas, a second per-canvas socket room
+adds no access boundary in this phase. Notifications carry resource IDs and
+revisions. REST remains authoritative and active editors also poll every
+20 seconds for missed notifications. The undo stack is session-local.
+Structural undo conservatively requires the expected scene revision.
+A pending operation remains in the open editor until saved, reapplied,
+discarded or the user explicitly leaves. Auth revocation clears it.
+
+The accepted Hand behavior is retained and tracked in the roadmap. Shared
+Neon migration and manual user acceptance are pending. Plan status remains
+approved until acceptance. The existing Vite large chunk and compiler runtime
+directive warnings appeared during the production build.
 
 ## What we learned
 

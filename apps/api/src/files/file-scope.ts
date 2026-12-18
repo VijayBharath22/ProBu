@@ -1,6 +1,9 @@
+import { ProjectError } from "../projects/service.js";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { chatScope, chatUnavailable } from "../chat/policy.js";
 import {
+  canvases,
+  canvasFileBindings,
   chatConversations,
   chatFileBindings,
   chatMessages,
@@ -20,12 +23,16 @@ export type FileHuman = {
   expiresAt: Date;
 };
 export type FileScope = { projectId: string } & (
-  { room: string } | { documentId: string }
+  { room: string } | { documentId: string } | { canvasId: string }
 );
 type Reader = Database | Transaction;
 
 export const scopeUnavailable = (scope: FileScope) =>
-  "documentId" in scope ? documentUnavailable() : chatUnavailable();
+  "canvasId" in scope
+    ? new ProjectError(404, "CANVAS_UNAVAILABLE")
+    : "documentId" in scope
+      ? documentUnavailable()
+      : chatUnavailable();
 
 export function permitted(
   reader: Reader,
@@ -34,6 +41,36 @@ export function permitted(
   lock = false,
 ) {
   if (actor.kind !== "human") throw scopeUnavailable(scope);
+  if ("canvasId" in scope) {
+    const query = reader
+      .select({ id: canvases.id })
+      .from(canvases)
+      .innerJoin(
+        projectMemberships,
+        and(
+          eq(projectMemberships.projectId, canvases.projectId),
+          eq(projectMemberships.userId, actor.id),
+        ),
+      )
+      .innerJoin(
+        session,
+        and(
+          eq(session.id, actor.sessionId),
+          eq(session.userId, actor.id),
+          gt(session.expiresAt, sql`clock_timestamp()`),
+        ),
+      )
+      .where(
+        and(
+          eq(canvases.projectId, scope.projectId),
+          eq(canvases.id, scope.canvasId),
+          isNull(canvases.deletedAt),
+        ),
+      );
+    return lock
+      ? query.for("share", { of: [canvases, session, projectMemberships] })
+      : query;
+  }
   if ("documentId" in scope) {
     const query = reader
       .select({ id: documents.id })
@@ -79,6 +116,16 @@ export function permitted(
 }
 
 export function boundFiles(reader: Reader, scope: FileScope) {
+  if ("canvasId" in scope)
+    return reader
+      .select({ id: canvasFileBindings.fileId })
+      .from(canvasFileBindings)
+      .where(
+        and(
+          eq(canvasFileBindings.projectId, scope.projectId),
+          eq(canvasFileBindings.canvasId, scope.canvasId),
+        ),
+      );
   if ("documentId" in scope)
     return reader
       .select({ id: documentFileBindings.fileId })
@@ -121,6 +168,14 @@ export function committedBinding(
           eq(documentFileBindings.fileId, fileId),
           sql`(${documentFileBindings.referenced} or ${documentFileBindings.unreferencedSince} is not null)`,
         ),
+      )}) or exists (${reader
+      .select({ id: canvasFileBindings.fileId })
+      .from(canvasFileBindings)
+      .where(
+        and(
+          eq(canvasFileBindings.fileId, fileId),
+          sql`(${canvasFileBindings.referenced} or ${canvasFileBindings.unreferencedSince} is not null)`,
+        ),
       )})`;
 }
 
@@ -129,6 +184,10 @@ export async function bindFile(
   scope: FileScope,
   fileId: string,
 ) {
+  if ("canvasId" in scope) {
+    await tx.insert(canvasFileBindings).values({ fileId, ...scope });
+    return;
+  }
   if ("documentId" in scope) {
     await tx.insert(documentFileBindings).values({ fileId, ...scope });
     return;
@@ -147,7 +206,7 @@ export function downloadableFile(
   message: string | null,
   id: string,
 ) {
-  if ("documentId" in scope) {
+  if (!("room" in scope)) {
     return reader
       .select({ file: storedFiles })
       .from(storedFiles)

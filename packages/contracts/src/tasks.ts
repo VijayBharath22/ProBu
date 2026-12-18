@@ -92,7 +92,9 @@ export const tasksSummarySchema = z.object({
 });
 export const projectSubscriptionSchema = z.object({ projectId: id }).strict();
 export const projectInvalidationSchema = projectSubscriptionSchema.extend({
-  domain: z.enum(["tasks", "members", "chat", "documents"]),
+  canvasId: id.optional(),
+  revision: z.int().nonnegative().optional(),
+  domain: z.enum(["tasks", "members", "chat", "documents", "canvas"]),
 });
 export type TaskFieldsInput = z.infer<typeof taskFieldsSchema>;
 export type TaskCard = z.infer<typeof taskCardSchema>;

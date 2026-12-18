@@ -26,7 +26,7 @@ the project authorization boundary.
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Persistent collaborative Canvas | Accepted React Flow POC, private storage and existing project authorization. [Plan 17](../../prompts/17-persistent-collaborative-canvas.md) awaits review. | Two humans edit, reopen and recover native scenes and private images. Future MCP editing uses the same authorized operations. |
+| Persistent collaborative Canvas | Accepted React Flow POC, private storage and existing project authorization. [Plan 17](../../prompts/17-persistent-collaborative-canvas.md) is approved and in verification. | Two humans edit, reopen and recover native scenes and private images. Future MCP editing uses the same authorized operations. |
 | Realtime and activity follow-up | Extend Plan 13’s project subscriptions and activity patterns as future modules gain persistence. | Each module verifies scoped updates, revocation, reconnect and attribution. |
 | First MCP integration and connected agents | Existing services and task operations; official MCP TS SDK, Streamable HTTP, separate scoped revocable agent identities, client compatibility and connection UI. Narrow context/task tools, claims, progress and blockers; no raw DB tools. | Actual Codex smoke test (Claude Code where available), agent update visible in UI, SDK/Inspector tests for revocation, isolation and concurrent claims. |
 
@@ -63,7 +63,7 @@ For new MVP features, keep document sync on Yjs/Hocuspocus and keep canvas persi
 
 ### Future / deferred (not dropped)
 
-Canvas follow-ups include SQL and DBML import/export, schema-to-diagram conversion and richer structured relationships, connector editing and reconnection, more node templates and architecture icons, better database and wireframe components, presentation mode, large-selection performance, and further visual and mobile refinements.
+Canvas follow-ups include SQL and DBML import/export, schema-to-diagram conversion and richer structured relationships, connector editing and reconnection, more node templates and architecture icons, better database and wireframe components, presentation mode, large-selection performance, Hand panning over elements and temporary Space panning, and further visual and mobile refinements.
 
 
 - **Performance follow-up after the functional MVP.** Compare the same Chat send and task move over loopback and remote access. Time database checkout, SQL, lock wait, mutation acknowledgement and peer refresh separately. On the laptop in the December 2026 audit, warm loopback HTTP was about 1–6 ms, warm pooled Neon queries took 56–74 ms, and read-only transactions with 9, 14 and 24 sequential commands took 0.54–0.59 s, 0.94–1.12 s and 1.54–1.63 s respectively. Funnel was off during the probes. Use the next remote test to verify the WebSocket upgrade and measure the relay path separately. Prioritize batched task reordering, shorter transactions, batched realtime authorization, narrower refetches and better mutation reconciliation. Review pool size and API/database locality with deployment measurements. Preserve revocation, operation IDs, version checks and post-commit delivery.

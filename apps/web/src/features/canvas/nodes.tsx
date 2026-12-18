@@ -1,4 +1,4 @@
-import { memo, useMemo, type CSSProperties } from "react";
+import { memo, useMemo, useState, type CSSProperties } from "react";
 import {
   Handle,
   NodeResizer,
@@ -13,6 +13,7 @@ import {
   type FrameEl,
   type GroupEl,
   type IconEl,
+  type ImageEl,
   type NodeEl,
   type ScreenEl,
   type StickyEl,
@@ -889,7 +890,38 @@ export const StrokeNode = memo(function StrokeNode({ data }: NodeProps<CNode>) {
   );
 });
 
+const ImageNode = memo(function ImageNode({
+  id,
+  data,
+  selected,
+}: NodeProps<CNode>) {
+  const el = data.el as ImageEl;
+  const base = useCanvas((state) => state.imageBase);
+  const url = base ? base + "/" + el.fileId + "/preview" : undefined;
+  return (
+    <div className="cpoc-image-node">
+      {url && <CanvasImage key={url} url={url} />}
+      <Resizer id={id} el={el} selected={selected} keepAspect />
+      <BodyHandle />
+    </div>
+  );
+});
+function CanvasImage({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? (
+    <span>Image unavailable</span>
+  ) : (
+    <img
+      src={url}
+      alt="Canvas image"
+      draggable={false}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export const nodeTypes = {
+  image: ImageNode,
   box: BoxNode,
   icon: IconNode,
   sticky: StickyNode,

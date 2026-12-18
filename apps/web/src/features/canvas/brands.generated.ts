@@ -1,5 +1,5 @@
 // Curated technology logos for the Canvas proof of concept.
-// Source: Simple Icons 16.41.0 (https://simpleicons.org), icon artwork released under CC0-1.0.
+// Source: Simple Icons 16.41.0. See the Canvas distribution notices for individual artwork terms.
 // Logos remain trademarks of their respective owners; they are used here only to identify the
 // named technology inside diagrams. Regenerate from the npm package if the set changes.
 export interface BrandIcon {

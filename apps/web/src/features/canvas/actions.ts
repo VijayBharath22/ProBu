@@ -103,6 +103,10 @@ export async function runTidy() {
       toast("Nothing to tidy");
       return;
     }
+    if (getState().scene !== scene) {
+      toast("Canvas changed while arranging. Run Tidy up again.");
+      return;
+    }
     const r = commit(res.ops);
     if (r.ok) {
       toast(

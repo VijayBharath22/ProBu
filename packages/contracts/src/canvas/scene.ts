@@ -6,7 +6,7 @@
  * from the UI, from tests or from a simulated agent — goes through `applyOps`, which is the
  * vocabulary future MCP operations would use (revision-checked, validated, atomic).
  */
-export const SCENE_VERSION = 1;
+export const SCENE_VERSION = 2;
 
 export type Role =
   | "actor"
@@ -109,6 +109,11 @@ export interface WireEl extends Base {
     "button" | "input" | "nav" | "card" | "image" | "lines" | "avatar" | "tabs";
   label: string;
 }
+export interface ImageEl extends Base {
+  kind: "image";
+  fileId: string;
+}
+
 export interface StrokeEl extends Base {
   kind: "stroke";
   /** Flat [x0,y0,x1,y1,...] relative to the element origin. */
@@ -145,6 +150,7 @@ export type NodeEl =
   | TableEl
   | ScreenEl
   | WireEl
+  | ImageEl
   | StrokeEl;
 export type El = NodeEl | EdgeEl;
 export type NodeKind = NodeEl["kind"];
@@ -181,7 +187,12 @@ type DistributiveOmit<T, K extends keyof never> = T extends unknown
 
 export type Op =
   | { op: "add"; el: NewNode | NewEdge }
-  | { op: "update"; id: string; patch: Record<string, unknown> }
+  | {
+      op: "update";
+      id: string;
+      patch: Record<string, unknown>;
+      unset?: string[];
+    }
   | { op: "delete"; id: string }
   | {
       op: "reorder";
@@ -235,6 +246,12 @@ function validateEl(scene: Scene, el: El): string | undefined {
   if (![el.x, el.y, el.w, el.h].every(finite)) return "Non-finite geometry";
   if (el.w < 1 || el.h < 1) return "Size must be positive";
   if (el.parentId) {
+    let ancestor: string | undefined = el.parentId;
+    for (let depth = 0; ancestor; depth++) {
+      if (ancestor === el.id || depth >= 32) return "Invalid parent chain";
+      const parent: El | undefined = scene.elements[ancestor];
+      ancestor = isNode(parent) ? parent.parentId : undefined;
+    }
     const p = scene.elements[el.parentId];
     if (!p || (p.kind !== "group" && p.kind !== "frame" && p.kind !== "screen"))
       return "Parent must be a group, frame or screen";
@@ -269,7 +286,7 @@ export function applyOps(
       const id = op.el.id ?? newId(op.el.kind === "edge" ? "ed" : "n");
       if (elements[id])
         return { ok: false, code: "INVALID_OP", message: `Duplicate id ${id}` };
-      const el = { ...op.el, id, version: 1 } as El;
+      const el = { ...op.el, id, version: scene.revision + 1 } as El;
       const err = validateEl(draft, el);
       if (err) return { ok: false, code: "INVALID_OP", message: err };
       elements[id] = el;
@@ -284,8 +301,10 @@ export function applyOps(
         ...op.patch,
         id: cur.id,
         kind: cur.kind,
-        version: cur.version + 1,
+        version: Math.max(cur.version, scene.revision) + 1,
       } as El;
+      for (const key of op.unset ?? [])
+        delete (next as unknown as Record<string, unknown>)[key];
       const err = validateEl(draft, next);
       if (err) return { ok: false, code: "INVALID_OP", message: err };
       elements[op.id] = next;

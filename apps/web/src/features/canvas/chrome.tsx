@@ -219,7 +219,7 @@ function Seg<T extends string>({
 }
 
 // ---- top bar -------------------------------------------------------------------------------------
-export function TopBar() {
+export function TopBar({ live = false }: { live?: boolean }) {
   const theme = useCanvas((s) => s.theme);
   const font = useCanvas((s) => s.font);
   const renderer = useCanvas((s) => s.renderer);
@@ -232,26 +232,32 @@ export function TopBar() {
   const lease = useCanvas((s) => s.lease);
   const canUndo = useCanvas((s) => s.past.length > 0);
   const canRedo = useCanvas((s) => s.future.length > 0);
-  const current = sceneList.find((s) => s.label === name)?.id ?? "";
+  const current = import.meta.env.DEV
+    ? (sceneList.find((s) => s.label === name)?.id ?? "")
+    : "";
   return (
     <div className="cpoc-chrome cpoc-topbar">
       <div className="cpoc-panel">
-        <span className="cpoc-brand">Canvas POC</span>
-        <select
-          className="cpoc-select"
-          aria-label="Scene"
-          value={current}
-          onChange={(e) => {
-            const s = sceneList.find((x) => x.id === e.target.value);
-            if (s) loadScene(s.make(), s.label);
-          }}
-        >
-          {sceneList.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+        {import.meta.env.DEV && !live && (
+          <>
+            <span className="cpoc-brand">Canvas POC</span>
+            <select
+              className="cpoc-select"
+              aria-label="Scene"
+              value={current}
+              onChange={(e) => {
+                const s = sceneList.find((x) => x.id === e.target.value);
+                if (s) loadScene(s.make(), s.label);
+              }}
+            >
+              {sceneList.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <button
           type="button"
           className="cpoc-btn"
@@ -351,104 +357,106 @@ export function TopBar() {
           <Ico n="tidy" size={18} />
           Tidy up
         </button>
-        <Menu
-          trigger={<>Dev{lease ? " · leased" : ""}</>}
-          title="Development tools: performance, mock collaboration, local save"
-        >
-          {(close) => (
-            <div className="cpoc-menu-right">
-              <button
-                type="button"
-                className="cpoc-btn"
-                data-active={hud}
-                onClick={() => {
-                  setState({ hud: !hud });
-                  close();
-                }}
-              >
-                Performance HUD
-              </button>
-              <button
-                type="button"
-                className="cpoc-btn"
-                data-active={cull}
-                onClick={() => {
-                  setState({ cull: !cull });
-                  close();
-                }}
-                title="Only render nodes and edges inside the viewport"
-              >
-                Viewport culling
-              </button>
-              <button
-                type="button"
-                className="cpoc-btn"
-                onClick={() => {
-                  close();
-                  void runQuickBench();
-                }}
-              >
-                Run scripted perf test
-              </button>
-              <span className="cpoc-menu-rule" />
-              <button
-                type="button"
-                className="cpoc-btn"
-                onClick={() => {
-                  if (lease) releaseLease();
-                  else takeLease();
-                  close();
-                }}
-              >
-                {lease
-                  ? "Mock: release my edit lease"
-                  : "Mock: take edit lease (45 s)"}
-              </button>
-              <button
-                type="button"
-                className="cpoc-btn"
-                onClick={() => {
-                  agentRead();
-                  close();
-                }}
-              >
-                Mock agent: read scene (capture revision)
-              </button>
-              <button
-                type="button"
-                className="cpoc-btn"
-                onClick={() => {
-                  runAgentBatch();
-                  close();
-                }}
-              >
-                Mock agent: apply 3-node batch
-              </button>
-              <span className="cpoc-menu-rule" />
-              <button
-                type="button"
-                className="cpoc-btn"
-                onClick={() => {
-                  persistLocal();
-                  toast("Saved to this browser");
-                  close();
-                }}
-              >
-                Save to this browser
-              </button>
-              <button
-                type="button"
-                className="cpoc-btn"
-                onClick={() => {
-                  restoreLocal();
-                  close();
-                }}
-              >
-                Restore from this browser
-              </button>
-            </div>
-          )}
-        </Menu>
+        {import.meta.env.DEV && !live && (
+          <Menu
+            trigger={<>Dev{lease ? " · leased" : ""}</>}
+            title="Development tools: performance, mock collaboration, local save"
+          >
+            {(close) => (
+              <div className="cpoc-menu-right">
+                <button
+                  type="button"
+                  className="cpoc-btn"
+                  data-active={hud}
+                  onClick={() => {
+                    setState({ hud: !hud });
+                    close();
+                  }}
+                >
+                  Performance HUD
+                </button>
+                <button
+                  type="button"
+                  className="cpoc-btn"
+                  data-active={cull}
+                  onClick={() => {
+                    setState({ cull: !cull });
+                    close();
+                  }}
+                  title="Only render nodes and edges inside the viewport"
+                >
+                  Viewport culling
+                </button>
+                <button
+                  type="button"
+                  className="cpoc-btn"
+                  onClick={() => {
+                    close();
+                    void runQuickBench();
+                  }}
+                >
+                  Run scripted perf test
+                </button>
+                <span className="cpoc-menu-rule" />
+                <button
+                  type="button"
+                  className="cpoc-btn"
+                  onClick={() => {
+                    if (lease) releaseLease();
+                    else takeLease();
+                    close();
+                  }}
+                >
+                  {lease
+                    ? "Mock: release my edit lease"
+                    : "Mock: take edit lease (45 s)"}
+                </button>
+                <button
+                  type="button"
+                  className="cpoc-btn"
+                  onClick={() => {
+                    agentRead();
+                    close();
+                  }}
+                >
+                  Mock agent: read scene (capture revision)
+                </button>
+                <button
+                  type="button"
+                  className="cpoc-btn"
+                  onClick={() => {
+                    runAgentBatch();
+                    close();
+                  }}
+                >
+                  Mock agent: apply 3-node batch
+                </button>
+                <span className="cpoc-menu-rule" />
+                <button
+                  type="button"
+                  className="cpoc-btn"
+                  onClick={() => {
+                    persistLocal();
+                    toast("Saved to this browser");
+                    close();
+                  }}
+                >
+                  Save to this browser
+                </button>
+                <button
+                  type="button"
+                  className="cpoc-btn"
+                  onClick={() => {
+                    restoreLocal();
+                    close();
+                  }}
+                >
+                  Restore from this browser
+                </button>
+              </div>
+            )}
+          </Menu>
+        )}
       </div>
     </div>
   );
@@ -472,7 +480,7 @@ const toolDefs: { tool: Tool | "laser"; key: string; label: string }[] = [
   { tool: "eraser", key: "E", label: "Eraser" },
 ];
 
-export function ToolBar() {
+export function ToolBar({ live = false }: { live?: boolean }) {
   const tool = useCanvas((s) => s.tool);
   const picker = useCanvas((s) => s.picker.open);
   return (
@@ -492,7 +500,7 @@ export function ToolBar() {
             data-active={tool === t.tool}
             aria-pressed={tool === t.tool}
             title={`${t.label} (${t.key})`}
-            aria-label={t.label}
+            aria-label={live && t.tool === "image" ? "Insert image" : t.label}
             onClick={() => setTool(t.tool as Tool)}
           >
             <Ico n={t.tool} />

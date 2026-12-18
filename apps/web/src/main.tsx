@@ -54,7 +54,7 @@ async function appRoutes(): Promise<RouteObject[]> {
       {
         path: "/dev/canvas-poc",
         lazy: async () => ({
-          Component: (await import("./features/canvas-poc/page")).default,
+          Component: (await import("./features/canvas/page")).default,
         }),
         HydrateFallback: () => (
           <main aria-busy="true">Loading canvas POC…</main>

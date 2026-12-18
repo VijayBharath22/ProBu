@@ -1,6 +1,6 @@
 Excalifont. Copyright (c) 2024 by Excalidraw (font file metadata).
 Source: https://plus.excalidraw.com/excalifont - the official page states: "Released under the OFL-1.1 license, Excalifont is freely available for both personal and commercial use."
-Used only by the development-only Canvas proof of concept (branch poc/canvas) for a font comparison.
+Used by ProBu Canvas.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

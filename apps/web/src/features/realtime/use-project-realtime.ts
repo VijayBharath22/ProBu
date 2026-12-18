@@ -67,6 +67,10 @@ export function useProjectRealtime(projectId: string, authorized: boolean) {
         );
         return;
       }
+      if (parsed.data.domain === "canvas") {
+        void query.invalidateQueries({ queryKey: [...related, "canvas"] });
+        return;
+      }
       if (parsed.data.domain === "documents") {
         void query.invalidateQueries({ queryKey: [...related, "documents"] });
         return;

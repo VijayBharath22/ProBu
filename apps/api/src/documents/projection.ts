@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import * as Y from "yjs";
 import type { Database } from "../collab/auth.js";
 import { documents, documentSearchContent } from "../db/schema/index.js";
+import { sweepCanvasFiles } from "../files/canvas-bindings.js";
 import { sweepDeletedDocuments } from "../files/document-bindings.js";
 import { liveDocument } from "./policy.js";
 
@@ -157,10 +158,14 @@ export function documentProjection(
     start() {
       const repair = () => {
         void run();
-        if (cleanWithoutFileService)
+        if (cleanWithoutFileService) {
+          void sweepCanvasFiles(db).catch(() =>
+            console.error("Canvas retention cleanup will retry."),
+          );
           void sweepDeletedDocuments(db).catch(() =>
             console.error("Documents retention cleanup will retry."),
           );
+        }
       };
       repair();
       sweep = setInterval(repair, 3 * 60_000);

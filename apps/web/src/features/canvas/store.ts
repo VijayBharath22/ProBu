@@ -1,3 +1,4 @@
+import { canCompensate, rebaseHistory, sceneChanges } from "./history";
 import { useSyncExternalStore } from "react";
 import {
   absPos,
@@ -72,6 +73,9 @@ export interface CanvasState {
   lease: { holder: string; expiresAt: number } | null;
   /** React Flow onlyRenderVisibleElements: viewport culling for large scenes. */
   cull: boolean;
+  durable: "saved" | "saving" | "conflict" | "retry";
+  imageBase?: string;
+  canReapply: boolean;
 }
 
 const initial: CanvasState = {
@@ -99,6 +103,8 @@ const initial: CanvasState = {
   loadToken: 0,
   lease: null,
   cull: false,
+  durable: "saved",
+  canReapply: false,
 };
 
 let state = initial;
@@ -174,10 +180,230 @@ export function loadScene(scene: Scene, name: string) {
   });
 }
 
+type Write = { operationId: string; baseRevision: number; ops: Op[] };
+type HistoryEntry = { before: Scene; after: Scene };
+type Session = {
+  save: (write: Write) => Promise<{ revision: number }>;
+  refresh: () => void;
+  authoritative: Scene;
+  pending?: {
+    write: Write;
+    before: Scene;
+    after: Scene;
+    mode: "edit" | "undo" | "redo";
+  };
+  undo: HistoryEntry[];
+  redo: HistoryEntry[];
+};
+let session: Session | undefined;
+let gestureSession: Session | undefined;
+export function connectCanvas(
+  scene: Scene,
+  name: string,
+  imageBase: string,
+  save: Session["save"],
+  refresh: Session["refresh"],
+) {
+  const owner: Session = {
+    save,
+    refresh,
+    authoritative: scene,
+    undo: [],
+    redo: [],
+  };
+  state = initial;
+  loadScene(scene, name);
+  session = owner;
+  setState({ imageBase });
+  return () => {
+    if (session !== owner) return;
+    session = undefined;
+    gestureBase = null;
+    gestureSession = undefined;
+    state = initial;
+    emit();
+  };
+}
+export function receiveCanvas(scene: Scene, name: string) {
+  const owner = session;
+  if (!owner) return;
+  if (scene.revision >= owner.authoritative.revision)
+    owner.authoritative = scene;
+  setState({
+    sceneName: name,
+    canReapply:
+      owner.pending?.mode === "edit" &&
+      owner.authoritative.revision > owner.pending.before.revision,
+  });
+  if (
+    !owner.pending &&
+    !gestureBase &&
+    !state.editing &&
+    owner.authoritative.revision >= state.scene.revision
+  )
+    setScene(owner.authoritative);
+}
+export function receiveIdleCanvas() {
+  if (session && !session.pending && !gestureBase && !state.editing)
+    receiveCanvas(session.authoritative, state.sceneName);
+}
+function updateHistory(owner: Session) {
+  setState({
+    past: owner.undo.map((item) => item.before),
+    future: owner.redo.map((item) => item.before),
+  });
+}
+async function send(owner: Session) {
+  const pending = owner.pending;
+  if (!pending) return;
+  setState({ durable: "saving", canReapply: false });
+  try {
+    const result = await owner.save(pending.write);
+    if (owner !== session) return;
+    const after = { ...pending.after, revision: result.revision };
+    if (pending.mode === "undo") {
+      const undone = owner.undo.pop();
+      const next = owner.undo.at(-1);
+      if (undone && next)
+        next.after = rebaseHistory(undone.before, after, next.after);
+      owner.redo.push({ before: pending.before, after });
+    } else {
+      if (pending.mode === "redo") {
+        const redone = owner.redo.pop();
+        const next = owner.redo.at(-1);
+        if (redone && next)
+          next.after = rebaseHistory(redone.before, after, next.after);
+      } else owner.redo = [];
+      owner.undo.push({ before: pending.before, after });
+      if (owner.undo.length > HISTORY_MAX) owner.undo.shift();
+    }
+    owner.pending = undefined;
+    if (owner.authoritative.revision <= after.revision)
+      owner.authoritative = after;
+    setScene(owner.authoritative, { durable: "saved" });
+    updateHistory(owner);
+    owner.refresh();
+  } catch (error) {
+    if (owner !== session) return;
+    const status =
+      typeof error === "object" && error
+        ? Reflect.get(error, "status")
+        : undefined;
+    setState({
+      canReapply:
+        pending.mode === "edit" &&
+        owner.authoritative.revision > pending.before.revision,
+      durable:
+        status === 409 || status === 400 || status === 413
+          ? "conflict"
+          : "retry",
+    });
+    owner.refresh();
+  }
+}
+function submit(
+  owner: Session,
+  before: Scene,
+  after: Scene,
+  ops: Op[],
+  mode: "edit" | "undo" | "redo" = "edit",
+) {
+  owner.pending = {
+    write: {
+      operationId: crypto.randomUUID(),
+      baseRevision: before.revision,
+      ops,
+    },
+    before,
+    after,
+    mode,
+  };
+  void send(owner);
+}
+export function resolveCanvas(action: "retry" | "discard" | "reapply") {
+  const owner = session,
+    pending = owner?.pending;
+  if (!owner || !pending || state.durable === "saving") return;
+  if (action === "retry") {
+    void send(owner);
+    return;
+  }
+  if (action === "discard") {
+    owner.pending = undefined;
+    setScene(owner.authoritative, { durable: "saved", editing: null });
+    return;
+  }
+  if (pending.mode !== "edit") {
+    toast("Discard the conflict before trying undo or redo again");
+    return;
+  }
+  if (owner.authoritative.revision === pending.before.revision) {
+    toast("Waiting for the current server revision");
+    owner.refresh();
+    return;
+  }
+  const result = applyOps(
+    owner.authoritative,
+    owner.authoritative.revision,
+    pending.write.ops,
+  );
+  if (!result.ok) {
+    toast(result.message);
+    return;
+  }
+  setScene(result.scene);
+  submit(owner, owner.authoritative, result.scene, pending.write.ops);
+}
+function sharedHistory(mode: "undo" | "redo") {
+  const owner = session!;
+  if (owner.pending || gestureBase) return;
+  const entry = (mode === "undo" ? owner.undo : owner.redo).at(-1);
+  if (!entry) return;
+  const current = owner.authoritative;
+  const ops = sceneChanges(entry.after, entry.before);
+  if (!ops.length || !canCompensate(entry.after, entry.before, current, ops)) {
+    toast(
+      "A collaborator changed this content. The action was kept in history.",
+    );
+    return;
+  }
+  const result = applyOps(current, current.revision, ops);
+  if (!result.ok) {
+    toast(result.message);
+    return;
+  }
+  setScene(result.scene, { editing: null });
+  submit(owner, current, result.scene, ops, mode);
+}
 export function beginGesture() {
-  if (!gestureBase) gestureBase = state.scene;
+  if (session?.pending) return;
+  if (!gestureBase) {
+    gestureBase = state.scene;
+    gestureSession = session;
+  }
 }
 export function endGesture() {
+  if (gestureSession && gestureBase) {
+    const owner = gestureSession,
+      base = gestureBase,
+      target = state.scene;
+    gestureBase = null;
+    gestureSession = undefined;
+    const ops = sceneChanges(base, target);
+    if (!ops.length) {
+      receiveIdleCanvas();
+      return;
+    }
+    const result = applyOps(base, base.revision, ops);
+    if (!result.ok) {
+      setScene(base);
+      toast(result.message);
+      return;
+    }
+    setScene(result.scene);
+    submit(owner, base, result.scene, ops);
+    return;
+  }
   if (gestureBase && gestureBase !== state.scene) {
     setState({ past: pushHistory(gestureBase), future: [] });
   }
@@ -189,12 +415,42 @@ export function commit(
   ops: Op[],
   opts: { history?: boolean; select?: "created" | "keep" } = {},
 ) {
-  const res = applyOps(state.scene, state.scene.revision, ops);
+  if (session?.pending) {
+    return {
+      ok: false as const,
+      code: "REVISION_CONFLICT" as const,
+      message: "Resolve the pending Canvas change first",
+    };
+  }
+  const before = state.scene;
+  const durableOps: Op[] = session
+    ? ops.map((op) =>
+        op.op === "add"
+          ? { ...op, el: { ...op.el, id: op.el.id ?? newId() } }
+          : op.op === "update"
+            ? {
+                ...op,
+                patch: Object.fromEntries(
+                  Object.entries(op.patch).filter(([, v]) => v !== undefined),
+                ),
+                unset: [
+                  ...new Set([
+                    ...(op.unset ?? []),
+                    ...Object.keys(op.patch).filter(
+                      (k) => op.patch[k] === undefined,
+                    ),
+                  ]),
+                ],
+              }
+            : op,
+      )
+    : ops;
+  const res = applyOps(before, before.revision, durableOps);
   if (!res.ok) {
     toast(res.message);
     return res;
   }
-  const history = opts.history !== false && !gestureBase;
+  const history = !session && opts.history !== false && !gestureBase;
   setState({
     scene: res.scene,
     past: history ? pushHistory(state.scene) : state.past,
@@ -205,6 +461,7 @@ export function commit(
         ? res.created
         : state.selection.filter((id) => res.scene.elements[id]),
   });
+  if (session && !gestureBase) submit(session, before, res.scene, durableOps);
   return res;
 }
 
@@ -226,6 +483,7 @@ export function applyExternal(baseRevision: number, ops: Op[]) {
 }
 
 export function undo() {
+  if (session) return sharedHistory("undo");
   const prev = state.past[state.past.length - 1];
   if (!prev) return;
   setState({
@@ -239,6 +497,7 @@ export function undo() {
   toast("Undo");
 }
 export function redo() {
+  if (session) return sharedHistory("redo");
   const next = state.future[state.future.length - 1];
   if (!next) return;
   setState({

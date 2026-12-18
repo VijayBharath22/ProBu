@@ -1,0 +1,25 @@
+ProBu Canvas third-party notices
+
+React Flow (@xyflow/react 13.1.0, @xyflow/system 1.0.2) and Perfect Freehand 1.2.3
+are distributed with their MIT license texts. See react-flow-transitive.txt
+for bundled dependencies and their individual licenses. Excalifont, Caveat and
+Kalam are distributed under the SIL Open Font License.
+
+ELK.js 0.12.2 is loaded on demand for Tidy up. ProBu uses the EPL-2.0 option.
+The license is in elkjs-0.12.2.txt. Recipients can obtain corresponding
+upstream source and the build scripts from these exact revisions:
+
+https://github.com/kieler/elkjs/tree/4ef2a1def157aab8a5ba6ae0807f888c982f8f7d
+https://github.com/eclipse-elk/elk/tree/cd287dc28adc79628ebaaee93d4e47b9e54f4622
+
+No ProBu changes are made to the upstream ELK source. ProBu's TypeScript
+declaration is an adapter for the bundled entry point.
+
+The icon catalog uses artwork from Simple Icons 16.41.0. The collection
+dedication does not grant trademark rights. Apache Kafka artwork is identified
+by upstream metadata as Apache-2.0. See the Apache license, Simple Icons
+disclaimer and canvas-brand-sources.txt.
+
+Before public distribution, confirm embedded ELK worker runtime notices and
+source completeness, individual brand usage and recoloring permissions, and
+compatibility with the project's final outbound license.
