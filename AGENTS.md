@@ -6,6 +6,7 @@ ProBu (Project Buddy) is an open-source, MCP-first project workspace for small d
 
 - [Product requirements](docs/product/requirements.md): what to build, scope, workflows and permissions.
 - [Technology specification](docs/architecture/tech-stack.md): approved stack, invariants and optional/deferred/pending choices.
+- [Database model](docs/architecture/data-model.md) describes the implemented tables, relationships and persistence boundaries.
 - [Roadmap](docs/product/roadmap.md): advisory Now/Next/Later/Completed priorities, dependencies and milestone checks; not a fixed implementation sequence.
 - `docs/design/`: approved visual references and tokens when added; `prompts/README.md`: plan history.
 
@@ -16,6 +17,7 @@ Read relevant sections, existing code, installed package versions and version-sp
 - Use TypeScript, React + Vite, Express 5, PostgreSQL and native pnpm workspaces: `apps/web`, `apps/api`, `packages/contracts`. Pin compatible Node LTS and pnpm; keep one root pnpm lockfile.
 - Organize frontend by feature and backend as a modular layered monolith. Shared Zod contracts must not import server internals or secrets. Web code must not import API implementation.
 - PostgreSQL owns persistent state; Drizzle owns schema access and migrations; Better Auth owns human sessions. React Query owns REST server-state caching; Zustand/local state own ephemeral UI state.
+- Update [the database model](docs/architecture/data-model.md) in every feature change that alters database architecture. Verify the documentation against the Drizzle schema, committed migrations and application services.
 - REST, MCP and built-in AI tools call the same application services. Authorization and business rules belong there, not only in controllers or UI. Keep repositories and abstractions proportionate to actual needs.
 - MCP is core; use official TypeScript SDK and Streamable HTTP. Agents have separate project-scoped credentials and identities. Built-in AI is optional, uses Vercel AI SDK and configurable BYOK providers; Gemini is the initial development provider for non-sensitive data.
 - Introduce libraries only when their feature needs them. Follow the stack's decisions for editors, storage, realtime and retrieval. No new architectural stack or service without approval.

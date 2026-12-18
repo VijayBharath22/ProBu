@@ -196,6 +196,9 @@ Agents can read/create/modify ordinary authorized project content and coordinate
 
 ### Persistence and real-time
 
+See the [database model](data-model.md) for implemented tables, relationships,
+transaction boundaries and migration organization.
+
 [Plan 13](../../prompts/13-persistent-tasks-and-realtime.md) provisions one
 default board with five ordered columns per project. Tasks reference stable
 columns and carry project-scoped display numbers. Completion is a column

@@ -239,4 +239,5 @@ Build output lives in each workspace’s `dist/` directory.
 
 See the [product requirements](docs/product/requirements.md),
 [technology specification](docs/architecture/tech-stack.md),
+[database model](docs/architecture/data-model.md),
 [roadmap](docs/product/roadmap.md), and [implementation plans](prompts/README.md).
