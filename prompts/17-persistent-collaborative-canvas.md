@@ -331,8 +331,85 @@ discarded or the user explicitly leaves. Auth revocation clears it.
 The user accepted Plan 17 and confirmed that acceptance carries forward after
 current post-migration verification. The accepted Hand behavior and
 large-selection performance limits remain tracked in the roadmap. The
-public-distribution licensing checks above remain pending. The production build
+public-distribution findings are recorded below. The production build
 reported the existing Vite large-chunk and compiler runtime directive warnings.
+
+### Public GitHub source licensing review
+
+- The tracked Excalifont binary matches Excalidraw's official download byte
+  for byte. Its OFL-1.1 text and copyright are retained. The notice now
+  records the font's source URL and SHA-256. The React Flow, Perfect Freehand,
+  Caveat, Kalam and ELK.js license files match the pinned packages. The
+  installed packages and generated ELK worker are outside the tracked source
+  tree. The ELK.js source links resolve to the recorded upstream revisions.
+  [Excalidraw font page](https://plus.excalidraw.com/excalifont) ·
+  [ELK.js package manifest](https://github.com/kieler/elkjs/blob/0.12.2/package.json)
+- The original catalog's 32 SVG paths and base colors matched Simple Icons
+  16.41.0. The source tree now replaces the MySQL, Cloudflare and Apache Kafka
+  paths with existing original ProBu database, cloud and queue glyphs,
+  respectively. Names, saved icon IDs, search by technology and roles carry
+  forward. The 29 other logo entries are byte-for-byte unchanged. This
+  review covered the three identified marks. The [remaining icon inventory](../apps/web/public/licenses/canvas-brand-sources.txt)
+  records upstream sources and applicable guidelines.
+  [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/16.41.0/DISCLAIMER.md)
+- In the original catalog, the MySQL artwork was outside Oracle's
+  Conditional Use logo set and the Cloudflare artwork was outside its Web
+  Badges exception. The original Apache Kafka path came from The Apache
+  Software Foundation via Simple Icons under
+  [Apache-2.0](../apps/web/public/licenses/apache-2.0.txt). Apache Kafka and
+  its logo are marks of The Apache Software Foundation. The ASF policy
+  calls for written approval for project-logo use outside its stated link
+  use. A permissions record for these three historical uses was unavailable.
+  [Oracle MySQL logo terms](https://www.mysql.com/about/legal/logos.html) ·
+  [Cloudflare trademark guidelines](https://www.cloudflare.com/trademark/) ·
+  [ASF trademark policy](https://www.apache.org/foundation/marks/)
+- A byte search of tracked files for the three former SVG paths returned no
+  matches in the updated working tree. Visual review of 53 tracked raster
+  assets, including all four generated Canvas screenshots and the Canvas
+  design reference, found none of these three logos. The POC shortener
+  screenshot shows “Kafka” as a text label in a plain box. Available branch
+  history contained one version of each of the four Canvas screenshots.
+  Chromium at 1440 px and 390 px verified all three technology searches and
+  insertion and rendering in box and icon-only modes. Web tests exercise
+  both modes and serialize and reload their saved IDs.
+- The generated web distribution still needs its ELK worker notice and
+  corresponding-source review. Any future outbound project license also
+  needs the compatibility review recorded above.
+
+### Historical remediation proposal
+
+Remote GitHub `main` and local `origin/main` point to `3821e74`. Public
+`main` is the only advertised remote branch. The GitHub API returned no
+pull requests, releases or forks, and Git advertised no tags or pull
+request refs. Local `main`, `feat/persistent-canvas` and `poc/canvas`
+reach the original artwork. There are no local tags.
+
+| Historical file | Blob SHA | Commits containing it |
+| --- | --- | --- |
+| `apps/web/src/features/canvas-poc/brands.generated.ts` | `c6e97dfdacd240c18c5ff5a359c9e96d9ac74ea6` | `c790293`, `90a4ae5` on public `main`; `df0347f`, `738c62f` on local `poc/canvas` |
+| `apps/web/src/features/canvas/brands.generated.ts` | `4ddc6714a2b32e63fd3bc3c232d18eacf4f6bc9a` | `10bb8ef`, `7d5af04`, `3821e74` on public `main` |
+
+After separate approval, stage the forward fix in an isolated clone. Using
+a path-scoped `git filter-repo` file callback, remove only the three
+restricted artwork records from the two catalog versions in the table.
+Preserve the other entries and all screenshot blobs. Keep `c92d518` and
+earlier history intact. Verify that no rewritten published ref can reach
+either original blob and that the rewritten tip matches the verified
+forward fix. The five existing public commits from `c790293` through
+`3821e74` would acquire new IDs. Update only remote `refs/heads/main`
+with a force-with-lease pinned to the expected remote SHA. Repoint or
+rebase both local Canvas branches to sanitized history before publishing
+either branch. Have anyone with an old clone re-clone or rebase without
+merging the old commits back.
+[git-filter-repo file callback documentation](https://github.com/newren/git-filter-repo/blob/main/Documentation/git-filter-repo.txt)
+
+Recheck GitHub's advertised refs and the known original commit and blob
+URLs afterward. Rewriting a branch removes reachability from that branch.
+Copies in other clones and cached GitHub views may persist. GitHub's
+documented history cleanup support is limited to qualifying sensitive data.
+If the old URLs still resolve, use GitHub's rights-holder process where
+applicable. The history cleanup was proposed only.
+[GitHub history cleanup limitations](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
 
 ## What we learned
 

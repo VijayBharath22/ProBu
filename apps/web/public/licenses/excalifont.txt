@@ -1,6 +1,9 @@
-Excalifont. Copyright (c) 2024 by Excalidraw (font file metadata).
-Source: https://plus.excalidraw.com/excalifont - the official page states: "Released under the OFL-1.1 license, Excalifont is freely available for both personal and commercial use."
-Used by ProBu Canvas.
+Excalifont. Copyright (c) 2024 by Excalidraw. All rights reserved.
+Excalifont is a trademark of Excalidraw.
+ProBu Canvas includes the unmodified Excalifont-Regular.woff2 published by Excalidraw.
+Font page: https://plus.excalidraw.com/excalifont
+Font file: https://excalidraw.nyc3.cdn.digitaloceanspaces.com/fonts/Excalifont-Regular.woff2
+SHA-256: ee41ec4c06bfa0728665499de6f4b4019e7953119ab20b5aeb5917f1609c3b2a
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

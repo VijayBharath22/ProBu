@@ -3,10 +3,13 @@ import {
   applyOps,
   emptyScene,
   deserialize,
+  serialize,
   validateScene,
   type Op,
   type Scene,
 } from "@probu/contracts/canvas";
+import { iconById, searchIcons } from "../src/features/canvas/icons";
+import { shapeDefault } from "../src/features/canvas/registry";
 import {
   beginGesture,
   commit,
@@ -71,6 +74,49 @@ function setup() {
 }
 
 describe("live Canvas editor state", () => {
+  it.each([
+    ["mysql", "MySQL", "MySQL", "database", "data", "cylinder"],
+    ["cloudflare", "Cloudflare", "Cloudflare", "cloud", "network", "rounded"],
+    ["apachekafka", "Apache Kafka", "Kafka", "queue", "messaging", "rounded"],
+  ])(
+    "preserves picker and saved scene compatibility for %s",
+    (id, label, query, genericId, role, shape) => {
+      const [result] = searchIcons(query);
+      expect(result).toMatchObject({
+        id,
+        label,
+        role,
+        family: "generic",
+        inner: iconById[genericId]?.inner,
+      });
+      expect(result).not.toHaveProperty("path");
+
+      expect(shapeDefault(result!.role, id)).toBe(shape);
+      const bounds = { x: 0, y: 0, w: 100, h: 100 };
+      const saved = apply(emptyScene(), [
+        {
+          op: "add",
+          el: {
+            kind: "box",
+            icon: id,
+            label,
+            role: result!.role,
+            shape: shapeDefault(result!.role, id),
+            ...bounds,
+          },
+        },
+        { op: "add", el: { kind: "icon", icon: id, ...bounds } },
+      ]);
+      const reloaded = deserialize(serialize(saved));
+      expect(reloaded.order.map((key) => reloaded.elements[key])).toMatchObject(
+        [
+          { kind: "box", icon: id, label, role, shape },
+          { kind: "icon", icon: id },
+        ],
+      );
+    },
+  );
+
   it("preserves version-one identities, table ports and relationships", () => {
     const source = apply(emptyScene(), [
       {

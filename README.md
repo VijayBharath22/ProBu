@@ -269,7 +269,9 @@ The shared UI source is under [`apps/web/src/components/ui/`](apps/web/src/compo
 The components and ink code adapt the MIT-licensed
 [Looseleaf source at `4bdb647`](https://github.com/kevintngo/looseleaf/tree/4bdb647940e2fefb3cebb394f3bad25c766a27d2).
 See the [Looseleaf notice](apps/web/LOOSELEAF-LICENSE.txt) and the
-[bundled font licenses](apps/web/public/licenses/).
+[bundled font licenses](apps/web/public/licenses/). The
+[Canvas third-party notices](apps/web/public/licenses/canvas-notices.txt)
+cover the Canvas dependencies, font and icon artwork.
 
 ## Commands
 

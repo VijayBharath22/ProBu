@@ -8,11 +8,6 @@ Source: https://redis.io/brand-guidelines
 Guidelines: https://redis.io/brand-guidelines
 Artwork license declared by Simple Icons: No individual license field
 
-Apache Kafka
-Source: https://apache.org/logos
-Guidelines: https://www.apache.org/foundation/marks
-Artwork license declared by Simple Icons: Apache-2.0
-
 Docker
 Source: https://www.docker.com/company/newsroom/media-resources/
 Guidelines: https://www.docker.com/company/newsroom/media-resources/
@@ -50,11 +45,6 @@ Source: https://www.rabbitmq.com
 Guidelines: https://www.rabbitmq.com/trademark-guidelines.html
 Artwork license declared by Simple Icons: No individual license field
 
-MySQL
-Source: https://www.mysql.com/about/legal/logos.html
-Guidelines: https://www.mysql.com/about/legal/logos.html
-Artwork license declared by Simple Icons: No individual license field
-
 SQLite
 Source: https://github.com/sqlite/sqlite/blob/43e862723ec680542ca6f608f9963c0993dd7324/art/sqlite370.eps
 Artwork license declared by Simple Icons: No individual license field
@@ -65,11 +55,6 @@ Artwork license declared by Simple Icons: No individual license field
 
 Stripe
 Source: https://stripe.com/newsroom/information
-Artwork license declared by Simple Icons: No individual license field
-
-Cloudflare
-Source: https://www.cloudflare.com/logo/
-Guidelines: https://www.cloudflare.com/trademark/
 Artwork license declared by Simple Icons: No individual license field
 
 GitHub

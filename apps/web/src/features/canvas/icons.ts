@@ -28,6 +28,13 @@ const g = (
   inner: string,
 ): IconDef => ({ id, label, family: "generic", role, tags, inner });
 
+const databaseGlyph =
+  '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8V6M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>';
+const queueGlyph =
+  '<rect x="2.8" y="8" width="4" height="8" rx="1"/><rect x="8.6" y="8" width="4" height="8" rx="1"/><rect x="14.4" y="8" width="4" height="8" rx="1"/><path d="M20 12h1.6"/>';
+const cloudGlyph =
+  '<path d="M7 18.5a4.2 4.2 0 0 1-.6-8.3 5.6 5.6 0 0 1 10.9 1.2 3.7 3.7 0 0 1-.7 7.1z"/>';
+
 export const genericIcons: IconDef[] = [
   g(
     "stick-figure",
@@ -76,7 +83,7 @@ export const genericIcons: IconDef[] = [
     "Database",
     "data",
     ["db", "sql", "rdbms", "postgres", "mysql", "storage", "relational"],
-    '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8V6M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>',
+    databaseGlyph,
   ),
   g(
     "cache",
@@ -90,7 +97,7 @@ export const genericIcons: IconDef[] = [
     "Queue",
     "messaging",
     ["message queue", "sqs", "rabbitmq", "mq", "fifo", "buffer", "broker"],
-    '<rect x="2.8" y="8" width="4" height="8" rx="1"/><rect x="8.6" y="8" width="4" height="8" rx="1"/><rect x="14.4" y="8" width="4" height="8" rx="1"/><path d="M20 12h1.6"/>',
+    queueGlyph,
   ),
   g(
     "load-balancer",
@@ -140,7 +147,7 @@ export const genericIcons: IconDef[] = [
     "Cloud",
     "external",
     ["cloud provider", "hosting", "aws", "gcp", "azure", "saas", "internet"],
-    '<path d="M7 18.5a4.2 4.2 0 0 1-.6-8.3 5.6 5.6 0 0 1 10.9 1.2 3.7 3.7 0 0 1-.7 7.1z"/>',
+    cloudGlyph,
   ),
   g(
     "lock",
@@ -300,6 +307,25 @@ export const genericIcons: IconDef[] = [
   ),
 ];
 
+// Persisted scenes keep these IDs when a technology's artwork changes.
+const technologyIcons: IconDef[] = [
+  g("mysql", "MySQL", "data", ["sql", "database", "relational"], databaseGlyph),
+  g(
+    "cloudflare",
+    "Cloudflare",
+    "network",
+    ["cloud", "cdn", "edge", "proxy", "dns"],
+    cloudGlyph,
+  ),
+  g(
+    "apachekafka",
+    "Apache Kafka",
+    "messaging",
+    ["kafka", "stream", "events", "queue", "broker"],
+    queueGlyph,
+  ),
+];
+
 const lum = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
   const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
@@ -308,16 +334,13 @@ const lum = (hex: string) => {
 
 const brandRole: Record<string, Role> = {
   postgresql: "data",
-  mysql: "data",
   mongodb: "data",
   sqlite: "data",
   elasticsearch: "data",
   supabase: "data",
   redis: "cache",
-  apachekafka: "messaging",
   rabbitmq: "messaging",
   nginx: "network",
-  cloudflare: "network",
   stripe: "external",
   github: "external",
   amazonaws: "external",
@@ -334,7 +357,6 @@ const brandTags: Record<string, string[]> = {
   mongodb: ["mongo", "nosql", "document"],
   postgresql: ["postgres", "sql", "relational", "database"],
   redis: ["cache", "in-memory", "key value"],
-  apachekafka: ["kafka", "stream", "events", "queue", "broker"],
   rabbitmq: ["amqp", "queue", "broker"],
   nodedotjs: ["node", "javascript", "backend", "runtime"],
   react: ["frontend", "ui", "javascript"],
@@ -356,7 +378,11 @@ export const brandDefs: IconDef[] = brandIcons.map((b) => ({
   hex: b.hex,
 }));
 
-export const allIcons: IconDef[] = [...genericIcons, ...brandDefs];
+export const allIcons: IconDef[] = [
+  ...genericIcons,
+  ...technologyIcons,
+  ...brandDefs,
+];
 export const iconById: Record<string, IconDef> = Object.fromEntries(
   allIcons.map((i) => [i.id, i]),
 );

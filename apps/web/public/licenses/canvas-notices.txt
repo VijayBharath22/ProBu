@@ -1,9 +1,13 @@
 ProBu Canvas third-party notices
 
 React Flow (@xyflow/react 13.1.0, @xyflow/system 1.0.2) and Perfect Freehand 1.2.3
-are distributed with their MIT license texts. See react-flow-transitive.txt
-for bundled dependencies and their individual licenses. Excalifont, Caveat and
-Kalam are distributed under the SIL Open Font License.
+are installed from the pinned dependencies. Their MIT notices and React Flow
+transitive notices are included in this directory. Canvas reuses ProBu ink
+components adapted from Looseleaf. See apps/web/LOOSELEAF-LICENSE.txt in the
+source repository. Excalifont, Caveat and Kalam are licensed under the SIL
+Open Font License 1.1. The repository includes Excalifont-Regular.woff2 with
+its copyright, license and download provenance in excalifont.txt. The
+Fontsource Caveat and Kalam packages are installed from the lockfile.
 
 ELK.js 0.12.2 is loaded on demand for Tidy up. ProBu uses the EPL-2.0 option.
 The license is in elkjs-0.12.2.txt. Recipients can obtain corresponding
@@ -15,11 +19,18 @@ https://github.com/eclipse-elk/elk/tree/cd287dc28adc79628ebaaee93d4e47b9e54f4622
 No ProBu changes are made to the upstream ELK source. ProBu's TypeScript
 declaration is an adapter for the bundled entry point.
 
-The icon catalog uses artwork from Simple Icons 16.41.0. The collection
-dedication does not grant trademark rights. Apache Kafka artwork is identified
-by upstream metadata as Apache-2.0. See the Apache license, Simple Icons
-disclaimer and canvas-brand-sources.txt.
+The tracked icon catalog stores SVG path data and base colors from Simple
+Icons 16.41.0. The Canvas renderer can change the fill for contrast. The
+collection dedication applies to rights held by Simple Icons. Individual
+artwork and brand terms are documented in canvas-brand-sources.txt and the
+Simple Icons disclaimer.
 
-Before public distribution, confirm embedded ELK worker runtime notices and
-source completeness, individual brand usage and recoloring permissions, and
-compatibility with the project's final outbound license.
+MySQL, Cloudflare and Apache Kafka use original ProBu database, cloud and
+queue glyphs in the current catalog. Their names identify the technologies
+represented in Canvas diagrams. See Plan 17 in the source repository for the
+prior artwork attribution, Git history findings and proposed remediation.
+
+The GitHub source tree has dependency declarations and notices. Generated
+web bundles and installed dependencies are outside the tracked source tree.
+Before distributing a web build, verify the embedded ELK worker notices,
+corresponding source completeness and outbound license compatibility.
