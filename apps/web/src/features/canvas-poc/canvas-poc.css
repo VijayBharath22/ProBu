@@ -1,0 +1,1212 @@
+/*
+ * Canvas POC styles (development-only route /dev/canvas-poc).
+ * All sizes are px: the app root sets font-size: 125%, so rem would silently scale the canvas.
+ * Everything is scoped under .cpoc-root so theme switching is independent of the app theme.
+ *
+ * Role palettes: dark and light values were sampled from public JojoPen Sketch exports of a
+ * synthetic board (stroke / flat tinted fill / text). Messaging and external were NOT sampled
+ * and are estimates, marked below.
+ */
+@font-face {
+  font-family: "Excalifont";
+  src: url("./fonts/Excalifont-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.cpoc-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--type-ui, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--ui-ink);
+  background: var(--c-bg);
+  --fscale: 1;
+  --cpoc-font: "Excalifont", "Kalam", cursive;
+  --c-sel: #5b8def;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cpoc-root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #0f0f0f;
+  --c-bg2: #161616;
+  --c-ink: #ededec;
+  --c-edge: #a9a9a6;
+  --c-label: #a3a3a1;
+  --c-dots: rgb(255 255 255 / 13%);
+  --ui-bg: #1b1b1b;
+  --ui-bg2: #242424;
+  --ui-border: #343434;
+  --ui-ink: #e6e6e4;
+  --ui-muted: #8e8e8b;
+  --ui-hover: rgb(255 255 255 / 8%);
+  --ui-active: #34304f;
+  --ui-active-ink: #d9d1ff;
+  --ui-shadow: 0 6px 24px rgb(0 0 0 / 45%), 0 1px 3px rgb(0 0 0 / 40%);
+  --c-sel: #7e9bf5;
+
+  --r-actor-s: #a78ef3;
+  --r-actor-f: #372e53;
+  --r-actor-t: #e5ddff;
+  --r-network-s: #4cc0af;
+  --r-network-f: #1b433d;
+  --r-network-t: #ccf2ec;
+  --r-compute-s: #6da3f3;
+  --r-compute-f: #233758;
+  --r-compute-t: #d4e4fd;
+  --r-data-s: #63be7c;
+  --r-data-f: #21422b;
+  --r-data-t: #d1efd9;
+  --r-cache-s: #f2965b;
+  --r-cache-f: #52321b;
+  --r-cache-t: #fde0cc;
+  --r-security-s: #f18093;
+  --r-security-f: #542a32;
+  --r-security-t: #ffdade;
+  --r-neutral-s: #ededec;
+  --r-neutral-f: #3b3b3b;
+  --r-neutral-t: #ededec;
+  /* estimated, not sampled */
+  --r-messaging-s: #e8b93b;
+  --r-messaging-f: #46391a;
+  --r-messaging-t: #fff0c2;
+  --r-external-s: #8c9aae;
+  --r-external-f: #2b3340;
+  --r-external-t: #dde3ec;
+
+  --tone-yellow: #4a4120;
+  --tone-yellow-t: #fdf0b4;
+  --tone-green: #23402f;
+  --tone-green-t: #d4efdc;
+  --tone-pink: #4f2c35;
+  --tone-pink-t: #ffdbe2;
+  --tone-blue: #233a58;
+  --tone-blue-t: #d6e5fd;
+}
+
+.cpoc-root[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #ffffff;
+  --c-bg2: #f6f6f4;
+  --c-ink: #1e1e24;
+  --c-edge: #707584;
+  --c-label: #606675;
+  --c-dots: rgb(0 0 0 / 14%);
+  --ui-bg: #ffffff;
+  --ui-bg2: #f3f1ea;
+  --ui-border: #d8d5ca;
+  --ui-ink: #283a34;
+  --ui-muted: #6f7a73;
+  --ui-hover: rgb(40 58 52 / 8%);
+  --ui-active: #fbe88f;
+  --ui-active-ink: #283a34;
+  --ui-shadow: 0 6px 20px rgb(36 55 48 / 18%), 0 1px 3px rgb(36 55 48 / 14%);
+  --c-sel: #3f6fe0;
+
+  --r-compute-s: #3974d0;
+  --r-compute-f: #f2f7fe;
+  --r-compute-t: #15386b;
+  --r-network-s: #25907f;
+  --r-network-f: #eff9f7;
+  --r-network-t: #0e4740;
+  --r-actor-s: #795ad6;
+  --r-actor-f: #f7f5ff;
+  --r-actor-t: #33236e;
+  --r-data-s: #38914f;
+  --r-data-f: #f0f8f2;
+  --r-data-t: #164825;
+  --r-cache-s: #d96f2f;
+  --r-cache-f: #fef5ee;
+  --r-cache-t: #68300b;
+  --r-security-s: #d04a69;
+  --r-security-f: #fff3f5;
+  --r-security-t: #6a1d30;
+  --r-neutral-s: #1e1e24;
+  --r-neutral-f: #ffffff;
+  --r-neutral-t: #1e1e24;
+  /* estimated, not sampled */
+  --r-messaging-s: #c9962b;
+  --r-messaging-f: #fff8e3;
+  --r-messaging-t: #5b4308;
+  --r-external-s: #6b7a90;
+  --r-external-f: #f3f5f8;
+  --r-external-t: #2b3646;
+
+  --tone-yellow: #fbe88f;
+  --tone-yellow-t: #4a3d00;
+  --tone-green: #cfe8d8;
+  --tone-green-t: #1d4a30;
+  --tone-pink: #f6c8b6;
+  --tone-pink-t: #5c2a16;
+  --tone-blue: #cfe1f5;
+  --tone-blue-t: #173f6b;
+}
+
+.cpoc-root[data-font="excalifont"] {
+  --cpoc-font: "Excalifont", "Kalam", cursive;
+  --fscale: 1;
+}
+.cpoc-root[data-font="caveat"] {
+  --cpoc-font: "Caveat Variable", "Caveat", cursive;
+  --fscale: 1.18;
+}
+.cpoc-root[data-font="kalam"] {
+  --cpoc-font: "Kalam", cursive;
+  --fscale: 0.92;
+}
+
+/* ---- React Flow overrides ---------------------------------------------------------------------- */
+.cpoc-root .react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--c-edge);
+  background: var(--c-bg);
+  font-family: var(--cpoc-font);
+}
+.cpoc-root .react-flow__pane {
+  cursor: default;
+}
+.cpoc-root[data-tool="hand"] .react-flow__pane {
+  cursor: grab;
+}
+.cpoc-root[data-tool="arrow"] .react-flow__pane,
+.cpoc-root[data-tool="line"] .react-flow__pane {
+  cursor: crosshair;
+}
+.cpoc-root .react-flow__node {
+  cursor: default;
+}
+.cpoc-root .react-flow__node.draggable {
+  cursor: default;
+}
+.cpoc-root .react-flow__node:focus,
+.cpoc-root .react-flow__node:focus-visible {
+  outline: none;
+}
+/* React Flow ships default chrome for a node type literally named "group"; ours draws its own. */
+.cpoc-root .react-flow__node-group,
+.cpoc-root .react-flow__node-frame {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.cpoc-root .react-flow__selection {
+  background: color-mix(in srgb, var(--c-sel) 12%, transparent);
+  border: 1px solid var(--c-sel);
+}
+.cpoc-root .react-flow__nodesselection-rect {
+  background: transparent;
+  border: 1px dashed var(--c-sel);
+  pointer-events: none;
+}
+.cpoc-root .react-flow__edge,
+.cpoc-root .react-flow__edge:focus,
+.cpoc-root .react-flow__edge:focus-visible {
+  outline: none;
+}
+.cpoc-root .react-flow__attribution {
+  background: transparent;
+  color: var(--ui-muted);
+  font-family: var(--type-ui, system-ui);
+  font-size: 10px;
+  right: 6px;
+  bottom: 4px;
+}
+.cpoc-root .react-flow__attribution a {
+  color: var(--ui-muted);
+}
+.cpoc-root .react-flow__minimap {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  box-shadow: var(--ui-shadow);
+  bottom: 62px;
+  right: 12px;
+  width: 168px;
+  height: 108px;
+}
+.cpoc-root .react-flow__minimap-mask {
+  fill: color-mix(in srgb, var(--c-bg) 70%, transparent);
+}
+
+/* handles: connection targets only matter while a connector tool is active */
+.cpoc-root .react-flow__handle.cpoc-handle-body,
+.cpoc-root .react-flow__handle.cpoc-handle-col {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+.cpoc-root .react-flow__handle.cpoc-handle-body {
+  z-index: 1;
+}
+.cpoc-root .react-flow__handle.cpoc-handle-col {
+  z-index: 3;
+}
+.cpoc-root[data-tool="arrow"] .react-flow__handle.cpoc-handle-body,
+.cpoc-root[data-tool="arrow"] .react-flow__handle.cpoc-handle-col,
+.cpoc-root[data-tool="line"] .react-flow__handle.cpoc-handle-body,
+.cpoc-root[data-tool="line"] .react-flow__handle.cpoc-handle-col {
+  pointer-events: all;
+  cursor: crosshair;
+}
+.cpoc-root .react-flow__handle.cpoc-handle-col {
+  width: 100%;
+}
+
+/* ---- nodes ------------------------------------------------------------------------------------- */
+.cpoc-node {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  font-family: var(--cpoc-font);
+  color: var(--t, var(--c-ink));
+}
+.cpoc-shape {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.cpoc-fill {
+  fill: var(--f);
+  stroke: none;
+}
+path.cpoc-stroke,
+path.cpoc-edge-line,
+path.cpoc-edge-head {
+  fill: none;
+  stroke: var(--s, var(--c-edge));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+g.cpoc-stroke,
+g.cpoc-stroke-ink,
+g.cpoc-edge-line-ink {
+  color: var(--s, var(--c-edge));
+}
+.cpoc-node[data-snap]::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--c-sel);
+  border-radius: 10px;
+  pointer-events: none;
+}
+.react-flow__node.selected > .cpoc-node::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1.5px solid var(--c-sel);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.react-flow__node.selected > .cpoc-stroke-node::before,
+.react-flow__node.selected > .cpoc-text::before {
+  border-style: dashed;
+}
+
+/* box */
+.cpoc-box-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  text-align: center;
+  line-height: 1.12;
+  pointer-events: none;
+}
+.cpoc-label {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--t);
+}
+.cpoc-box-icon {
+  flex: none;
+  color: var(--t);
+}
+.cpoc-icon-badge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--t);
+  pointer-events: none;
+}
+.cpoc-inline-edit {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  text-align: center;
+  width: 100%;
+  min-width: 40px;
+  padding: 0;
+  line-height: inherit;
+  caret-color: var(--c-sel);
+  user-select: text;
+  -webkit-user-select: text;
+  pointer-events: all;
+}
+.cpoc-label-edit {
+  width: 100%;
+}
+
+/* icon */
+.cpoc-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  color: var(--c-ink);
+}
+.cpoc-icon-art {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cpoc-caption {
+  margin-top: 2px;
+  font-size: calc(16px * var(--fscale));
+  color: var(--c-label);
+  text-align: center;
+  white-space: nowrap;
+}
+.cpoc-caption-edit {
+  font-size: calc(16px * var(--fscale));
+}
+
+/* sticky */
+.cpoc-sticky {
+  color: var(--tone-yellow-t);
+}
+.cpoc-sticky[data-tone="green"] {
+  --sticky-bg: var(--tone-green);
+  color: var(--tone-green-t);
+}
+.cpoc-sticky[data-tone="pink"] {
+  --sticky-bg: var(--tone-pink);
+  color: var(--tone-pink-t);
+}
+.cpoc-sticky[data-tone="blue"] {
+  --sticky-bg: var(--tone-blue);
+  color: var(--tone-blue-t);
+}
+.cpoc-sticky[data-tone="yellow"] {
+  --sticky-bg: var(--tone-yellow);
+}
+.cpoc-sticky-body {
+  position: absolute;
+  inset: 0;
+  padding: 14px 16px;
+  background: var(--sticky-bg, var(--tone-yellow));
+  border-radius: 3px;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 22%),
+    0 8px 16px -8px rgb(0 0 0 / 35%);
+  overflow: hidden;
+}
+.cpoc-sticky-body::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(135deg, var(--c-bg) 50%, rgb(0 0 0 / 18%) 50%);
+  border-top-left-radius: 3px;
+}
+.cpoc-sticky-text,
+.cpoc-sticky-edit {
+  display: block;
+  font-size: calc(20px * var(--fscale));
+  line-height: 1.2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.cpoc-sticky-edit {
+  text-align: left;
+}
+
+/* text */
+.cpoc-text {
+  display: flex;
+  align-items: flex-start;
+  color: var(--t, var(--c-ink));
+}
+.cpoc-text-body {
+  white-space: pre-wrap;
+  line-height: 1.25;
+}
+.cpoc-text-edit {
+  text-align: left;
+  white-space: pre;
+  line-height: 1.25;
+}
+
+/* group + frame + screen: click-through except title and border */
+.react-flow__node-group,
+.react-flow__node-frame,
+.react-flow__node-screen,
+.react-flow__node-stroke {
+  pointer-events: none !important;
+}
+.cpoc-group .cpoc-stroke,
+.cpoc-frame .cpoc-stroke,
+.cpoc-screen .cpoc-stroke {
+  pointer-events: stroke;
+  stroke-width: inherit;
+}
+.cpoc-group-fill {
+  fill: var(--s);
+  fill-opacity: 0.06;
+}
+.cpoc-group-title,
+.cpoc-frame-title {
+  position: absolute;
+  left: 14px;
+  top: 8px;
+  pointer-events: all;
+  /* JojoPen sets group titles in a small bold sans, not the hand font. */
+  font-family: var(--type-ui, system-ui, sans-serif);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--t);
+  max-width: calc(100% - 28px);
+}
+.cpoc-frame-title {
+  color: var(--c-label);
+  top: -26px;
+  left: 2px;
+}
+.cpoc-group-label {
+  font-weight: 400;
+}
+.cpoc-frame-stroke {
+  stroke: var(--c-edge);
+  stroke-dasharray: 2 0;
+  --s: var(--c-edge);
+}
+.cpoc-title-edit {
+  text-align: left;
+  min-width: 120px;
+}
+
+/* table */
+.cpoc-table {
+  --f: var(--r-data-f);
+  font-family: var(--cpoc-font);
+}
+.cpoc-table-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  color: var(--t);
+  font-size: calc(20px * var(--fscale));
+}
+.cpoc-table-schema {
+  font-size: calc(14px * var(--fscale));
+  color: var(--c-label);
+}
+.cpoc-col {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 8px;
+  font-size: calc(17px * var(--fscale));
+  color: var(--c-ink);
+}
+.cpoc-col-key {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--c-label);
+  cursor: pointer;
+  pointer-events: none;
+  position: relative;
+  z-index: 4;
+}
+.cpoc-root[data-tool="select"] .cpoc-col-key {
+  pointer-events: all;
+}
+.cpoc-key-none {
+  opacity: 0.2;
+}
+.cpoc-key-pk {
+  color: var(--r-cache-s);
+}
+.cpoc-key-fk {
+  color: var(--r-compute-s);
+}
+.cpoc-col-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  position: relative;
+  z-index: 4;
+  pointer-events: none;
+}
+.cpoc-col-type {
+  color: var(--c-label);
+  font-size: calc(15px * var(--fscale));
+  white-space: nowrap;
+  position: relative;
+  z-index: 4;
+  pointer-events: none;
+}
+.cpoc-root[data-tool="select"] .cpoc-col-name,
+.cpoc-root[data-tool="select"] .cpoc-col-type {
+  pointer-events: all;
+}
+.cpoc-null {
+  font-style: normal;
+  opacity: 0.6;
+  margin-left: 2px;
+}
+.cpoc-col-edit,
+.cpoc-table-edit {
+  text-align: left;
+  font-size: inherit;
+}
+.cpoc-col-del {
+  position: relative;
+  z-index: 4;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  line-height: 16px;
+  border-radius: 9px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+  color: var(--ui-muted);
+  cursor: pointer;
+  font-size: 13px;
+}
+.cpoc-col-del:hover {
+  color: var(--r-security-s);
+  border-color: var(--r-security-s);
+}
+
+/* screens and wireframe widgets */
+.cpoc-screen {
+  --s: var(--c-ink);
+  --f: var(--c-bg2);
+}
+.cpoc-screen-fill {
+  fill: var(--c-bg2);
+}
+.cpoc-screen-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -30px;
+  text-align: center;
+  font-size: calc(18px * var(--fscale));
+  color: var(--c-label);
+  pointer-events: all;
+}
+.cpoc-screen[data-device="desktop"] .cpoc-screen-title {
+  top: 4px;
+  text-align: center;
+  font-size: calc(15px * var(--fscale));
+  pointer-events: all;
+}
+.cpoc-screen-dots {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  display: flex;
+  gap: 5px;
+  pointer-events: none;
+}
+.cpoc-screen-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.4px solid var(--c-edge);
+}
+.cpoc-wire {
+  --s: var(--c-edge);
+  --f: transparent;
+}
+.cpoc-wire-fill {
+  fill: color-mix(in srgb, var(--c-ink) 5%, transparent);
+}
+.cpoc-wire[data-widget="button"] {
+  --s: var(--r-compute-s);
+}
+.cpoc-wire[data-widget="button"] .cpoc-wire-fill {
+  fill: var(--r-compute-f);
+}
+.cpoc-wire-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: calc(17px * var(--fscale));
+  color: var(--c-ink);
+  text-align: center;
+  pointer-events: none;
+}
+.cpoc-wire-label[data-widget="input"] {
+  justify-content: flex-start;
+  color: var(--c-label);
+}
+.cpoc-wire-label[data-widget="button"] {
+  color: var(--r-compute-t);
+}
+.cpoc-wire-label[data-widget="card"] {
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding-bottom: 20px;
+  font-size: calc(16px * var(--fscale));
+}
+.cpoc-wire-label[data-widget="nav"],
+.cpoc-wire-label[data-widget="tabs"] {
+  justify-content: space-around;
+  padding: 0;
+}
+.cpoc-wire-label[data-widget="nav"] span,
+.cpoc-wire-label[data-widget="tabs"] span {
+  flex: 1;
+  text-align: center;
+}
+
+/* freehand */
+.cpoc-ink-stroke {
+  fill: var(--s, var(--c-ink));
+  stroke: none;
+  pointer-events: visiblePainted;
+}
+
+/* resizing */
+.cpoc-resize-handle {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--c-bg);
+  border: 1.5px solid var(--c-sel);
+  z-index: 5;
+}
+.cpoc-resize-line {
+  border-color: transparent;
+}
+
+/* ---- edges ------------------------------------------------------------------------------------- */
+.cpoc-edge-hit {
+  stroke: transparent;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.cpoc-edge-line,
+.cpoc-edge-head {
+  stroke: var(--c-edge);
+  stroke-width: 1.7;
+  pointer-events: none;
+}
+.cpoc-edge[data-selected] .cpoc-edge-line,
+.cpoc-edge[data-selected] .cpoc-edge-head {
+  stroke: var(--c-sel);
+}
+.cpoc-edge[data-selected] g.cpoc-edge-line-ink {
+  color: var(--c-sel);
+}
+g.cpoc-edge-line-ink {
+  color: var(--c-edge);
+  pointer-events: none;
+}
+.cpoc-edge-dot {
+  fill: var(--c-bg);
+  stroke: var(--c-sel);
+  stroke-width: 1.6;
+}
+.cpoc-edge-dot-snap {
+  fill: var(--c-sel);
+}
+.cpoc-edge-plate {
+  fill: var(--c-bg);
+}
+.cpoc-edge-label text {
+  fill: var(--c-label);
+  font-family: var(--cpoc-font);
+  pointer-events: none;
+}
+.cpoc-edge-edit {
+  font-family: var(--cpoc-font);
+  font-size: calc(15px * var(--fscale));
+  background: var(--c-bg);
+  border-radius: 6px;
+  border: 1px solid var(--c-sel);
+  height: 28px;
+  padding: 3px 6px;
+}
+.cpoc-connection-preview .cpoc-edge-line {
+  stroke: var(--c-sel);
+}
+
+/* ---- chrome ------------------------------------------------------------------------------------ */
+.cpoc-chrome {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+}
+.cpoc-chrome > * {
+  pointer-events: all;
+}
+.cpoc-root[data-zen="true"] .cpoc-chrome:not(.cpoc-toast-wrap) {
+  display: none;
+}
+.cpoc-root[data-zen="true"] .react-flow__minimap,
+.cpoc-root[data-zen="true"] .react-flow__attribution {
+  display: none;
+}
+
+.cpoc-panel {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  box-shadow: var(--ui-shadow);
+  color: var(--ui-ink);
+}
+
+.cpoc-topbar {
+  left: 12px;
+  right: 12px;
+  top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.cpoc-topbar > .cpoc-panel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+}
+.cpoc-brand {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding-right: 4px;
+}
+.cpoc-label-sm {
+  color: var(--ui-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.cpoc-spacer {
+  flex: 1;
+  pointer-events: none !important;
+}
+
+.cpoc-btn,
+.cpoc-select {
+  font: inherit;
+  color: var(--ui-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 9px;
+  min-height: 28px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.cpoc-select {
+  background: var(--ui-bg2);
+  border-color: var(--ui-border);
+  appearance: none;
+  padding-right: 8px;
+}
+.cpoc-select option {
+  background: var(--ui-bg);
+  color: var(--ui-ink);
+}
+.cpoc-btn:hover {
+  background: var(--ui-hover);
+}
+.cpoc-btn[data-active="true"] {
+  background: var(--ui-active);
+  color: var(--ui-active-ink);
+}
+.cpoc-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.cpoc-btn:focus-visible,
+.cpoc-select:focus-visible,
+.cpoc-picker-input:focus-visible {
+  outline: 2px solid var(--c-sel);
+  outline-offset: 1px;
+}
+.cpoc-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--ui-bg2);
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+}
+.cpoc-seg .cpoc-btn {
+  padding: 2px 8px;
+  min-height: 24px;
+  border-radius: 7px;
+}
+.cpoc-range {
+  width: 84px;
+  accent-color: var(--c-sel);
+}
+
+.cpoc-tools {
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+}
+.cpoc-tool {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 9px;
+}
+.cpoc-tool svg {
+  width: 20px;
+  height: 20px;
+}
+.cpoc-tool kbd {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font: 600 8px/1 var(--type-mono, monospace);
+  color: var(--ui-muted);
+}
+.cpoc-tool-sep {
+  width: 1px;
+  margin: 6px 4px;
+  background: var(--ui-border);
+}
+
+.cpoc-ctx {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+.cpoc-ctx .cpoc-btn {
+  padding: 3px 7px;
+  min-height: 28px;
+}
+.cpoc-ctx-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 3px 4px;
+  background: var(--ui-border);
+}
+.cpoc-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--s);
+  background: var(--f);
+  display: inline-block;
+  flex: none;
+}
+.cpoc-swatch-btn {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+.cpoc-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 170px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.cpoc-menu .cpoc-btn {
+  justify-content: flex-start;
+  width: 100%;
+}
+.cpoc-menu-wrap {
+  position: relative;
+}
+.cpoc-topbar .cpoc-menu {
+  left: auto;
+  right: 0;
+  min-width: 290px;
+}
+.cpoc-menu-right {
+  display: contents;
+}
+.cpoc-menu-rule {
+  height: 1px;
+  margin: 3px 4px;
+  background: var(--ui-border);
+}
+.cpoc-ctx .cpoc-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.cpoc-zoom {
+  left: 12px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+}
+.cpoc-zoom .cpoc-btn {
+  min-height: 28px;
+  padding: 3px 8px;
+}
+
+.cpoc-hud {
+  left: 12px;
+  top: 64px;
+  padding: 8px 10px;
+  font: 11px/1.5 var(--type-mono, monospace);
+  min-width: 220px;
+  white-space: pre;
+  pointer-events: none !important;
+}
+
+.cpoc-toast-wrap {
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+}
+.cpoc-toast {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow);
+  color: var(--ui-ink);
+  white-space: nowrap;
+}
+
+.cpoc-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 38%);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 14vh;
+}
+.cpoc-picker {
+  width: min(520px, calc(100vw - 32px));
+  overflow: hidden;
+}
+.cpoc-picker-input {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ui-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ui-border);
+  padding: 14px 16px;
+  outline: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.cpoc-picker-list {
+  max-height: 340px;
+  overflow: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.cpoc-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cpoc-picker-item[data-active="true"] {
+  background: var(--ui-active);
+  color: var(--ui-active-ink);
+}
+.cpoc-picker-item svg {
+  flex: none;
+}
+.cpoc-picker-role {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ui-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.cpoc-picker-empty {
+  padding: 18px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+.cpoc-picker-foot {
+  display: flex;
+  gap: 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--ui-border);
+  color: var(--ui-muted);
+  font-size: 12px;
+  align-items: center;
+}
+.cpoc-kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  text-align: center;
+  font: 600 11px/1.4 var(--type-mono, monospace);
+  color: var(--ui-ink);
+  background: var(--ui-bg2);
+  border: 1px solid var(--ui-border);
+  border-radius: 5px;
+}
+
+.cpoc-modal {
+  width: min(860px, calc(100vw - 32px));
+  max-height: 78vh;
+  overflow: auto;
+  padding: 18px 22px 22px;
+}
+.cpoc-modal h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.cpoc-modal h3 {
+  margin: 14px 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.cpoc-keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 4px 22px;
+}
+.cpoc-keys > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.cpoc-tool-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+.cpoc-tool-layer[data-tool="pen"] {
+  cursor: crosshair;
+}
+.cpoc-tool-layer[data-tool="eraser"] {
+  cursor: none;
+}
+.cpoc-tool-layer[data-tool="text"] {
+  cursor: text;
+}
+.cpoc-tool-layer:not(
+  [data-tool="pen"],
+  [data-tool="eraser"],
+  [data-tool="text"]
+) {
+  cursor: crosshair;
+}
+.cpoc-tool-layer svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.cpoc-rubber {
+  fill: color-mix(in srgb, var(--c-sel) 10%, transparent);
+  stroke: var(--c-sel);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.cpoc-live-stroke {
+  fill: var(--s, var(--c-ink));
+}
+.cpoc-eraser-ring {
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cpoc-root * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
