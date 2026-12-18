@@ -26,7 +26,6 @@ the project authorization boundary.
 
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
-| Persistent collaborative Canvas | Accepted React Flow POC, private storage and existing project authorization. [Plan 17](../../prompts/17-persistent-collaborative-canvas.md) is approved and in verification. | Two humans edit, reopen and recover native scenes and private images. Future MCP editing uses the same authorized operations. |
 | Realtime and activity follow-up | Extend Plan 13’s project subscriptions and activity patterns as future modules gain persistence. | Each module verifies scoped updates, revocation, reconnect and attribution. |
 | First MCP integration and connected agents | Existing services and task operations; official MCP TS SDK, Streamable HTTP, separate scoped revocable agent identities, client compatibility and connection UI. Narrow context/task tools, claims, progress and blockers; no raw DB tools. | Actual Codex smoke test (Claude Code where available), agent update visible in UI, SDK/Inspector tests for revocation, isolation and concurrent claims. |
 
@@ -102,6 +101,8 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 - [x] [Persistent Chat and conversation realtime](../../prompts/14-persistent-chat-and-realtime.md). Verified human channels and private DMs, message history and author actions, unread tracking, shared previews and conversation realtime. Applied the additive migration to Neon development. Manual acceptance is pending.
 - [x] [File storage and Chat attachments](../../prompts/15-file-storage-and-attachments.md). Verified private filesystem storage, quota-bounded uploads with validation and previews, scoped downloads with immediate revocation, cleanup, and a paired database/filesystem restore. Applied the additive migration to Neon development. The user verified the flow remotely over Funnel and accepted the plan. Deferred: the mobile draft-chip "Ready" label.
 - [x] [Persistent collaborative documents](../../prompts/16-collaborative-documents.md). Verified local disposable-PostgreSQL API suites, 1440 px/390 px browser flows, live collaboration and Neon restore drills. Migration `0005` was applied to Neon development and the implementation was accepted. External Tailscale Funnel, final deployment acceptance and extended reliability checks remain pending.
+
+- [x] [Persistent collaborative Canvas](../../prompts/17-persistent-collaborative-canvas.md). Accepted native scenes, private images and revision-checked collaboration. Verified the existing Neon migration `0006`, a current paired restore, two-member editing and reload recovery. Future MCP editing must use the same authorized operations. Hand panning, large-selection performance and public-distribution licensing remain follow-ups.
 
 Keep optional ideas in [Improvements](improvements.md).
 

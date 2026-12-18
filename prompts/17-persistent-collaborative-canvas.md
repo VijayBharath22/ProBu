@@ -1,6 +1,6 @@
 # 17 · Persistent Collaborative Canvas
 
-Status: approved
+Status: done
 
 **Request**
 
@@ -235,7 +235,7 @@ Approval covers the proposed equal-member soft delete policy, Documents visibili
 
 ## Result (close-out)
 
-The implementation is on `feat/persistent-canvas`. The original checkpoint
+The implementation was developed on `feat/persistent-canvas`. The original checkpoint
 `df0347f` remains on `poc/canvas`. The production module imports the original
 checkpoint editor, with its renderer, shapes, connectors, icons, shortcuts and
 layout. The source moved into `apps/web/src/features/canvas`, while the native
@@ -243,10 +243,11 @@ reducer moved to `packages/contracts/src/canvas`. The existing development route
 still exercises the shared editor. Production removes fixture controls, mock
 collaboration, benchmark controls and browser-local scene saves.
 
-Migration `0006_military_penance.sql` was applied only to disposable PostgreSQL
-17. The implemented tables and retention behavior are in
-[data-model.md](../docs/architecture/data-model.md). There were no shared Neon
-writes, deployments or external service costs.
+Initial implementation verification applied migration `0006_military_penance.sql`
+to disposable PostgreSQL 17. The implemented tables and retention behavior are
+in [data-model.md](../docs/architecture/data-model.md). Neon already recorded
+`0006` when close-out verification began. This close-out used read-only Neon
+checks and made no deployment or external service expenditure.
 
 ### Verification evidence
 
@@ -286,7 +287,37 @@ writes, deployments or external service costs.
   corresponding source, individual trademark and recoloring terms, and final
   outbound license compatibility.
 
-### Implementation choices and remaining verification
+### Neon post-migration verification
+
+- The configured ProBu-dev direct and pooled endpoints matched in AWS Singapore
+  and used certificate-verified TLS. Both reported PostgreSQL 18.7, seven
+  matching migration hashes and timestamps, and all 36 public tables. Migration
+  `0006` was already recorded as applied when verification began.
+- All five Canvas tables, 48 validated constraints (including non-null
+  constraints) and nine valid indexes matched a clean PostgreSQL 18 replay of
+  the Drizzle migrations. Public application columns, constraints, indexes and
+  enums matched across all 36 tables. Offline `pnpm db:generate` reported no
+  changes.
+- With the application stopped and no other active database client observed, a
+  current custom PostgreSQL dump and private-storage archive were taken and
+  checksum-verified. An isolated restore matched all 36 table fingerprints and
+  all 17 private-object hashes. Eleven stored originals and their applicable
+  preview lengths also matched database metadata. The backup is kept in the
+  private local ProBu backup directory outside the repository.
+- Fresh isolated PostgreSQL tests passed for Auth (16), Projects (5), Tasks (2),
+  Chat (2), Files (15), Documents (4), document collaboration (6), and Canvas
+  API (2). The Canvas web store suite passed (3). An isolated HTTP and
+  WebSocket smoke test used two signed-in members to create a Canvas, commit
+  edits in both directions, and retrieve an uploaded original and private
+  WebP preview. A fresh sign-in after API restart reopened revision 2 and
+  returned the same image bytes.
+- Read-only checks at the end matched all application row fingerprints and
+  private-object hashes from the start of current verification. The original
+  pre-migration backup and historical data-preservation comparison were
+  unavailable for verification. No migration or fixture writes were made to
+  Neon during close-out.
+
+### Implementation choices and remaining limitations
 
 Socket.IO uses the existing authorized project room. Since every current
 human member can read every live Canvas, a second per-canvas socket room
@@ -297,10 +328,11 @@ Structural undo conservatively requires the expected scene revision.
 A pending operation remains in the open editor until saved, reapplied,
 discarded or the user explicitly leaves. Auth revocation clears it.
 
-The accepted Hand behavior is retained and tracked in the roadmap. Shared
-Neon migration and manual user acceptance are pending. Plan status remains
-approved until acceptance. The existing Vite large chunk and compiler runtime
-directive warnings appeared during the production build.
+The user accepted Plan 17 and confirmed that acceptance carries forward after
+current post-migration verification. The accepted Hand behavior and
+large-selection performance limits remain tracked in the roadmap. The
+public-distribution licensing checks above remain pending. The production build
+reported the existing Vite large-chunk and compiler runtime directive warnings.
 
 ## What we learned
 

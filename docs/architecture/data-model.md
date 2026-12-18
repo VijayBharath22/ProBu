@@ -5,8 +5,8 @@ This document describes the application tables in the Drizzle schema and migrati
 and the service rules that PostgreSQL constraints alone cannot enforce.
 
 The Neon ProBu development database on PostgreSQL 18.7 was verified on
-2026-12-18 after migration `0005`. Its `public` schema contains 31 application
-tables in total.
+2026-12-18 with migration `0006` already recorded as applied. Its `public`
+schema contains 36 application tables in total.
 
 | Module | Tables |
 | --- | ---: |
@@ -16,10 +16,12 @@ tables in total.
 | Chat | 5 |
 | File storage | 3 |
 | Documents | 6 |
+| Canvas | 5 |
 
 The Documents tables have 73 validated PostgreSQL catalog constraints, including
-non-null constraints, and 15 indexes. This inventory excludes
-`drizzle.__drizzle_migrations`.
+non-null constraints, and 15 indexes. Canvas has 48 validated catalog
+constraints, including non-null constraints, and nine valid indexes. This
+inventory excludes `drizzle.__drizzle_migrations`.
 
 ## Implemented tables
 
@@ -239,6 +241,13 @@ Human project members can use every live canvas. Canvas shares the Documents
 visibility enum and defaults to `ai_enabled`. Any future AI or agent caller
 must establish its own authorization, check the live visibility epoch and
 exclude Human-only content, files and metadata.
+
+Plan 17 confirmed the existing Neon migration ledger and compared the live
+application catalog with a clean migration replay. A current paired database
+and private-storage backup restored with matching data and object fingerprints.
+The [Plan 17 record](../../prompts/17-persistent-collaborative-canvas.md)
+distinguishes current verification from unavailable original pre-migration
+evidence.
 
 ### Future persistence
 

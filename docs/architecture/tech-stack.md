@@ -116,7 +116,17 @@ Yjs/Hocuspocus handles document synchronization; Socket.IO handles application e
 
 Tiptap’s editor schema is versioned. The collaborative body is the `body` Yjs XML fragment, stored in PostgreSQL as a debounced binary snapshot with a compare-and-swap revision. Hocuspocus shares the Express HTTP listener with Socket.IO and authenticates human sessions before loading a document. Human search reads a rebuildable text projection. Plan 16 defines the [editor extensions and durability protocol](../../prompts/16-collaborative-documents.md).
 
-CopilotKit adoption remains pending the Excalidraw Studio prototype. The accepted POC includes automatic layout. Plan 17 proposes revision-checked collaboration over existing Socket.IO invalidations and REST.
+CopilotKit adoption remains pending the Excalidraw Studio prototype. The
+persistent Canvas uses the accepted React Flow editor and lazy ELK automatic
+layout. The server commits each completed scene batch through REST with a
+scene-wide revision check and an idempotent receipt. Authorized Socket.IO
+project invalidations carry Canvas IDs and revisions. Active editors reconcile
+through REST on reconnect and poll every 20 seconds for missed notifications.
+Undo is session-local, and structural undo checks the expected scene revision.
+Private Canvas images reuse the project file service and scoped bindings.
+[Plan 17](../../prompts/17-persistent-collaborative-canvas.md) records the pending
+public-distribution audit for ELK worker notices and corresponding source,
+brand artwork terms and outbound license compatibility.
 
 ## 4. Backend ecosystem
 
@@ -547,7 +557,7 @@ These rules govern every feature, regardless of transport, model provider or dep
 | Database schema, API and MCP tool contracts | Pending | Dedicated design sessions before implementation |
 | Deletion/recovery and agent token rotation | Pending | Account, project lifecycle and connected agent planning |
 | Archive specification and vault portable encryption details | Pending | Archive/vault planning and round-trip tests |
-| Canvas concurrency | Proposed | Plan 17 proposes atomic revision-checked scene batches. |
+| Canvas concurrency | Implemented | Atomic revision-checked scene batches, idempotent receipts and post-commit invalidation. |
 | CopilotKit | Deferred | Future AI evaluation and Studio source/license review. |
 | MIT compatibility with copied code/assets | Pending verification | Before reuse/distribution |
 | Gemini model/dimensions, chunk sizes, retrieval thresholds | Pending | AI feature implementation and evaluation |
