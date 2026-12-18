@@ -29,7 +29,9 @@ function canonicalAuthOrigin(value: string | undefined): Plugin {
         const target = URL.parse(request.url ?? "", origin.origin);
         if (
           target?.origin !== origin.origin ||
-          !["/", "/sign-in", "/sign-up"].includes(target.pathname)
+          !["/", "/sign-in", "/sign-up", "/account/settings"].includes(
+            target.pathname,
+          )
         )
           return next();
         response.writeHead(302, {

@@ -1,5 +1,6 @@
-import type { HumanProfile } from "@probu/contracts";
+import { accountSettingsPath, type HumanProfile } from "@probu/contracts";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { Brand, AgentNote } from "../auth/layout";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
@@ -38,15 +39,20 @@ export function Onboarding({
           <span>
             {profile.name} · {profile.email}
           </span>
-          <Button
-            variant="link"
-            className="onboarding-sign-out"
-            type="button"
-            onClick={signOut}
-            disabled={signingOut}
-          >
-            {signingOut ? "Signing out…" : "Sign out"}
-          </Button>
+          <span className="onboarding-account-actions">
+            <Button variant="link" asChild>
+              <Link to={accountSettingsPath}>Account settings</Link>
+            </Button>
+            <Button
+              variant="link"
+              className="onboarding-sign-out"
+              type="button"
+              onClick={signOut}
+              disabled={signingOut}
+            >
+              {signingOut ? "Signing out…" : "Sign out"}
+            </Button>
+          </span>
         </span>
       }
       notice={

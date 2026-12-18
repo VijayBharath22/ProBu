@@ -159,9 +159,22 @@ Email/password requires a configured transport and verified email. Registration
 and recovery accept 8–128 characters without character class requirements.
 Mailpit provides a loopback SMTP sink for development. Production requires a
 transactional sender before enabling email/password. Google and GitHub can be
-configured separately and account linking is disabled. The first authenticated
-destination is onboarding. Project access and last project restoration require
-the future membership service.
+configured separately. The first authenticated destination is onboarding.
+Project access and last project restoration require the future membership service.
+
+[Plan 11](../../prompts/11-explicit-account-linking.md) adds authenticated Account
+Settings. With Better Auth 1.7.30, explicit linking is enabled and implicit linking,
+different-email linking and unlinking all methods are disabled. ProBu exposes no
+unlink endpoint. Link initiation and callback require the same recently created,
+active server session, a verified local email and a matching verified provider
+email. The existing unique provider identity index prevents a provider subject
+from attaching to another user. Linked methods resolve to the original user ID.
+Social-only users can add a password through an email confirmation bound to their
+user, current email and browser session. PostgreSQL stores the confirmation digest
+in the existing verification table and claims it once before Better Auth sets the
+password. Anonymous password recovery remains limited to established credentials. OAuth
+callback failures log only the provider, an allowlisted code and the HTTP status.
+Cancelled consent is excluded.
 
 Agents can read/create/modify ordinary authorized project content and coordinate via tasks and allowed chat. They cannot access human-only channels, private DMs, vault/ENV values or associated restricted attachments. Built-in AI uses a restricted AI actor even when a human asks it a question. Proposed additional safeguards: agents cannot manage membership/credentials, delete entire projects or request unrestricted exports; destructive human operations require appropriate confirmation. Detailed deletion and recovery semantics remain pending.
 

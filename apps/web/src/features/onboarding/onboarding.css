@@ -194,6 +194,12 @@ label.archive-dropzone {
   object-fit: cover;
 }
 
+.onboarding-account-actions {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
 .onboarding-initial {
   display: inline-grid;
   place-items: center;
@@ -204,6 +210,10 @@ label.archive-dropzone {
 @media (max-width: 620px) {
   .onboarding-account {
     width: 100%;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .onboarding-account-actions {
+    grid-column: 2;
   }
 }
 

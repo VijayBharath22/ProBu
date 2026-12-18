@@ -1,7 +1,18 @@
-import { passwordLength } from "@probu/contracts";
+import {
+  accountSettingsPath,
+  passwordLength,
+  socialProviderSchema,
+} from "@probu/contracts";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import {
+  addOAuthServerContext,
+  APIError,
+  createAuthMiddleware,
+  getAuthoritativeSessionFromCtx,
+  getOAuthState,
+} from "better-auth/api";
+import { z } from "zod";
 
 import type { createDatabase } from "../db/client.js";
 import * as schema from "../db/schema/auth.js";
@@ -15,6 +26,22 @@ type AuthConfig = {
   github?: Provider;
   mail?: AuthMail;
 };
+
+export const accountChangeWindowMs = 10 * 60 * 1000;
+
+export function isRecentAuthentication(createdAt: Date) {
+  return Date.now() - createdAt.getTime() < accountChangeWindowMs;
+}
+
+const linkIntent = z.object({
+  provider: socialProviderSchema,
+  sessionId: z.string(),
+});
+const linkRequest = z.strictObject({
+  provider: socialProviderSchema,
+  callbackURL: z.string(),
+  errorCallbackURL: z.string(),
+});
 
 export function createHumanAuth(
   db: ReturnType<typeof createDatabase>["db"],
@@ -60,7 +87,41 @@ export function createHumanAuth(
     account: {
       encryptOAuthTokens: true,
       storeAccountCookie: false,
-      accountLinking: { enabled: false, disableImplicitLinking: true },
+      accountLinking: {
+        enabled: true,
+        disableImplicitLinking: true,
+        allowDifferentEmails: false,
+        allowUnlinkingAll: false,
+        updateUserInfoOnLink: false,
+      },
+    },
+    user: {
+      async validateUserInfo({ user, source }, ctx) {
+        if (source.action !== "link-account") return;
+        const oauth = await getOAuthState();
+        const intent = linkIntent.safeParse(oauth?.serverContext);
+        const current = await getAuthoritativeSessionFromCtx(ctx);
+        if (
+          !intent.success ||
+          !oauth?.link ||
+          !current ||
+          !isRecentAuthentication(current.session.createdAt) ||
+          current.session.id !== intent.data.sessionId ||
+          current.user.id !== oauth.link.userId ||
+          current.user.id !== user.id ||
+          source.oauth?.providerId !== intent.data.provider ||
+          ctx.path !== "/callback/:id" ||
+          ctx.params?.id !== intent.data.provider
+        )
+          return { error: "link_session_invalid" };
+        if (
+          !current.user.emailVerified ||
+          user.emailVerified !== true ||
+          current.user.email.toLowerCase() !== user.email?.toLowerCase()
+        )
+          return { error: "link_email_mismatch" };
+        return undefined;
+      },
     },
     socialProviders: { google: config.google, github: config.github },
     emailAndPassword: {
@@ -134,6 +195,38 @@ export function createHumanAuth(
             !body?.idToken &&
             !body?.additionalData &&
             !body?.requestSignUp;
+        } else if (ctx.path === "/link-social") {
+          const input = linkRequest.safeParse(body);
+          if (
+            !input.success ||
+            !config[input.data.provider] ||
+            !exactDestination(
+              input.data.callbackURL,
+              `${accountSettingsPath}?linked=${input.data.provider}`,
+            ) ||
+            !exactDestination(
+              input.data.errorCallbackURL,
+              `${accountSettingsPath}?link=failed`,
+            )
+          )
+            throw APIError.fromStatus("BAD_REQUEST", {
+              message: "Invalid account link request.",
+            });
+          const current = await getAuthoritativeSessionFromCtx(ctx);
+          if (!current || !isRecentAuthentication(current.session.createdAt))
+            throw APIError.from("FORBIDDEN", {
+              code: "RECENT_SIGN_IN_REQUIRED",
+              message: "Sign in again before linking.",
+            });
+          if (!current.user.emailVerified)
+            throw APIError.from("FORBIDDEN", {
+              code: "EMAIL_NOT_VERIFIED",
+              message: "Verify your email before linking.",
+            });
+          await addOAuthServerContext({
+            provider: input.data.provider,
+            sessionId: current.session.id,
+          });
         } else if (ctx.path === "/sign-up/email") {
           allowed =
             !body?.image &&

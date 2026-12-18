@@ -99,8 +99,8 @@ onboarding.
 Configure either provider independently. Use the same origin for the browser,
 `BETTER_AUTH_URL` and provider callbacks. The local examples use
 `http://127.0.0.1:5173`, which is a different origin from `http://localhost:5173`.
-The development server redirects sign-in and sign-up pages to the configured
-origin when you open them using the other local address.
+The development server redirects sign-in, sign-up and Account Settings pages
+to the configured origin when you open them using the other local address.
 Keep provider secrets in `apps/api/.env` or the server secret store.
 
 | Provider | Developer setup                                                                                                                                                                                          | Server variables                           |
@@ -111,8 +111,29 @@ Keep provider secrets in `apps/api/.env` or the server secret store.
 For deployment, use the public HTTPS origin with the same callback paths.
 Use a separate GitHub OAuth App for the deployment. A provider becomes available
 after both credentials are configured and the API is restarted. Initial OAuth
-sign-in requires a verified provider email. Account linking is disabled, so use
-the original sign-in method for an existing address.
+sign-in requires a verified provider email.
+
+### Add a sign-in method to an existing account
+
+1. Sign in with your existing method and open **Account settings** from onboarding.
+2. Choose **Connect Google** or **Connect GitHub** and authorize ProBu with an
+   account whose verified email matches your ProBu email. If your session is
+   more than ten minutes old, sign in again and reopen settings. GitHub uses the
+   email returned by its profile, or its primary address when the profile email
+   is private.
+3. If you signed up with a provider, choose **Set password** when email delivery
+   is available. Open the confirmation email in the same signed-in browser
+   before the recent sign-in window ends, then set an 8–128 character password.
+   For local Mailpit testing, open a message for a disposable address in the
+   Mailpit inbox.
+
+All connected methods sign in to the same ProBu account. Linking requires an
+explicit action in settings. The app currently offers no way to remove a method
+or merge accounts.
+
+Failed OAuth callbacks log the provider, an allowlisted error code, and the
+HTTP status on the API server. The log omits emails, identifiers, credentials,
+authorization codes, and cookie values. Cancelled consent is excluded.
 
 ### Deployment requirements
 

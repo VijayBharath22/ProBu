@@ -1,7 +1,9 @@
 import {
+  accountSettingsPath,
   authCapabilitiesSchema,
   healthResponseSchema,
   humanProfileSchema,
+  socialProviderSchema,
 } from "@probu/contracts";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import express from "express";
@@ -9,6 +11,9 @@ import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
 
 import type { createHumanAuth } from "./auth/service.js";
+import { accountSettings } from "./auth/account-settings.js";
+import type { AuthMail } from "./auth/email.js";
+import { logOAuthCallbackFailure } from "./auth/oauth-errors.js";
 import type { createDatabase } from "./db/client.js";
 
 type Auth = ReturnType<typeof createHumanAuth>;
@@ -21,6 +26,7 @@ const publicErrors = new Set([
   "INVALID_TOKEN",
   "PASSWORD_TOO_SHORT",
   "PASSWORD_TOO_LONG",
+  "RECENT_SIGN_IN_REQUIRED",
 ]);
 const emailRoutes = new Set([
   "/sign-in/email",
@@ -47,10 +53,15 @@ const oauthCallbackFeedback = new Map([
   ["invalid_code", "exchange"],
   ["email_not_found", "email"],
   ["email_not_verified", "email"],
+  ["email_does_not_match", "email"],
+  ["link_email_mismatch", "email"],
+  ["link_session_invalid", "expired"],
+  ["account_already_linked_to_different_user", "conflict"],
 ]);
 const postRoutes = new Set([
   ...emailRoutes,
   "/sign-in/social",
+  "/link-social",
   "/sign-out",
   "/revoke-other-sessions",
 ]);
@@ -63,11 +74,13 @@ const mailRequests = new Set([
 export function createApp(options: {
   database?: ReturnType<typeof createDatabase>;
   auth?: Auth;
+  mail?: AuthMail;
   capabilities?: Capabilities;
   isStopping?: () => boolean;
   trustedProxy?: string;
 }) {
   const { auth, database, capabilities = noCapabilities } = options;
+  const authOrigin = auth ? String(auth.options.baseURL) : undefined;
   const app = express();
   app.disable("x-powered-by");
   if (options.trustedProxy) app.set("trust proxy", options.trustedProxy);
@@ -146,6 +159,23 @@ export function createApp(options: {
   });
 
   const generalLimit = limiter(60_000, 120);
+  const linkLimit = limiter(
+    60_000,
+    10,
+    (path) => path !== "/api/auth/link-social",
+  );
+  if (auth && database) {
+    app.use(
+      "/api/account",
+      generalLimit,
+      accountSettings({
+        auth,
+        db: database.db,
+        mail: options.mail,
+        capabilities,
+      }),
+    );
+  }
   const signInLimit = limiter(
     60_000,
     10,
@@ -159,24 +189,57 @@ export function createApp(options: {
     toNodeHandler(async (request) => {
       const path = new URL(request.url).pathname.slice("/api/auth".length);
       const result = await auth.handler(request);
-      if (result.status >= 300 && result.status < 400) {
-        if (path.startsWith("/callback/") && result.headers.has("location")) {
-          const target = new URL(result.headers.get("location")!, request.url);
-          if (target.searchParams.has("error")) {
-            // Better Auth appends its error to the configured error URL.
-            const reason = target.searchParams.getAll("error").at(-1)!;
-            const destination = new URL(
-              "/sign-in?error=oauth",
-              String(auth.options.baseURL),
-            );
-            const feedback = oauthCallbackFeedback.get(reason);
-            if (feedback) destination.searchParams.set("feedback", feedback);
-            const headers = new Headers(result.headers);
-            headers.set("location", destination.href);
-            headers.delete("content-length");
-            return new Response(null, { status: result.status, headers });
-          }
+      const callback =
+        path.startsWith("/callback/") &&
+        socialProviderSchema.safeParse(path.slice("/callback/".length));
+      if (callback && callback.success) {
+        const location = result.headers.get("location");
+        const target = location ? new URL(location, authOrigin) : undefined;
+        const callbackError = target?.searchParams.getAll("error").at(-1);
+        const responseError =
+          result.status >= 400
+            ? errorBody.safeParse(
+                await result
+                  .clone()
+                  .json()
+                  .catch(() => null),
+              )
+            : undefined;
+        const code =
+          callbackError ??
+          (responseError?.success ? responseError.data.code : undefined);
+        if (callbackError !== undefined || result.status >= 400) {
+          const linkDestination =
+            target?.origin === authOrigin &&
+            target?.pathname === accountSettingsPath &&
+            target.searchParams.get("link") === "failed";
+          // Native callbacks can fail before the stored return URL is recovered.
+          // Only choose a recovery page here. This session cannot authorize a link.
+          const current = linkDestination
+            ? null
+            : await auth.api
+                .getSession({
+                  headers: request.headers,
+                  query: { disableRefresh: true, disableCookieCache: true },
+                })
+                .catch(() => null);
+          const settings = linkDestination || Boolean(current);
+          const destination = new URL(
+            settings
+              ? `${accountSettingsPath}?link=failed`
+              : "/sign-in?error=oauth",
+            authOrigin,
+          );
+          const feedback = code && oauthCallbackFeedback.get(code);
+          if (feedback) destination.searchParams.set("feedback", feedback);
+          logOAuthCallbackFailure(callback.data, code, result.status);
+          const headers = new Headers(result.headers);
+          headers.set("location", destination.href);
+          headers.delete("content-length");
+          return new Response(null, { status: 302, headers });
         }
+      }
+      if (result.status >= 300 && result.status < 400) {
         return result;
       }
       const data = result.headers
@@ -221,7 +284,7 @@ export function createApp(options: {
           { headers },
         );
       }
-      if (path === "/sign-in/social")
+      if (path === "/sign-in/social" || path === "/link-social")
         return Response.json(socialBody.parse(data), { headers });
       return Response.json({ status: true }, { headers });
     });
@@ -230,6 +293,7 @@ export function createApp(options: {
     "/api/auth/*splat",
     generalLimit,
     signInLimit,
+    linkLimit,
     (request, response, next) => {
       const path = request.path.slice("/api/auth".length);
       const allowed =
@@ -258,7 +322,8 @@ export function createApp(options: {
       const origin = request.get("origin");
       if (
         request.method === "POST" &&
-        ((origin && origin !== auth?.options.baseURL) ||
+        (((origin || path === "/link-social") &&
+          origin !== auth?.options.baseURL) ||
           request.get("sec-fetch-site") === "cross-site")
       ) {
         response.status(403).json({ code: "AUTH_REQUEST_FAILED" });

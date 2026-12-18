@@ -14,6 +14,19 @@ export const authCapabilitiesSchema = z.object({
   github: z.boolean(),
 });
 
+export const socialProviderSchema = z.enum(["google", "github"]);
+export const accountSettingsPath = "/account/settings";
+export const signInMethodsSchema = z.object({
+  connected: authCapabilitiesSchema,
+  available: authCapabilitiesSchema,
+  recent: z.boolean(),
+  emailVerified: z.boolean(),
+});
+export const addPasswordSchema = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  password: z.string().min(passwordLength.min).max(passwordLength.max),
+});
+
 export const humanProfileSchema = z.object({
   name: z.string(),
   email: z.email(),

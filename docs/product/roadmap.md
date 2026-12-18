@@ -1,7 +1,7 @@
 # ProBu — Living Roadmap
 
 **Destination:** `docs/product/roadmap.md`  
-**Updated:** 2026-12-17\
+**Updated:** 2026-12-18\
 **Status:** Advisory priorities, not an implementation instruction or fixed schedule.  
 **Companion documents:** [Product requirements](requirements.md) · [Technology specification](../architecture/tech-stack.md) · [Agent instructions](../../AGENTS.md)
 
@@ -18,8 +18,8 @@ Move items between sections when priorities or prerequisites materially change. 
 
 ## Now — Establish real application functionality
 
-Human authentication and the PostgreSQL foundation are verified. Projects and
-membership are the next implementation slice.
+Human authentication, explicit account linking and the PostgreSQL foundation
+are verified. Projects and membership remain the next planned slice.
 
 ## Next — Make the first useful collaboration slice
 
@@ -80,7 +80,9 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 
 - [x] [PostgreSQL database foundation](../../prompts/09-database-foundation.md). Verified live Neon TLS and readiness, isolated migration tooling, graceful shutdown and credential exclusion.
 
-- [x] [Human authentication and connected navigation](../../prompts/10-real-authentication-and-navigation.md). Verified database sessions, revocation, local email verification and recovery, protected onboarding and the Neon authentication migration. Manual Google OAuth and the account-linking restriction were verified. Real GitHub OAuth and production email delivery remain pending.
+- [x] [Human authentication and connected navigation](../../prompts/10-real-authentication-and-navigation.md). Verified database sessions, revocation, local email verification and recovery, protected onboarding and the Neon authentication migration. Manual Google OAuth and the account-linking restriction were verified. Production email delivery remains pending.
+
+- [x] [Explicit account linking](../../prompts/11-explicit-account-linking.md). The account holder confirmed live Google and GitHub authentication and explicit linking. Isolated tests covered session binding, identity collisions and password setup.
 
 Keep optional ideas in [Improvements](improvements.md).
 

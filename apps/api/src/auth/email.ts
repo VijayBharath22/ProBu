@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 
 export type AuthMail = (message: {
   to: string;
-  purpose: "verify" | "reset";
+  purpose: "verify" | "reset" | "add-password";
   url: string;
 }) => Promise<void>;
 
@@ -37,23 +37,24 @@ export function createAuthMailer(
           },
         },
   );
+  const subjects = {
+    verify: "Verify your ProBu email",
+    reset: "Reset your ProBu password",
+    "add-password": "Confirm adding a password to ProBu",
+  };
   return async ({ to, purpose, url }) => {
     try {
       await transport.sendMail({
         from,
         to,
-        subject:
-          purpose === "verify"
-            ? "Verify your ProBu email"
-            : "Reset your ProBu password",
-        text:
-          purpose === "verify"
-            ? `Verify your ProBu email: ${url}`
-            : `Reset your ProBu password: ${url}`,
+        subject: subjects[purpose],
+        text: `${subjects[purpose]}: ${url}`,
       });
     } catch {
       // A recipient-specific delivery failure must not reveal account existence.
       console.error("Authentication mail transport failed.");
+      if (purpose === "add-password")
+        throw new Error("Authentication mail unavailable.");
     }
   };
 }

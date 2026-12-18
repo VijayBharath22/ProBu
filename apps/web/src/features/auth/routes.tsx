@@ -9,6 +9,7 @@ import {
   type RouteObject,
 } from "react-router";
 import {
+  accountSettingsPath,
   authCapabilitiesSchema,
   humanProfileSchema,
   type AuthCapabilities,
@@ -18,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Onboarding } from "../onboarding/onboarding";
 import { AuthPage } from "./auth-page";
+import { AccountSettings } from "./account-settings";
 import { authClient } from "./client";
 import { AuthLayout } from "./layout";
 import type { Mode, Outcome, Submit } from "./forms";
@@ -129,6 +131,18 @@ function LiveOnboarding() {
       signOut={() => void signOut()}
       signingOut={busy}
       signOutFailed={failed}
+    />
+  );
+}
+
+function LiveAccountSettings() {
+  const { profile, refresh } = useOutletContext<SessionContext>();
+  if (!profile) return <Navigate replace to="/sign-in" />;
+  return (
+    <AccountSettings
+      key={profile.email}
+      email={profile.email}
+      refreshSession={refresh}
     />
   );
 }
@@ -387,6 +401,7 @@ export const liveRoutes: RouteObject = {
   children: [
     { index: true, Component: RedirectHome },
     { path: "/onboarding", Component: LiveOnboarding },
+    { path: accountSettingsPath, Component: LiveAccountSettings },
     { path: "/verify-email", Component: VerificationScreen },
     { path: "/projects/*", Component: RedirectHome },
     ...(

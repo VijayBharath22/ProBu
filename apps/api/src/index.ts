@@ -33,6 +33,7 @@ function start() {
   const app = createApp({
     database: database || undefined,
     auth,
+    mail,
     capabilities: {
       email: Boolean(mail),
       google: Boolean(authEnv?.google),

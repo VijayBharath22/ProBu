@@ -1,0 +1,60 @@
+.entry.account-settings {
+  max-width: 760px;
+}
+.account-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 8px 0 28px;
+  font-size: 16px;
+}
+.account-settings-header .entry-brand {
+  margin: 0;
+}
+.entry .account-settings-sheet h2 {
+  margin: 32px 0 12px;
+  font-size: 25px;
+}
+.account-settings-sheet.entry-sheet:before {
+  right: -5px;
+}
+.account-settings-email,
+.account-methods p,
+.account-password-form > p {
+  font-size: 16px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.account-settings-note {
+  margin: 18px 0;
+  font-size: 16px;
+}
+.account-settings-note button {
+  margin-top: 10px;
+}
+.account-methods {
+  margin-top: 12px;
+}
+.account-methods li,
+.account-method-provider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.account-methods li {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--ink-muted);
+  padding: 15px 0;
+  font-size: 18px;
+}
+.account-password-form {
+  margin-top: 24px;
+}
+.account-password-form h3 {
+  font-weight: 700;
+}
+.account-password-form fieldset {
+  margin-top: 14px;
+}
