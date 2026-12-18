@@ -5,8 +5,8 @@ This document describes the application tables in the Drizzle schema and migrati
 and the service rules that PostgreSQL constraints alone cannot enforce.
 
 The Neon ProBu development database on PostgreSQL 18.7 was verified on
-2026-12-18 after migration `0005`. Its `public` schema contains 31 application
-tables in total.
+2026-12-18 with migration `0006` already recorded as applied. Its `public`
+schema contains 36 application tables in total.
 
 | Module | Tables |
 | --- | ---: |
@@ -16,10 +16,12 @@ tables in total.
 | Chat | 5 |
 | File storage | 3 |
 | Documents | 6 |
+| Canvas | 5 |
 
 The Documents tables have 73 validated PostgreSQL catalog constraints, including
-non-null constraints, and 15 indexes. This inventory excludes
-`drizzle.__drizzle_migrations`.
+non-null constraints, and 15 indexes. Canvas has 48 validated catalog
+constraints, including non-null constraints, and nine valid indexes. This
+inventory excludes `drizzle.__drizzle_migrations`.
 
 ## Implemented tables
 
@@ -211,9 +213,45 @@ drills. External Funnel and extended deployment reliability checks are tracked
 as pending deployment-verification work rather than as local implementation
 gaps.
 
+### Canvas
+
+Migration `0006_military_penance.sql` adds five tables. The native structured
+scene is authoritative. React Flow state, active tools and pending gestures
+remain in the editor.
+
+| Table | Role |
+| --- | --- |
+| `canvases` | Project, title, visibility and visibility epoch, metadata version, creator/updater and timestamps. A scoped index supports title and ID pagination. Deletion creates a tombstone and schedules content purge after 30 days. |
+| `canvas_states` | One row per project and canvas. Bounded JSONB stores the element map and order. Separate columns store scene format and revision. |
+| `canvas_mutations` | Unique project, actor and operation ID. A canonical request hash and compact receipt allow authorized retries without duplicate writes. |
+| `canvas_activity` | Body-free human attribution for create, edit, rename, visibility and deletion. Edits coalesce per actor and canvas over 30 minutes. |
+| `canvas_file_bindings` | Composite project/canvas and project/file references. One binding per stored file tracks live scene references and time of last detach. |
+
+The Canvas service locks current membership and session, serializes operation
+receipts and takes a write lock on the scoped canvas row. It writes the next
+scene, file reference changes, receipt and activity in one transaction.
+Socket.IO invalidation follows commit. Scene revision and metadata version
+are independent. The file cleanup worker locks the same canvas row before
+claiming detached files past seven days. It uses the existing object store and
+quota accounting. Deletion immediately closes scene and file access. The
+retention sweep removes the title, scene and mutation receipts and queues
+attachment disposal. It retains the attributed tombstone and activity.
+
+Human project members can use every live canvas. Canvas shares the Documents
+visibility enum and defaults to `ai_enabled`. Any future AI or agent caller
+must establish its own authorization, check the live visibility epoch and
+exclude Human-only content, files and metadata.
+
+Plan 17 confirmed the existing Neon migration ledger and compared the live
+application catalog with a clean migration replay. A current paired database
+and private-storage backup restored with matching data and object fingerprints.
+The [Plan 17 record](../../prompts/17-persistent-collaborative-canvas.md)
+distinguishes current verification from unavailable original pre-migration
+evidence.
+
 ### Future persistence
 
-New tables for agent credentials, AI retrieval and its derived data, canvas,
+New tables for agent credentials, AI retrieval and its derived data,
 vault and archives are future work.
 Each feature plan will define its own tables. The existing board and column
 tables provide the foundation for future management of multiple boards and

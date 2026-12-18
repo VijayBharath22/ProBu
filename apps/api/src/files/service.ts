@@ -1,3 +1,4 @@
+import { isCanvasFile, sweepCanvasFiles } from "./canvas-bindings.js";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
@@ -160,6 +161,7 @@ export function fileService(
 
   async function sweep() {
     await sweepDeletedDocuments(db);
+    await sweepCanvasFiles(db);
     await claimDocumentOrphans(db, offlineDocument);
     const rows = await db
       .select({
@@ -174,7 +176,7 @@ export function fileService(
           and(
             inArray(files.state, ["reserved", "uploading", "ready"]),
             lte(files.expiresAt, now),
-            sql`not ${isDocumentFile(db, files.id)}`,
+            sql`not ${isDocumentFile(db, files.id)} and not ${isCanvasFile(db, files.id)}`,
           ),
           and(eq(files.state, "purging"), lte(files.purgeAfter, now)),
         ),
@@ -197,7 +199,7 @@ export function fileService(
               and(
                 inArray(files.state, ["reserved", "uploading", "ready"]),
                 lte(files.expiresAt, now),
-                sql`not ${isDocumentFile(db, files.id)}`,
+                sql`not ${isDocumentFile(db, files.id)} and not ${isCanvasFile(db, files.id)}`,
               ),
               and(eq(files.state, "purging"), lte(files.purgeAfter, now)),
             ),
@@ -338,12 +340,14 @@ export function fileService(
             sql`select pg_advisory_xact_lock(hashtextextended(${"doc-file:" + scope.documentId}, 0))`,
           );
           await requireScope(tx, actor, scope, true);
-        } else await requireScope(tx, actor, scope);
+        } else await requireScope(tx, actor, scope, "canvasId" in scope);
         const declared = declareFile(
           input.filename,
           input.contentType,
           config.policy.types,
         );
+        if ("canvasId" in scope && !declared.mediaType.startsWith("image/"))
+          throw new ProjectError(415, "INVALID_CANVAS_IMAGE");
         if (input.sizeBytes > config.policy.maxFileBytes)
           throw new ProjectError(413, "FILE_LIMIT");
         const preview = declared.mediaType.startsWith("image/");

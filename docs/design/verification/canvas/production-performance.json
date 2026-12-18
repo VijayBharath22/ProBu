@@ -1,0 +1,74 @@
+[
+  {
+    "fixture": "shortener",
+    "factor": 1,
+    "initialRenderMs": 509,
+    "commitMs": 14,
+    "panP95": 16.8,
+    "nodes": 15,
+    "edges": 8
+  },
+  {
+    "fixture": "shortener",
+    "factor": 4,
+    "initialRenderMs": 687,
+    "commitMs": 14,
+    "panP95": 16.7,
+    "nodes": 15,
+    "edges": 8
+  },
+  {
+    "fixture": "complex",
+    "factor": 1,
+    "initialRenderMs": 401,
+    "commitMs": 18,
+    "panP95": 16.7,
+    "nodes": 24,
+    "edges": 13
+  },
+  {
+    "fixture": "complex",
+    "factor": 4,
+    "initialRenderMs": 576,
+    "commitMs": 18,
+    "panP95": 16.8,
+    "nodes": 24,
+    "edges": 13
+  },
+  {
+    "fixture": "load150",
+    "factor": 1,
+    "initialRenderMs": 430,
+    "commitMs": 41,
+    "panP95": 16.7,
+    "nodes": 270,
+    "edges": 207
+  },
+  {
+    "fixture": "load150",
+    "factor": 4,
+    "initialRenderMs": 723,
+    "commitMs": 41,
+    "panP95": 66.6,
+    "nodes": 270,
+    "edges": 207
+  },
+  {
+    "fixture": "load300",
+    "factor": 1,
+    "initialRenderMs": 458,
+    "commitMs": 57,
+    "panP95": 33.3,
+    "nodes": 600,
+    "edges": 425
+  },
+  {
+    "fixture": "load300",
+    "factor": 4,
+    "initialRenderMs": 821,
+    "commitMs": 57,
+    "panP95": 166.5,
+    "nodes": 600,
+    "edges": 425
+  }
+]

@@ -48,6 +48,7 @@ import "./projects.css";
 const LiveChat = lazy(async () => ({
   default: (await import("../chat/live-chat")).LiveChat,
 }));
+const LiveCanvas = lazy(() => import("../canvas/live"));
 const LiveDocuments = lazy(async () => ({
   default: (await import("../documents/live-documents")).LiveDocuments,
 }));
@@ -343,6 +344,16 @@ function Destination({ slug, label }: { slug?: string; label: string }) {
         />
       </Suspense>
     );
+  if (slug === "canvas" && profile)
+    return (
+      <Suspense fallback={<EntryStatus title="Opening Canvas…" />}>
+        <LiveCanvas
+          key={profile.id + "/" + project.id}
+          projectId={project.id}
+          viewerId={profile.id}
+        />
+      </Suspense>
+    );
   if (slug === "overview") return <ProjectOverview project={project} />;
   if (slug === "tasks") return <LiveTasks />;
   if (slug === "members") return <Members project={project} />;
@@ -383,7 +394,9 @@ export const projectRoutes: RouteObject[] = [
             ? "chat/:conversationId?/:segment?/:messageId?"
             : module.slug === "documents"
               ? "documents/:documentId?"
-              : module.slug,
+              : module.slug === "canvas"
+                ? "canvas/:canvasId?"
+                : module.slug,
         handle: { workspaceModule: module },
         element: (
           <Destination

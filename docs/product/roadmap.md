@@ -42,7 +42,6 @@ For new MVP features, keep document sync on Yjs/Hocuspocus and keep canvas persi
 | Resource links and cloud storage | Chat attachments on private local storage are done (Plan 15). Remaining: resource links, scoped search, and an S3 adapter/AWS SDK v3 or R2 when needed. | Resource links and search over files, with no AI access to attachments or derived data from private DMs or human-only channels. |
 | Human-only vault | Human auth and project policy; Node crypto AES-256-GCM, protected keys, unique nonces, masked reveal/copy, secret versions and human ENV import/export. | Ciphertext at rest; denied AI/outsider access, tampering fails closed, no secrets in logs or activity. |
 | Collaborative documents | [Plan 16](../../prompts/16-collaborative-documents.md) covers human editing, private attachments and durable Yjs state. Future MCP operations must edit the live collaborative state and honor document visibility. | Implementation and local/Neon restore verification are complete and recorded. External Funnel and extended reliability verification remain deployment milestones, not implementation acceptance. |
-| Editable canvas | Excalidraw, native scene/assets, stable element links, validated MCP editing and conflict semantics; Studio reference subject to license/compatibility. | Human and agent edits remain editable and persisted; invalid/unauthorized edits rejected. |
 | Search, decisions, links and overview | Existing resources; PostgreSQL FTS, pg_trgm, exact identifiers, separate human and AI-eligible search, evidence-linked decisions and cross-resource links. Complete actual overview/activity. | Relevant keyword results without AI keys; links and summaries respect both endpoints' permissions; restricted metadata excluded. |
 | Portable project archives | Stable source IDs and native formats across modules; versioned ZIP `.probu` manifest, JSON/JSONL, checksums, originals, editable docs/scenes, read-only archive and editable restore. Streaming ZIP library chosen during planning. | Clean-instance round trip, integrity/links/attribution preserved, corrupt/oversized/traversal archives rejected. Project-wide export excludes private DMs and credentials; vault omitted by default, separately encrypted inclusion only if approved. Preserve human-only restrictions; rebuild indexes; historical agents cannot authenticate. |
 
@@ -62,6 +61,9 @@ For new MVP features, keep document sync on Yjs/Hocuspocus and keep canvas persi
 - Before publication: secret scanning, dependency/license review, README/setup/security/recovery guidance; MIT subject to compatibility. Optional simple release tags and GitHub Releases; GHCR only for distributing images. No elaborate release automation.
 
 ### Future / deferred (not dropped)
+
+Canvas follow-ups include SQL and DBML import/export, schema-to-diagram conversion and richer structured relationships, connector editing and reconnection, more node templates and architecture icons, better database and wireframe components, presentation mode, large-selection performance, Hand panning over elements and temporary Space panning, and further visual and mobile refinements.
+
 
 - **Performance follow-up after the functional MVP.** Compare the same Chat send and task move over loopback and remote access. Time database checkout, SQL, lock wait, mutation acknowledgement and peer refresh separately. On the laptop in the December 2026 audit, warm loopback HTTP was about 1–6 ms, warm pooled Neon queries took 56–74 ms, and read-only transactions with 9, 14 and 24 sequential commands took 0.54–0.59 s, 0.94–1.12 s and 1.54–1.63 s respectively. Funnel was off during the probes. Use the next remote test to verify the WebSocket upgrade and measure the relay path separately. Prioritize batched task reordering, shorter transactions, batched realtime authorization, narrower refetches and better mutation reconciliation. Review pool size and API/database locality with deployment measurements. Preserve revocation, operation IDs, version checks and post-commit delivery.
 
@@ -100,6 +102,8 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 - [x] [File storage and Chat attachments](../../prompts/15-file-storage-and-attachments.md). Verified private filesystem storage, quota-bounded uploads with validation and previews, scoped downloads with immediate revocation, cleanup, and a paired database/filesystem restore. Applied the additive migration to Neon development. The user verified the flow remotely over Funnel and accepted the plan. Deferred: the mobile draft-chip "Ready" label.
 - [x] [Persistent collaborative documents](../../prompts/16-collaborative-documents.md). Verified local disposable-PostgreSQL API suites, 1440 px/390 px browser flows, live collaboration and Neon restore drills. Migration `0005` was applied to Neon development and the implementation was accepted. External Tailscale Funnel, final deployment acceptance and extended reliability checks remain pending.
 
+- [x] [Persistent collaborative Canvas](../../prompts/17-persistent-collaborative-canvas.md). Accepted native scenes, private images and revision-checked collaboration. Verified the existing Neon migration `0006`, a current paired restore, two-member editing and reload recovery. Future MCP editing must use the same authorized operations. Hand panning, large-selection performance and public-distribution licensing remain follow-ups.
+
 Keep optional ideas in [Improvements](improvements.md).
 
 ## Key milestones
@@ -132,6 +136,7 @@ Playwright can be used for screenshots/browser verification without creating an 
 ## Significant roadmap changes
 
 
+- 2026-12-18 — Manual acceptance of the Canvas POC establishes the editor baseline and moves persistent Canvas into Next. The earlier Canvas mockup is historical.
 - 2026-12-18 — Completed Chat attachments on private filesystem storage. The remaining work (renamed "Resource links and cloud storage") covers resource links, scoped search over files and an optional cloud adapter. See [Plan 15](../../prompts/15-file-storage-and-attachments.md).
 - 2026-12-19 — Kept functional MVP work ahead of performance tuning. Read-only timing probes showed that sequential Neon calls can account for much of the reported delay. Deferred tuning and recorded concurrency considerations for new modules.
 

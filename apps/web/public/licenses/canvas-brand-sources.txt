@@ -1,0 +1,145 @@
+PostgreSQL
+Source: https://wiki.postgresql.org/wiki/Logo
+Guidelines: https://www.postgresql.org/about/policies/trademarks/
+Artwork license declared by Simple Icons: No individual license field
+
+Redis
+Source: https://redis.io/brand-guidelines
+Guidelines: https://redis.io/brand-guidelines
+Artwork license declared by Simple Icons: No individual license field
+
+Apache Kafka
+Source: https://apache.org/logos
+Guidelines: https://www.apache.org/foundation/marks
+Artwork license declared by Simple Icons: Apache-2.0
+
+Docker
+Source: https://www.docker.com/company/newsroom/media-resources/
+Guidelines: https://www.docker.com/company/newsroom/media-resources/
+Artwork license declared by Simple Icons: No individual license field
+
+Kubernetes
+Source: https://github.com/kubernetes/kubernetes/tree/cac53883f4714452f3084a22e4be20d042a9df33/logo
+Artwork license declared by Simple Icons: No individual license field
+
+NGINX
+Source: https://www.nginx.com/press/
+Guidelines: https://www.nginx.com/press/
+Artwork license declared by Simple Icons: No individual license field
+
+MongoDB
+Source: https://www.mongodb.com/pressroom
+Artwork license declared by Simple Icons: No individual license field
+
+Node.js
+Source: https://nodejs.org/en/about/branding
+Guidelines: https://nodejs.org/en/about/branding
+Artwork license declared by Simple Icons: No individual license field
+
+React
+Source: https://github.com/facebook/create-react-app/blob/282c03f9525fdf8061ffa1ec50dce89296d916bd/test/fixtures/relative-paths/src/logo.svg
+Artwork license declared by Simple Icons: No individual license field
+
+TypeScript
+Source: https://www.typescriptlang.org/branding
+Guidelines: https://www.typescriptlang.org/branding
+Artwork license declared by Simple Icons: No individual license field
+
+RabbitMQ
+Source: https://www.rabbitmq.com
+Guidelines: https://www.rabbitmq.com/trademark-guidelines.html
+Artwork license declared by Simple Icons: No individual license field
+
+MySQL
+Source: https://www.mysql.com/about/legal/logos.html
+Guidelines: https://www.mysql.com/about/legal/logos.html
+Artwork license declared by Simple Icons: No individual license field
+
+SQLite
+Source: https://github.com/sqlite/sqlite/blob/43e862723ec680542ca6f608f9963c0993dd7324/art/sqlite370.eps
+Artwork license declared by Simple Icons: No individual license field
+
+Elasticsearch
+Source: https://www.elastic.co/brand
+Artwork license declared by Simple Icons: No individual license field
+
+Stripe
+Source: https://stripe.com/newsroom/information
+Artwork license declared by Simple Icons: No individual license field
+
+Cloudflare
+Source: https://www.cloudflare.com/logo/
+Guidelines: https://www.cloudflare.com/trademark/
+Artwork license declared by Simple Icons: No individual license field
+
+GitHub
+Source: https://github.com/logos
+Guidelines: https://github.com/logos
+Artwork license declared by Simple Icons: No individual license field
+
+GraphQL
+Source: https://graphql.org/brand
+Guidelines: https://graphql.org/brand
+Artwork license declared by Simple Icons: No individual license field
+
+Python
+Source: https://www.python.org/community/logos/
+Guidelines: https://www.python.org/community/logos/
+Artwork license declared by Simple Icons: No individual license field
+
+Go
+Source: https://blog.golang.org/go-brand
+Guidelines: https://blog.golang.org/go-brand
+Artwork license declared by Simple Icons: No individual license field
+
+Vercel
+Source: https://vercel.com/geist/brands
+Guidelines: https://vercel.com/geist/brands
+Artwork license declared by Simple Icons: No individual license field
+
+Supabase
+Source: https://github.com/supabase/supabase/blob/4031a7549f5d46da7bc79c01d56be4177dc7c114/packages/common/assets/images/supabase-logo-wordmark--light.svg
+Artwork license declared by Simple Icons: No individual license field
+
+Prometheus
+Source: https://prometheus.io
+Artwork license declared by Simple Icons: No individual license field
+
+Grafana
+Source: https://grafana.com
+Artwork license declared by Simple Icons: No individual license field
+
+Express
+Source: https://github.com/openjs-foundation/artwork/blob/3816245ebbf4707bdafde748350ac8476b6b5b62/projects/express/express-icon-black.svg
+Artwork license declared by Simple Icons: No individual license field
+
+Next.js
+Source: https://vercel.com/design/brands#next-js
+Guidelines: https://vercel.com/design/brands#next-js
+Artwork license declared by Simple Icons: No individual license field
+
+Vite
+Source: https://github.com/voidzero-dev/community-design-resources/blob/55902097229cf01cf2a4ceb376f992f5cf306756/brand-assets/vite/vite-icon-color-bracketless.svg
+Artwork license declared by Simple Icons: No individual license field
+
+Tailwind CSS
+Source: https://tailwindcss.com/brand
+Guidelines: https://tailwindcss.com/brand
+Artwork license declared by Simple Icons: No individual license field
+
+Google Cloud
+Source: https://cloud.google.com
+Artwork license declared by Simple Icons: No individual license field
+
+Terraform
+Source: https://www.hashicorp.com/brand
+Guidelines: https://www.hashicorp.com/brand
+Artwork license declared by Simple Icons: No individual license field
+
+FastAPI
+Source: https://github.com/tiangolo/fastapi/blob/ffb4f77a11f83132b521ba0aac6c95792c19e797/docs/en/docs/img/icon-white.svg
+Artwork license declared by Simple Icons: No individual license field
+
+Anthropic
+Source: https://www.anthropic.com
+Artwork license declared by Simple Icons: No individual license field

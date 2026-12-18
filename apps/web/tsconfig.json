@@ -6,7 +6,10 @@
     "jsx": "react-jsx",
     "lib": ["ES2022", "DOM"],
     "types": ["node", "vite/client"],
-    "paths": { "@/*": ["./src/*"] },
+    "paths": {
+      "@/*": ["./src/*"],
+      "elkjs/lib/elk.bundled.js": ["./src/features/canvas/elk-types"]
+    },
     "noEmit": true
   },
   "include": ["src", "vite.config.ts"]
