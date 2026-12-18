@@ -2,35 +2,39 @@ import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import {
+  documentLimits,
   fileTypes,
   type uploadReservation,
   type uploadStatus,
 } from "@probu/contracts";
-import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, or, sql } from "drizzle-orm";
 import { type z } from "zod";
-import { chatScope, chatUnavailable } from "../chat/policy.js";
+import { storedFiles as files, fileUsage } from "../db/schema/index.js";
 import {
-  chatConversations,
-  chatFileBindings as bindings,
-  chatMessages,
-  storedFiles as files,
-  fileUsage,
-  session,
-} from "../db/schema/index.js";
+  bindFile,
+  boundFiles,
+  committedBinding,
+  downloadableFile,
+  permitted,
+  scopeUnavailable,
+  type FileHuman,
+  type FileScope,
+} from "./file-scope.js";
 import { ProjectError } from "../projects/service.js";
 import type { Database, Transaction } from "../tasks/provision.js";
+import {
+  claimDocumentOrphans,
+  isDocumentFile,
+  liveFileCount,
+  sweepDeletedDocuments,
+} from "./document-bindings.js";
 import { fileMetadata } from "./chat-bindings.js";
 import { type FileConfig, previewLimit } from "./config.js";
 import type { LocalFiles } from "./storage.js";
 import { declareFile, validateContents } from "./validation.js";
 
-export type FileHuman = {
-  kind: "human";
-  id: string;
-  sessionId: string;
-  expiresAt: Date;
-};
-type Scope = { projectId: string; room: string };
+export type { FileHuman } from "./file-scope.js";
+type Scope = FileScope;
 type Reader = Database | Transaction;
 type File = typeof files.$inferSelect;
 const unavailable = () => new ProjectError(503, "FILE_STORAGE_UNAVAILABLE");
@@ -51,6 +55,10 @@ export function fileService(
   db: Database,
   config: FileConfig,
   local: LocalFiles,
+  offlineDocument: (id: string, work: () => Promise<void>) => Promise<void> = (
+    _id,
+    work,
+  ) => work(),
 ) {
   const active = new Set<{
     actor: FileHuman;
@@ -64,38 +72,6 @@ export function fileService(
   let timer: ReturnType<typeof setInterval> | undefined;
   let stopped = false;
 
-  function permitted(
-    reader: Reader,
-    actor: FileHuman,
-    scope: Scope,
-    lock = false,
-  ) {
-    if (actor.kind !== "human") throw chatUnavailable();
-    const query = reader
-      .select({
-        id: chatConversations.id,
-        kind: chatConversations.kind,
-        first: chatConversations.firstUser,
-        second: chatConversations.secondUser,
-      })
-      .from(chatConversations)
-      .innerJoin(
-        session,
-        and(
-          eq(session.id, actor.sessionId),
-          eq(session.userId, actor.id),
-          gt(session.expiresAt, now),
-        ),
-      )
-      .where(
-        and(
-          eq(chatConversations.id, scope.room),
-          chatScope(reader, actor, scope.projectId),
-        ),
-      );
-    return lock ? query.for("share", { of: session }) : query;
-  }
-
   async function requireScope(
     reader: Reader,
     actor: FileHuman,
@@ -103,7 +79,7 @@ export function fileService(
     lock = false,
   ) {
     const [row] = await permitted(reader, actor, scope, lock);
-    if (!row) throw chatUnavailable();
+    if (!row) throw scopeUnavailable(scope);
     return row;
   }
 
@@ -115,14 +91,13 @@ export function fileService(
     locked = false,
   ) {
     const query = reader
-      .select({ file: files, messageId: bindings.messageId })
+      .select({ file: files, committed: committedBinding(reader, files.id) })
       .from(files)
-      .innerJoin(bindings, eq(files.id, bindings.fileId))
       .where(
         and(
           eq(files.id, id),
           eq(files.projectId, scope.projectId),
-          eq(bindings.conversationId, scope.room),
+          inArray(files.id, boundFiles(reader, scope)),
           eq(files.uploaderId, actor.id),
         ),
       );
@@ -148,7 +123,7 @@ export function fileService(
         maxTransferMs,
         actor.expiresAt.getTime() - Date.now(),
       );
-      if (ttl <= 0) throw chatUnavailable();
+      if (ttl <= 0) throw scopeUnavailable(scope);
       return await work(
         AbortSignal.any([signal, controller.signal, AbortSignal.timeout(ttl)]),
       );
@@ -161,7 +136,8 @@ export function fileService(
   function interrupt(ids: string[]) {
     const selected = new Set(ids);
     for (const entry of active)
-      if (selected.has(entry.fileId)) entry.controller.abort(chatUnavailable());
+      if (selected.has(entry.fileId))
+        entry.controller.abort(scopeUnavailable(entry.scope));
   }
 
   async function revoke<T>(work: () => Promise<T>) {
@@ -174,7 +150,8 @@ export function fileService(
             const allowed = await permitted(db, entry.actor, entry.scope).catch(
               () => [],
             );
-            if (!allowed.length) entry.controller.abort(chatUnavailable());
+            if (!allowed.length)
+              entry.controller.abort(scopeUnavailable(entry.scope));
           }),
         );
       }
@@ -182,6 +159,8 @@ export function fileService(
   }
 
   async function sweep() {
+    await sweepDeletedDocuments(db);
+    await claimDocumentOrphans(db, offlineDocument);
     const rows = await db
       .select({
         id: files.id,
@@ -195,6 +174,7 @@ export function fileService(
           and(
             inArray(files.state, ["reserved", "uploading", "ready"]),
             lte(files.expiresAt, now),
+            sql`not ${isDocumentFile(db, files.id)}`,
           ),
           and(eq(files.state, "purging"), lte(files.purgeAfter, now)),
         ),
@@ -217,6 +197,7 @@ export function fileService(
               and(
                 inArray(files.state, ["reserved", "uploading", "ready"]),
                 lte(files.expiresAt, now),
+                sql`not ${isDocumentFile(db, files.id)}`,
               ),
               and(eq(files.state, "purging"), lte(files.purgeAfter, now)),
             ),
@@ -243,15 +224,15 @@ export function fileService(
             .where(and(eq(files.id, row.id), eq(files.state, "purging")))
             .returning();
           if (!file) return;
-          const [bound] = await tx
-            .select({ messageId: bindings.messageId })
-            .from(bindings)
-            .where(eq(bindings.fileId, file.id));
+          const [binding] = await tx
+            .select({ committed: committedBinding(tx, files.id) })
+            .from(files)
+            .where(eq(files.id, file.id));
           await tx
             .update(fileUsage)
             .set({
               bytes: sql`${fileUsage.bytes} - ${file.chargedBytes}`,
-              drafts: sql`${fileUsage.drafts} - ${bound?.messageId ? 0 : 1}`,
+              drafts: sql`${fileUsage.drafts} - ${binding?.committed ? 0 : 1}`,
             })
             .where(
               and(
@@ -324,6 +305,26 @@ export function fileService(
     revoke,
     interrupt,
     requireScope,
+    async listDocument(
+      actor: FileHuman,
+      scope: { projectId: string; documentId: string },
+    ) {
+      await requireScope(db, actor, scope);
+      const rows = await db
+        .select()
+        .from(files)
+        .where(
+          and(
+            eq(files.projectId, scope.projectId),
+            inArray(files.state, ["ready", "attached"]),
+            inArray(files.id, boundFiles(db, scope)),
+            sql`exists (${permitted(db, actor, scope)})`,
+          ),
+        )
+        .orderBy(asc(files.createdAt))
+        .limit(documentLimits.attachments);
+      return rows.map(fileMetadata);
+    },
     checkScope: (actor: FileHuman, scope: Scope) =>
       requireScope(db, actor, scope),
     async reserve(
@@ -332,7 +333,12 @@ export function fileService(
       input: z.infer<typeof uploadReservation>,
     ) {
       return db.transaction(async (tx) => {
-        await requireScope(tx, actor, scope);
+        if ("documentId" in scope) {
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${"doc-file:" + scope.documentId}, 0))`,
+          );
+          await requireScope(tx, actor, scope, true);
+        } else await requireScope(tx, actor, scope);
         const declared = declareFile(
           input.filename,
           input.contentType,
@@ -355,9 +361,11 @@ export function fileService(
           .where(usageScope)
           .for("update");
         const [prior] = await tx
-          .select({ file: files, room: bindings.conversationId })
+          .select({
+            file: files,
+            inScope: sql<boolean>`${files.id} in (${boundFiles(tx, scope)})`,
+          })
           .from(files)
-          .innerJoin(bindings, eq(bindings.fileId, files.id))
           .where(
             and(
               eq(files.projectId, scope.projectId),
@@ -366,7 +374,7 @@ export function fileService(
             ),
           );
         if (prior) {
-          if (prior.room !== scope.room) throw chatUnavailable();
+          if (!prior.inScope) throw scopeUnavailable(scope);
           if (
             prior.file.state !== "purged" &&
             (prior.file.filename !== declared.filename ||
@@ -376,6 +384,12 @@ export function fileService(
             throw conflict();
           return status(prior.file);
         }
+        if (
+          "documentId" in scope &&
+          (await liveFileCount(tx, scope.documentId)) >=
+            documentLimits.attachments
+        )
+          throw new ProjectError(413, "FILE_LIMIT");
         const charged = input.sizeBytes + (preview ? previewLimit : 0);
         if (
           usage!.bytes + charged > config.uploaderBytes ||
@@ -396,14 +410,13 @@ export function fileService(
             chargedBytes: charged,
             originalKey: id + ".original",
             previewKey: preview ? id + ".preview" : null,
-            expiresAt: new Date(Date.now() + config.expiryMs),
+            expiresAt: new Date(
+              Date.now() +
+                ("documentId" in scope ? 86_400_000 : config.expiryMs),
+            ),
           })
           .returning();
-        await tx.insert(bindings).values({
-          fileId: id,
-          projectId: scope.projectId,
-          conversationId: scope.room,
-        });
+        await bindFile(tx, scope, id);
         await tx
           .update(fileUsage)
           .set({ bytes: usage!.bytes + charged, drafts: usage!.drafts + 1 })
@@ -416,7 +429,7 @@ export function fileService(
         async (tx) => {
           await requireScope(tx, actor, scope);
           const [row] = await draft(tx, actor, scope, id);
-          if (!row) throw chatUnavailable();
+          if (!row) throw scopeUnavailable(scope);
           return status(row.file);
         },
         { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -426,7 +439,7 @@ export function fileService(
       const changed = await db.transaction(async (tx) => {
         await requireScope(tx, actor, scope);
         const [row] = await draft(tx, actor, scope, id, true);
-        if (!row || row.messageId) throw chatUnavailable();
+        if (!row || row.committed) throw scopeUnavailable(scope);
         if (["purging", "purged"].includes(row.file.state)) return false;
         await tx
           .update(files)
@@ -453,7 +466,7 @@ export function fileService(
         const file = await db.transaction(async (tx) => {
           await requireScope(tx, actor, scope);
           const [row] = await draft(tx, actor, scope, id, true);
-          if (!row || row.messageId) throw chatUnavailable();
+          if (!row || row.committed) throw scopeUnavailable(scope);
           if (
             row.file.state !== "reserved" ||
             row.file.expiresAt.getTime() <= Date.now()
@@ -558,7 +571,7 @@ export function fileService(
     download(
       actor: FileHuman,
       scope: Scope,
-      message: string,
+      message: string | null,
       id: string,
       preview: boolean,
       signal: AbortSignal,
@@ -566,24 +579,9 @@ export function fileService(
     ) {
       return transfer(actor, scope, id, false, signal, async (guard) => {
         async function authorized() {
-          const [file] = await db
-            .select({ file: files })
-            .from(files)
-            .innerJoin(bindings, eq(files.id, bindings.fileId))
-            .innerJoin(chatMessages, eq(bindings.messageId, chatMessages.id))
-            .where(
-              and(
-                eq(files.id, id),
-                eq(files.projectId, scope.projectId),
-                eq(bindings.conversationId, scope.room),
-                eq(chatMessages.id, message),
-                isNull(chatMessages.deletedAt),
-                eq(files.state, "attached"),
-                sql`exists (${permitted(db, actor, scope)})`,
-              ),
-            );
+          const [file] = await downloadableFile(db, actor, scope, message, id);
           if (!file || (preview && !file.file.previewBytes))
-            throw chatUnavailable();
+            throw scopeUnavailable(scope);
           return file.file;
         }
         const file = await authorized();

@@ -67,6 +67,10 @@ export function useProjectRealtime(projectId: string, authorized: boolean) {
         );
         return;
       }
+      if (parsed.data.domain === "documents") {
+        void query.invalidateQueries({ queryKey: [...related, "documents"] });
+        return;
+      }
       void query.invalidateQueries({ queryKey: taskQueryKey(projectId) });
       if (parsed.data.domain === "members") {
         void query.invalidateQueries({ queryKey: [...related, "members"] });

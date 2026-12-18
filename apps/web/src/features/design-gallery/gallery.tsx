@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/tooltip";
 import { InkProvider } from "@/lib/ink/react";
 import { notes, palette, people, sizes, task } from "./fixtures";
+import { DocumentsGallery } from "../documents/document-gallery";
 import "./gallery.css";
 
 function Section({
@@ -452,11 +453,13 @@ export default function Gallery() {
               <a href="#foundations">Foundations</a>
               <a href="#components">Components</a>
               <a href="#paper">Paper & patterns</a>
+              <a href="#documents">Documents</a>
             </nav>
           </Paper>
           <Foundations />
           <Controls />
           <PaperPatterns />
+          <DocumentsGallery />
         </main>
       </TooltipProvider>
     </InkProvider>

@@ -165,7 +165,7 @@ The [approved Chat lifecycle](../../prompts/14-persistent-chat-and-realtime.md) 
 | DOC-06 | Persist meaningful changes and attribution; handle stale updates and reconnect without silently overwriting newer content. |
 | DOC-07 | Include documents in archives in an editable native format, with readable Markdown where supported. |
 
-Exact document version history, folder hierarchy, editor extensions and synchronization persistence are pending. Full Notion-style databases are not required. Agent operations must not bypass live collaborative editing.
+Plan 16 defines nested folders, the rich-text editor, collaborative state persistence and per-document visibility. It defers version history, agent document operations and archival integration. Future agent edits must use the same authoritative collaborative state and recheck document eligibility. See the [Collaborative Documents plan](../../prompts/16-collaborative-documents.md).
 
 ### 4.7 Canvas and architecture diagrams (Core; AI assistance in Intelligence)
 

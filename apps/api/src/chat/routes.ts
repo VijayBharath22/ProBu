@@ -1,4 +1,3 @@
-import { pipeline } from "node:stream/promises";
 import {
   chatDelete,
   chatDetails,
@@ -26,6 +25,7 @@ import {
 import express, { type Request, type Response } from "express";
 import type { z } from "zod";
 import { ProjectError, type HumanActor } from "../projects/service.js";
+import { streamFile, uploadFileContent } from "../files/http.js";
 import type { FileHuman, FileService } from "../files/service.js";
 import { chatUnavailable } from "./policy.js";
 import type { chatService } from "./service.js";
@@ -259,42 +259,16 @@ export function chatRoutes(
         ),
       ),
   );
-  router.put(fileUploadPath + "/content", async (req, res) => {
-    const fileSvc = requireFiles();
-    const encoding = req.headers["content-encoding"];
-    if (encoding && encoding.toLowerCase() !== "identity")
-      throw new ProjectError(415, "UNSUPPORTED_CONTENT_ENCODING");
-    if (!req.is("application/octet-stream"))
-      throw new ProjectError(415, "OCTET_STREAM_REQUIRED");
-    const rawLength = req.headers["content-length"];
-    let length: number | undefined;
-    if (rawLength !== undefined) {
-      if (!/^\d+$/.test(rawLength)) throw new ProjectError(400, "FILE_LENGTH");
-      length = Number(rawLength);
-      if (!Number.isSafeInteger(length))
-        throw new ProjectError(413, "FILE_LIMIT");
-    }
-    const controller = new AbortController();
-    const onClose = () => {
-      if (!res.writableFinished) controller.abort();
-    };
-    req.on("aborted", onClose);
-    res.on("close", onClose);
-    try {
-      const result = await fileSvc.upload(
-        fileActor(res),
-        scope(req),
-        fileParam(req),
-        req,
-        length,
-        controller.signal,
-      );
-      res.json(uploadStatus.parse(result));
-    } finally {
-      req.off("aborted", onClose);
-      res.off("close", onClose);
-    }
-  });
+  router.put(fileUploadPath + "/content", (req, res) =>
+    uploadFileContent(
+      req,
+      res,
+      requireFiles(),
+      fileActor(res),
+      scope(req),
+      fileParam(req),
+    ),
+  );
   router.get(fileUploadPath, async (req, res) =>
     res.json(
       uploadStatus.parse(
@@ -306,66 +280,27 @@ export function chatRoutes(
     await requireFiles().cancel(fileActor(res), scope(req), fileParam(req));
     res.sendStatus(204);
   });
-  async function streamAttachment(
-    req: Request,
-    res: Response,
-    preview: boolean,
-  ) {
-    const fileSvc = requireFiles();
-    const controller = new AbortController();
-    const onClose = () => {
-      if (!res.writableFinished) controller.abort();
-    };
-    res.on("close", onClose);
-    try {
-      await fileSvc.download(
-        fileActor(res),
-        scope(req),
-        message(req),
-        fileParam(req),
-        preview,
-        controller.signal,
-        async (body, fileRow, guard) => {
-          const headers: Record<string, string> = {
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-            "Referrer-Policy": "no-referrer",
-            "Content-Security-Policy": preview
-              ? "default-src 'none'"
-              : "default-src 'none'; sandbox",
-          };
-          if (preview) {
-            headers["Content-Type"] = "image/webp";
-            headers["Content-Disposition"] = "inline";
-            headers["Content-Length"] = String(fileRow.previewBytes!);
-          } else {
-            const ascii = fileRow
-              .filename!.replace(/[^\x20-\x7e]/g, "_")
-              .replace(/["\\]/g, "_");
-            headers["Content-Type"] = "application/octet-stream";
-            headers["Content-Disposition"] =
-              `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileRow.filename!)}`;
-            headers["Content-Length"] = String(fileRow.sizeBytes);
-          }
-          res.set(headers);
-          await pipeline(body, res, { signal: guard });
-        },
-      );
-    } catch (error) {
-      if (res.headersSent) {
-        if (!res.destroyed) res.destroy();
-        return;
-      }
-      throw error;
-    } finally {
-      res.off("close", onClose);
-    }
-  }
   router.get(attachmentPath + "/download", (req, res) =>
-    streamAttachment(req, res, false),
+    streamFile(
+      res,
+      requireFiles(),
+      fileActor(res),
+      scope(req),
+      message(req),
+      fileParam(req),
+      false,
+    ),
   );
   router.get(attachmentPath + "/preview", (req, res) =>
-    streamAttachment(req, res, true),
+    streamFile(
+      res,
+      requireFiles(),
+      fileActor(res),
+      scope(req),
+      message(req),
+      fileParam(req),
+      true,
+    ),
   );
   router.delete(attachmentPath, async (req, res) =>
     res.json(

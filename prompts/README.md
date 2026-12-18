@@ -22,6 +22,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 14 | [Persistent Chat and conversation realtime](14-persistent-chat-and-realtime.md) | done | Later · Hackathon-ready core |
 | 14.1 | [Remote testing with Tailscale Funnel](14.1-remote-testing-with-tailscale-funnel.md) | approved | Plan 14 acceptance follow-up |
 | 15 | [File Storage and Attachments](15-file-storage-and-attachments.md) | done | Later · Hackathon-ready core |
+| 16 | [Collaborative Documents](16-collaborative-documents.md) | done | Later · Hackathon-ready core |
 
 ## Status and workflow
 

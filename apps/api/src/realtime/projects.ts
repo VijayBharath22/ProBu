@@ -9,6 +9,7 @@ import {
 import { fromNodeHeaders } from "better-auth/node";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { Server, type Socket } from "socket.io";
+import { matchesOrigin } from "../http/origin.js";
 import type { createHumanAuth } from "../auth/service.js";
 import { projectMemberships, session } from "../db/schema/index.js";
 import type { Database } from "../tasks/provision.js";
@@ -354,20 +355,14 @@ export function projectRealtime(
     );
   }
 
-  function attach(server: HttpServer) {
+  function attach(server: HttpServer, sharedUpgrade = false) {
     const origin = new URL(String(auth.options.baseURL));
     io = new Server(server, {
       path: "/api/realtime",
       maxHttpBufferSize: 1024,
+      destroyUpgrade: !sharedUpgrade,
       allowRequest(request, callback) {
-        const { headers } = request;
-        callback(
-          null,
-          headers.origin === origin.origin ||
-            (!headers.origin &&
-              headers.host === origin.host &&
-              headers["sec-fetch-site"] === "same-origin"),
-        );
+        callback(null, matchesOrigin(origin, request.headers));
       },
     });
     io.use(async (socket, next) => {

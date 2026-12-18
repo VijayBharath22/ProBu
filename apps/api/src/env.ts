@@ -1,3 +1,4 @@
+import { documentLimits } from "@probu/contracts";
 import { isIP } from "node:net";
 import { z } from "zod";
 
@@ -121,6 +122,45 @@ export function readPoolSettings(env: Environment) {
       "DB_QUERY_TIMEOUT_MS",
       env.DB_QUERY_TIMEOUT_MS ?? "3000",
     ),
+  };
+}
+
+export function readCollaborationEnv(env: Environment) {
+  const debounce = read(
+    integer(100, 10_000),
+    "COLLAB_DEBOUNCE_MS",
+    env.COLLAB_DEBOUNCE_MS ?? "2000",
+  );
+  const maxDebounce = read(
+    integer(debounce, 30_000),
+    "COLLAB_MAX_DEBOUNCE_MS",
+    env.COLLAB_MAX_DEBOUNCE_MS ?? "10000",
+  );
+  return {
+    enabled:
+      read(
+        z.enum(["true", "false"]),
+        "COLLAB_ENABLED",
+        env.COLLAB_ENABLED ?? "true",
+      ) === "true",
+    debounce,
+    maxDebounce,
+    maxDocumentBytes: read(
+      integer(65_536, documentLimits.snapshotBytes),
+      "COLLAB_MAX_DOCUMENT_BYTES",
+      env.COLLAB_MAX_DOCUMENT_BYTES ?? String(documentLimits.snapshotBytes),
+    ),
+    maxConnections: read(
+      integer(2, 100),
+      "COLLAB_MAX_CONNECTIONS",
+      env.COLLAB_MAX_CONNECTIONS ?? "100",
+    ),
+    shutdownGrace: read(
+      integer(1000, 30_000),
+      "COLLAB_SHUTDOWN_GRACE_MS",
+      env.COLLAB_SHUTDOWN_GRACE_MS ?? "8000",
+    ),
+    revocationInterval: 15_000,
   };
 }
 

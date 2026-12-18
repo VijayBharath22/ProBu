@@ -48,6 +48,9 @@ import "./projects.css";
 const LiveChat = lazy(async () => ({
   default: (await import("../chat/live-chat")).LiveChat,
 }));
+const LiveDocuments = lazy(async () => ({
+  default: (await import("../documents/live-documents")).LiveDocuments,
+}));
 const ProjectContext = createContext<Project | null>(null);
 const workspaceProject = (project: Project): WorkspaceProject => ({
   slug: project.id,
@@ -330,6 +333,16 @@ function Destination({ slug, label }: { slug?: string; label: string }) {
         />
       </Suspense>
     );
+  if (slug === "documents" && profile)
+    return (
+      <Suspense fallback={<EntryStatus title="Opening Documents…" />}>
+        <LiveDocuments
+          key={profile.id + "/" + project.id}
+          projectId={project.id}
+          viewerId={profile.id}
+        />
+      </Suspense>
+    );
   if (slug === "overview") return <ProjectOverview project={project} />;
   if (slug === "tasks") return <LiveTasks />;
   if (slug === "members") return <Members project={project} />;
@@ -368,7 +381,9 @@ export const projectRoutes: RouteObject[] = [
         path:
           module.slug === "chat"
             ? "chat/:conversationId?/:segment?/:messageId?"
-            : module.slug,
+            : module.slug === "documents"
+              ? "documents/:documentId?"
+              : module.slug,
         handle: { workspaceModule: module },
         element: (
           <Destination

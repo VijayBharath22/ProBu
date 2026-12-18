@@ -114,7 +114,9 @@ Development fixtures must be clearly identified and isolated behind a replaceabl
 
 Yjs/Hocuspocus handles document synchronization; Socket.IO handles application events, chat, typing and presence. Agent document mutations must integrate with collaborative state rather than overwrite a live document blindly. Canvas tools must operate on validated editable scene elements and preserve links, asset references and attribution.
 
-**Deferred/pending:** CopilotKit adoption pending Excalidraw Studio prototype; ELK.js/advanced auto-layout and JojoPen-style visual enhancements deferred; simultaneous canvas collaboration protocol and conflict resolution pending detailed design; exact editor extensions and persisted Yjs representation pending document plan. These are not blockers for basic canvas editing.
+Tiptap’s editor schema is versioned. The collaborative body is the `body` Yjs XML fragment, stored in PostgreSQL as a debounced binary snapshot with a compare-and-swap revision. Hocuspocus shares the Express HTTP listener with Socket.IO and authenticates human sessions before loading a document. Human search reads a rebuildable text projection. Plan 16 defines the [editor extensions and durability protocol](../../prompts/16-collaborative-documents.md).
+
+CopilotKit adoption remains pending the Excalidraw Studio prototype. Advanced auto-layout, JojoPen-style visual enhancements and simultaneous canvas collaboration remain pending.
 
 ## 4. Backend ecosystem
 

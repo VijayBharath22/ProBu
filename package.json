@@ -22,7 +22,9 @@
     "test:files": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:files",
     "remote:start": "node scripts/remote.mjs start",
     "remote:stop": "node scripts/remote.mjs stop",
-    "remote:status": "node scripts/remote.mjs status"
+    "remote:status": "node scripts/remote.mjs status",
+    "test:documents": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:documents",
+    "test:collab": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:collab"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

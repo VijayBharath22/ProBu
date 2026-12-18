@@ -1,10 +1,12 @@
 import { createServer } from "node:http";
 import { projectRealtime } from "./realtime/projects.js";
+import { collaborationServer } from "./collab/server.js";
 import { createApp } from "./app.js";
 import { createAuthMailer } from "./auth/email.js";
 import { createHumanAuth } from "./auth/service.js";
 import { createDatabase } from "./db/client.js";
-import { readApiEnv, readAuthEnv } from "./env.js";
+import { readApiEnv, readAuthEnv, readCollaborationEnv } from "./env.js";
+import { documentProjection } from "./documents/projection.js";
 import { fileConfig } from "./files/config.js";
 import { fileService, type FileService } from "./files/service.js";
 import { localStorage } from "./files/storage.js";
@@ -16,9 +18,11 @@ async function start() {
   let env: ReturnType<typeof readApiEnv>;
   let authEnv: ReturnType<typeof readAuthEnv>;
   let filesEnv: ReturnType<typeof fileConfig>;
+  let collabEnv: ReturnType<typeof readCollaborationEnv>;
   try {
     env = readApiEnv(process.env);
     filesEnv = fileConfig(process.env);
+    collabEnv = readCollaborationEnv(process.env);
     authEnv = readAuthEnv(
       remote
         ? {
@@ -71,11 +75,24 @@ async function start() {
       : undefined;
   const realtime =
     database && auth ? projectRealtime(database.db, auth) : undefined;
+  const projection =
+    database && auth
+      ? documentProjection(database.db, undefined, !filesEnv.root)
+      : undefined;
+  const collaboration =
+    database && auth && collabEnv.enabled
+      ? collaborationServer(database.db, auth, collabEnv, projection)
+      : undefined;
   let files: FileService | undefined;
   if (database && filesEnv.root) {
     try {
       const local = await localStorage(filesEnv.root, filesEnv.headroom);
-      files = fileService(database.db, filesEnv, local);
+      files = fileService(
+        database.db,
+        filesEnv,
+        local,
+        collaboration?.offlineDocument,
+      );
     } catch (error) {
       console.error(
         error instanceof Error
@@ -89,6 +106,7 @@ async function start() {
   }
   const app = createApp({
     realtime,
+    collaboration,
     files,
     database: database || undefined,
     auth,
@@ -114,16 +132,20 @@ async function start() {
   }
 
   const server = createServer(app);
-  realtime?.attach(server);
+  realtime?.attach(server, Boolean(collaboration));
+  collaboration?.attach(server);
   server.once("error", () => {
     console.error("API could not start. Check that PORT is available.");
     process.exitCode = 1;
-    if (realtime) void realtime.close().finally(closeDatabase);
-    else void closeDatabase();
+    void Promise.allSettled([
+      collaboration?.close(),
+      realtime?.close(),
+    ]).finally(closeDatabase);
   });
   server.listen(env.port, host, () => {
     console.log(`API listening at http://${host}:${env.port}`);
     files?.start();
+    projection?.start();
   });
 
   function stop() {
@@ -135,7 +157,10 @@ async function start() {
         console.error("API shutdown timed out.");
         process.exit(1);
       },
-      env.pool.connectionTimeoutMillis + env.pool.query_timeout + 2000,
+      env.pool.connectionTimeoutMillis +
+        env.pool.query_timeout +
+        collabEnv.shutdownGrace +
+        2000,
     );
 
     const finish = async (error?: Error) => {
@@ -147,11 +172,31 @@ async function start() {
         console.error("File service shutdown failed.");
         process.exitCode = 1;
       });
+      await projection?.close();
       await closeDatabase();
       clearTimeout(deadline);
     };
-    if (realtime) void realtime.close().then(() => finish(), finish);
-    else server.close(finish);
+    void (async () => {
+      let collabDeadline: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          collaboration?.close(),
+          new Promise<never>((_, reject) => {
+            collabDeadline = setTimeout(
+              () => reject(new Error("Collaboration flush timed out")),
+              collabEnv.shutdownGrace,
+            );
+          }),
+        ]);
+      } catch {
+        console.error("Collaboration shutdown could not finish saving.");
+        process.exitCode = 1;
+      } finally {
+        clearTimeout(collabDeadline);
+      }
+      if (realtime) await realtime.close().then(() => finish(), finish);
+      else server.close(finish);
+    })();
   }
 
   process.on("SIGINT", stop);

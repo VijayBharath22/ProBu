@@ -3,6 +3,12 @@
   font-size: 125%;
 
   --desk: #9cc5b9;
+  --documents-mint: #c5e5d8;
+  --documents-violet: #ddd4f3;
+  --documents-code-surface: #30304d;
+  --documents-code-ink: #f2ebdb;
+  --documents-code-caption: #cdc3ea;
+  --documents-caret: #956516;
   --paper: #f6efdc;
   --paper-alt: #efe6cf;
   --paper-card: #fffdf3;

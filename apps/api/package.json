@@ -14,11 +14,15 @@
     "test:projects": "vitest run tests/projects.test.ts",
     "test:tasks": "vitest run tests/tasks.test.ts",
     "test:chat": "vitest run tests/chat.test.ts",
-    "test:files": "vitest run tests/files.test.ts"
+    "test:files": "vitest run tests/files.test.ts",
+    "test:documents": "vitest run tests/documents.test.ts",
+    "test:collab": "vitest run tests/collab.test.ts"
   },
   "dependencies": {
+    "@hocuspocus/server": "4.11.0",
     "@probu/contracts": "workspace:*",
     "better-auth": "1.7.30",
+    "crossws": "0.4.16",
     "drizzle-orm": "0.45.4",
     "express": "5.3.0",
     "express-rate-limit": "8.7.6",
@@ -26,18 +30,23 @@
     "pg": "8.23.1",
     "sharp": "0.35.6",
     "socket.io": "4.8.3",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@hocuspocus/provider": "4.11.0",
     "@types/express": "5.0.6",
     "@types/node": "26.6.12",
     "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
+    "@types/ws": "8.18.2",
     "auth": "1.7.30",
     "drizzle-kit": "0.31.11",
     "supertest": "7.3.2",
     "tsx": "4.23.16",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "ws": "8.23.1"
   }
 }

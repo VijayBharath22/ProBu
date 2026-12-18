@@ -1,4 +1,5 @@
 import { ProjectChat, ChatLoading, ChatError } from "../chat/project-chat";
+import type { DocumentsPreviewSource } from "../documents/documents-source";
 import type { ChatSource } from "../chat/chat-model";
 import { createChatPreview, type ChatPreview } from "../chat/chat-preview";
 import {
@@ -120,6 +121,7 @@ export function createWorkspaceRoutes(
   loadOverview: OverviewSource,
   loadTasks: TaskSource,
   loadChat: ChatSource,
+  loadDocuments: DocumentsPreviewSource,
 ): RouteObject[] {
   const chats = new Map<string, ChatPreview>();
   const taskPreview = createTaskPreview();
@@ -169,7 +171,9 @@ export function createWorkspaceRoutes(
               ? "tasks/:taskId?"
               : module.slug === "chat"
                 ? "chat/:conversationId?/:segment?/:messageId?"
-                : module.slug,
+                : module.slug === "documents"
+                  ? "documents/:documentId?"
+                  : module.slug,
           handle: { workspaceModule: module },
           ...(module.slug === "overview"
             ? {
@@ -224,7 +228,20 @@ export function createWorkspaceRoutes(
                     HydrateFallback: ChatLoading,
                     errorElement: <ChatError />,
                   }
-                : { element: <Destination module={module} /> }),
+                : module.slug === "documents"
+                  ? {
+                      loader: ({ params }) =>
+                        loadDocuments(params.projectSlug!),
+                      lazy: async () => ({
+                        Component: (
+                          await import("../documents/documents-preview")
+                        ).DocumentsPreview,
+                      }),
+                      HydrateFallback: () => (
+                        <p role="status">Opening Documents…</p>
+                      ),
+                    }
+                  : { element: <Destination module={module} /> }),
         })),
         { path: "account", element: <Destination /> },
         { path: "*", Component: MissingModule },

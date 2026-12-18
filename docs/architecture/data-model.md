@@ -1,9 +1,25 @@
 # ProBu database model
 
-PostgreSQL is the source of truth for human identity, projects and tasks. This
-document describes the 20 application tables defined in the checked in Drizzle
-schema and migrations. It also records the service rules that PostgreSQL
-constraints alone cannot enforce.
+PostgreSQL is the source of truth for human identity and persistent project data.
+This document describes the application tables in the Drizzle schema and migrations,
+and the service rules that PostgreSQL constraints alone cannot enforce.
+
+The Neon ProBu development database on PostgreSQL 18.7 was verified on
+2026-12-18 after migration `0005`. Its `public` schema contains 31 application
+tables in total.
+
+| Module | Tables |
+| --- | ---: |
+| Better Auth | 4 |
+| Projects and memberships | 5 |
+| Tasks | 8 |
+| Chat | 5 |
+| File storage | 3 |
+| Documents | 6 |
+
+The Documents tables have 73 validated PostgreSQL catalog constraints, including
+non-null constraints, and 15 indexes. This inventory excludes
+`drizzle.__drizzle_migrations`.
 
 ## Implemented tables
 
@@ -167,10 +183,38 @@ board references. Service authorization determines who may read or write those
 rows. Realtime uses PostgreSQL session and membership checks and sends
 invalidations for refetch through the authorized API.
 
+### Documents
+
+| Table | Role |
+| --- | --- |
+| `document_folders` | Project-scoped folder tree. A composite parent reference prevents cross-project nesting, and the database rejects a direct self-parent. |
+| `documents` | Title, folder, visibility, visibility epoch and optimistic version. Document deletion clears the folder reference while preserving a tombstone. Retention is 30 days before title and body purge. |
+| `document_states` | One project-scoped authoritative Yjs body row per document, created in the same transaction. A nullable `bytea` holds the snapshot, with an 8 MiB database guard. Schema version describes its editor format, and the revision is a compare-and-swap token. |
+| `document_search_content` | Rebuildable body text and source revision. The generated PostgreSQL `simple` text search vector has a GIN index. It stores no eligibility snapshot. |
+| `document_file_bindings` | Scoped links between private `stored_files` and one document, with persisted reference state and an unreferenced timestamp. |
+| `document_activity` | Human-attributed, body-free and title-free activity. Optional operation IDs and fingerprints provide idempotent mutation receipts. |
+
+Document metadata writes hold a shared lock on the actor's membership and use
+optimistic versions. A project-scoped transaction advisory lock serializes tree
+structure changes, including the empty-folder check and the detachment of a
+soft-deleted document. A scoped operation lock protects idempotent receipt
+creation. These operations leave the project row available to unrelated modules.
+
+Visibility defaults to `ai_enabled`. Human project members can access every live
+project document. Future AI readers must separately authorize their actor, check
+the live document's eligibility and match its visibility epoch before using
+derived data. Changing visibility or deleting a document advances the epoch.
+
+Plan 16 close-out verification covers migration `0005` on disposable PostgreSQL,
+application to Neon development, and paired database/private-storage restore
+drills. External Funnel and extended deployment reliability checks are tracked
+as pending deployment-verification work rather than as local implementation
+gaps.
+
 ### Future persistence
 
-New tables for agent credentials, AI retrieval and its derived data, persistent
-documents, canvas, attachments, vault and archives are future work.
+New tables for agent credentials, AI retrieval and its derived data, canvas,
+vault and archives are future work.
 Each feature plan will define its own tables. The existing board and column
 tables provide the foundation for future management of multiple boards and
 custom columns.
@@ -191,8 +235,8 @@ and [product permissions](../product/requirements.md#6-permissions-and-privacy).
 The [schema entry point](../../apps/api/src/db/schema/index.ts) exports the
 module files consumed by the API and Drizzle Kit. Committed
 [migrations](../../apps/api/drizzle/) include SQL, the journal and snapshots.
-Migration groups `0000` through `0004` establish auth, projects, tasks, Chat and
-file storage/attachments respectively. Drizzle tracks applied migrations in
+Migration groups `0000` through `0005` establish auth, projects, tasks, Chat,
+file storage and Documents, respectively. Drizzle tracks applied migrations in
 `drizzle.__drizzle_migrations`, separate from the application tables above.
 
 Generate with `pnpm db:generate`, review the SQL and metadata together, and

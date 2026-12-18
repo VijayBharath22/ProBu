@@ -199,6 +199,39 @@ deletion redaction, conversation isolation and DM departure/rejoin.
 The Tasks suite exercises real sessions, board provisioning, task ordering and
 versions, membership cleanup, attributed comments and soft deletion.
 
+## Collaborative Documents
+
+Apply the checked-in migrations to a disposable PostgreSQL database to exercise
+Documents locally. The API serves Hocuspocus at `/api/collab` on the same origin
+as Better Auth and Socket.IO. Local Vite proxies the WebSocket upgrade. The
+production build serves the same path through Express. Run one API process per
+database and private storage directory.
+
+Documents require no AI configuration. For images and files, use the private
+`FILE_STORAGE_ROOT` described below. For the development-only design preview,
+run `pnpm --filter @probu/web dev` and open
+`/dev/workspace/projects/hackstellar/documents`. The fixture preview works
+without the API or a database.
+
+The editor shows Saved after the database acknowledges the snapshot matching
+the editor’s current Yjs state. The default debounce targets a save after
+two quiet seconds and attempts a save within ten seconds during continuous
+editing. A database failure can extend this window. An open browser tab keeps an
+in-memory replica that can resync on reconnect. To back up the workspace, let
+the API shut down and flush pending stores before taking a paired database dump
+and private storage copy.
+
+By default, the encoded snapshot cap is 4 MiB and an incremental update cap is
+1 MiB. Full reconnect sync can use the larger snapshot allowance. Split large
+documents into separate files if an editor reaches the cap. See the optional
+`COLLAB_*` settings in [the API environment sample](apps/api/.env.example).
+
+For integration checks, migrate disposable loopback databases named
+`probu_plan16_test` and `probu_collab_test`. Run `pnpm test:documents` with
+`PROBU_DOCUMENT_TEST_DATABASE_URL` and `pnpm test:collab` with
+`PROBU_COLLAB_TEST_DATABASE_URL`. Collaboration tests start their own
+HTTP listener and use temporary private file storage.
+
 ## Attachment storage and restore
 
 Create the local directory with `install -d -m 700 ~/.local/share/probu-files`.
@@ -252,6 +285,8 @@ See the [Looseleaf notice](apps/web/LOOSELEAF-LICENSE.txt) and the
 | `pnpm test:projects`             | Run focused project authorization tests on isolated PostgreSQL |
 | `pnpm test:tasks`                | Run focused task integration tests on isolated PostgreSQL      |
 | `pnpm test:chat`                 | Run focused Chat integration tests on isolated PostgreSQL      |
+| `pnpm test:documents`            | Check Documents metadata and search on isolated PostgreSQL     |
+| `pnpm test:collab`               | Check collaborative editing and file access over WebSocket     |
 | `pnpm test:files`                | Run focused file storage and attachment tests                  |
 | `pnpm db:generate`               | Generate PostgreSQL migrations offline                         |
 | `pnpm db:migrate`                | Apply reviewed migrations explicitly                           |

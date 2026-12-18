@@ -18,6 +18,8 @@ import { logOAuthCallbackFailure } from "./auth/oauth-errors.js";
 import type { createDatabase } from "./db/client.js";
 
 import type { projectRealtime } from "./realtime/projects.js";
+import type { collaborationServer } from "./collab/server.js";
+import { documentService } from "./documents/service.js";
 import { taskService } from "./tasks/service.js";
 import { chatService } from "./chat/service.js";
 import type { FileService } from "./files/service.js";
@@ -90,6 +92,7 @@ export function createApp(options: {
   remoteWebDirectory?: string;
   realtime?: ReturnType<typeof projectRealtime>;
   files?: FileService;
+  collaboration?: ReturnType<typeof collaborationServer>;
 }) {
   const { auth, database, capabilities = noCapabilities } = options;
   const authOrigin = auth ? String(auth.options.baseURL) : undefined;
@@ -349,14 +352,6 @@ export function createApp(options: {
         response.status(403).json({ code: "AUTH_REQUEST_FAILED" });
         return;
       }
-      const revoke = <T>(work: () => Promise<T>): Promise<T> => {
-        const runFiles = options.files
-          ? () => options.files!.revoke(work)
-          : work;
-        return options.realtime
-          ? options.realtime.revoke(runFiles)
-          : runFiles();
-      };
       const work = () => Promise.resolve(handler(request, response));
       const run = () =>
         (["/sign-out", "/revoke-other-sessions", "/reset-password"].includes(
@@ -375,7 +370,12 @@ export function createApp(options: {
   );
 
   const revoke = <T>(work: () => Promise<T>): Promise<T> => {
-    const runFiles = options.files ? () => options.files!.revoke(work) : work;
+    const runCollaboration = options.collaboration
+      ? () => options.collaboration!.revoke(work)
+      : work;
+    const runFiles = options.files
+      ? () => options.files!.revoke(runCollaboration)
+      : runCollaboration;
     return options.realtime ? options.realtime.revoke(runFiles) : runFiles();
   };
   const projectApi = projectRoutes({
@@ -387,6 +387,15 @@ export function createApp(options: {
       : undefined,
     chat: database
       ? chatService(database.db, options.realtime?.publishChat, options.files)
+      : undefined,
+    documents: database
+      ? documentService(database.db, {
+          publish: options.realtime?.publish,
+          filesEnabled: options.files?.policy.enabled,
+          collaborationEnabled: Boolean(options.collaboration),
+          maxDocumentBytes: options.collaboration?.maxDocumentBytes,
+          closeDocument: options.collaboration?.closeDocument,
+        })
       : undefined,
     files: options.files,
     revoke,

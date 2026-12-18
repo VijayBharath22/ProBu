@@ -12,6 +12,8 @@ import {
 import express, { type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
+import { documentRoutes } from "../documents/routes.js";
+import type { documentService } from "../documents/service.js";
 import { taskRoutes } from "../tasks/routes.js";
 import { chatRoutes } from "../chat/routes.js";
 import type { chatService } from "../chat/service.js";
@@ -39,6 +41,7 @@ export function projectRoutes(options: {
   origin?: string;
   tasks?: ReturnType<typeof taskService>;
   chat?: ReturnType<typeof chatService>;
+  documents?: ReturnType<typeof documentService>;
   files?: FileService;
   revoke?: <T>(work: () => Promise<T>) => Promise<T>;
   authenticate: (
@@ -51,10 +54,15 @@ export function projectRoutes(options: {
   const projectLimit = limit(180);
   // Chat reconciliation can issue several bounded reads per change across teammates.
   // Its traffic shares an IP guard and each authenticated human has a separate budget.
-  const chatIpLimit = limit(1200);
+  const interactiveIpLimit = limit(1200);
   router.use((request, response, next) => {
-    const chatPath = /^\/projects\/[^/]+\/chat(?:\/|$)/i.test(request.path);
-    return (chatPath ? chatIpLimit : projectLimit)(request, response, next);
+    const interactivePath =
+      /^\/projects\/[^/]+\/(chat|documents)(?:\/|$)/i.test(request.path);
+    return (interactivePath ? interactiveIpLimit : projectLimit)(
+      request,
+      response,
+      next,
+    );
   });
   router.use(async (request, response, next) => {
     if (
@@ -90,6 +98,11 @@ export function projectRoutes(options: {
       }),
       express.json({ limit: "112kb" }),
       chatRoutes(options.chat, options.files),
+    );
+  if (options.documents)
+    router.use(
+      "/projects/:projectId/documents",
+      documentRoutes(options.documents, options.files),
     );
   router.use(express.json({ limit: "8kb" }));
 

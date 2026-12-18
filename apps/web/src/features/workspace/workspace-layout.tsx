@@ -254,7 +254,7 @@ export function WorkspaceLayout({
           ) : loadingTasks ? (
             previewLoading?.tasks
           ) : (
-            <Outlet context={data} />
+            <Outlet context={{ ...data, navigationCollapsed: collapsed }} />
           )}
         </main>
       </div>
