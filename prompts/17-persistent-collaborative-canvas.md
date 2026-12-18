@@ -376,39 +376,51 @@ reported the existing Vite large-chunk and compiler runtime directive warnings.
   corresponding-source review. Any future outbound project license also
   needs the compatibility review recorded above.
 
-### Historical remediation proposal
+### Historical remediation
 
-Remote GitHub `main` and local `origin/main` point to `3821e74`. Public
-`main` is the only advertised remote branch. The GitHub API returned no
-pull requests, releases or forks, and Git advertised no tags or pull
-request refs. Local `main`, `feat/persistent-canvas` and `poc/canvas`
-reach the original artwork. There are no local tags.
+Before remediation, GitHub `main` and local `origin/main` pointed to
+`3821e74`. GitHub advertised only `main`, with no tags or pull request refs.
+The GitHub API returned no pull requests, releases or forks. Local `main`,
+`feat/persistent-canvas` and `poc/canvas` reached the original artwork.
+There were no local tags.
 
 | Historical file | Blob SHA | Commits containing it |
 | --- | --- | --- |
 | `apps/web/src/features/canvas-poc/brands.generated.ts` | `c6e97dfdacd240c18c5ff5a359c9e96d9ac74ea6` | `c790293`, `90a4ae5` on public `main`; `df0347f`, `738c62f` on local `poc/canvas` |
 | `apps/web/src/features/canvas/brands.generated.ts` | `4ddc6714a2b32e63fd3bc3c232d18eacf4f6bc9a` | `10bb8ef`, `7d5af04`, `3821e74` on public `main` |
 
-After separate approval, stage the forward fix in an isolated clone. Using
-a path-scoped `git filter-repo` file callback, remove only the three
-restricted artwork records from the two catalog versions in the table.
-Preserve the other entries and all screenshot blobs. Keep `c92d518` and
-earlier history intact. Verify that no rewritten published ref can reach
-either original blob and that the rewritten tip matches the verified
-forward fix. The five existing public commits from `c790293` through
-`3821e74` would acquire new IDs. Update only remote `refs/heads/main`
-with a force-with-lease pinned to the expected remote SHA. Repoint or
-rebase both local Canvas branches to sanitized history before publishing
-either branch. Have anyone with an old clone re-clone or rebase without
-merging the old commits back.
+The project owner approved the targeted rewrite. A private recovery bundle
+and forward-fix patch were checksum-verified outside the Git working tree
+before rewriting. In an isolated clone, a path- and blob-scoped
+`git filter-repo` callback removed exactly the three logo records from the
+two catalog versions above. All commits through `c92d518` retain their IDs.
+The rewritten commits preserve their messages, authors, timestamps, parent
+relationships and every other file, including the verification screenshots.
+The corrected implementation tree matches the forward-fix snapshot apart from
+this remediation record.
 [git-filter-repo file callback documentation](https://github.com/newren/git-filter-repo/blob/main/Documentation/git-filter-repo.txt)
 
-Recheck GitHub's advertised refs and the known original commit and blob
-URLs afterward. Rewriting a branch removes reachability from that branch.
-Copies in other clones and cached GitHub views may persist. GitHub's
-documented history cleanup support is limited to qualifying sensitive data.
-If the old URLs still resolve, use GitHub's rights-holder process where
-applicable. The history cleanup was proposed only.
+| Original commit | Rewritten commit |
+| --- | --- |
+| `df0347f38e8ec3b133a7abfe00f66dc0ac167334` | `027f6371e78e22f4f5488730c8936fbd8eb0c258` |
+| `738c62f2d4423683d5ec74531827ee41593f10b0` | `6b13b50506b28f3380c9761d23b797f2536eba72` |
+| `c79029353d3658c0e6fd164006a60443c312df9d` | `bcd82caad2bb4995c2f2470a9177e7dac507e2e1` |
+| `90a4ae59700c9c736a3fbbee0e37d5b1cee961ee` | `5698ac6ab293141e6c1489f8898d6c8c1d417c89` |
+| `10bb8ef6bb9fd8db999ee8e258907e34fea0ec36` | `9225e7254e2da6397311ade3ea670bce059871e2` |
+| `7d5af044342212bcc4a2501c121c494944364fbc` | `426240dbd3559783e1245c5d988c270b5ab69b44` |
+| `3821e741edd01a4d85c649092f1685185a2acd09` | `abe03f83e234f932b0828279e2121d4fdd5b8acd` |
+| Local forward-fix snapshot `cfc6451e5cb0ee20bb26b4e273468f27c70ddd06` | `65b2b5b7bfd160286a5325112930f63ec536f419` |
+
+The sanitized local Canvas branches are `feat/persistent-canvas` at
+`426240d` and `poc/canvas` at `6b13b50`. The public update is scoped to
+`refs/heads/main` with a lease against the original remote tip. Reachability
+and content scans cover all three sanitized branch histories.
+
+Old clones and cached GitHub views may still retain the original content.
+Collaborators can re-clone or rebase onto the sanitized history and avoid
+merging the old commits back. The recovery bundle intentionally retains
+the original history and is private. GitHub's documented history cleanup
+support is limited to qualifying sensitive data.
 [GitHub history cleanup limitations](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
 
 ## What we learned
