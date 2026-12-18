@@ -40,6 +40,7 @@ import {
 import { InkProvider } from "@/lib/ink/react";
 import { notes, palette, people, sizes, task } from "./fixtures";
 import { DocumentsGallery } from "../documents/document-gallery";
+import { VaultGallery } from "../vault/vault-gallery";
 import "./gallery.css";
 
 function Section({
@@ -454,12 +455,14 @@ export default function Gallery() {
               <a href="#components">Components</a>
               <a href="#paper">Paper & patterns</a>
               <a href="#documents">Documents</a>
+              <a href="#vault">Vault</a>
             </nav>
           </Paper>
           <Foundations />
           <Controls />
           <PaperPatterns />
           <DocumentsGallery />
+          <VaultGallery />
         </main>
       </TooltipProvider>
     </InkProvider>

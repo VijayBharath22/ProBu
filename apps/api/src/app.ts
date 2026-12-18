@@ -1,3 +1,7 @@
+import { vaultReauthReturn } from "./auth/service.js";
+import { vaultRoutes } from "./vault/routes.js";
+import { vaultService } from "./vault/service.js";
+import type { VaultCrypto } from "./vault/crypto.js";
 import { canvasService } from "./canvas/service.js";
 import {
   accountSettingsPath,
@@ -93,6 +97,8 @@ export function createApp(options: {
   remoteWebDirectory?: string;
   realtime?: ReturnType<typeof projectRealtime>;
   files?: FileService;
+  vaultKey?: VaultCrypto;
+  vault?: ReturnType<typeof vaultService>;
   collaboration?: ReturnType<typeof collaborationServer>;
 }) {
   const { auth, database, capabilities = noCapabilities } = options;
@@ -153,7 +159,7 @@ export function createApp(options: {
     if (!auth) return null;
     const result = await auth.api.getSession({
       headers: fromNodeHeaders(request.headers),
-      query: { disableRefresh: true },
+      query: { disableRefresh: true, disableCookieCache: true },
       returnHeaders: true,
     });
     for (const cookie of result.headers.getSetCookie())
@@ -232,6 +238,18 @@ export function createApp(options: {
           callbackError ??
           (responseError?.success ? responseError.data.code : undefined);
         if (callbackError !== undefined || result.status >= 400) {
+          if (
+            target?.origin === authOrigin &&
+            target?.pathname === vaultReauthReturn
+          ) {
+            const headers = new Headers(result.headers);
+            headers.set(
+              "location",
+              new URL(vaultReauthReturn + "?result=failed", authOrigin).href,
+            );
+            headers.delete("content-length");
+            return new Response(null, { status: 302, headers });
+          }
           const linkDestination =
             target?.origin === authOrigin &&
             target?.pathname === accountSettingsPath &&
@@ -420,6 +438,51 @@ export function createApp(options: {
       }
     },
   });
+  if (database && auth) {
+    const vault =
+      options.vault ??
+      vaultService(database.db, options.vaultKey, (projectId) =>
+        options.realtime?.publish({ projectId, domain: "vault" }),
+      );
+    app.use(
+      "/api/projects/:projectId/vault",
+      (_req, res, next) => {
+        res.set({
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+        });
+        next();
+      },
+      rateLimit({
+        windowMs: 60_000,
+        limit: 360,
+        standardHeaders: "draft-8",
+        legacyHeaders: false,
+        message: { code: "RATE_LIMITED" },
+      }),
+      async (request, response, next) => {
+        if (
+          !["GET", "HEAD"].includes(request.method) &&
+          (request.get("origin") !== authOrigin ||
+            request.get("sec-fetch-site") === "cross-site")
+        )
+          throw new ProjectError(403, "PROJECT_REQUEST_FORBIDDEN");
+        const current = await readHumanSession(request, response);
+        if (!current) throw new ProjectError(401, "SIGN_IN_REQUIRED");
+        response.locals.humanActor = {
+          kind: "human",
+          id: current.user.id,
+          sessionId: current.session.id,
+        };
+        next();
+      },
+      vaultRoutes(vault, auth),
+      (_request, response) => {
+        response.status(404).json({ code: "NOT_FOUND" });
+      },
+    );
+  }
   app.use("/api", (request, response, next) => {
     if (!/^\/(?:projects|project-invitations)(?:\/|$)/.test(request.path))
       return next();

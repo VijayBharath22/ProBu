@@ -50,3 +50,5 @@ export * from "./chat.js";
 export * from "./files.js";
 
 export * from "./documents.js";
+
+export * from "./vault.js";

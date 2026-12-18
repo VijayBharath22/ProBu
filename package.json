@@ -25,6 +25,7 @@
     "remote:status": "node scripts/remote.mjs status",
     "test:documents": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:documents",
     "test:collab": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:collab",
+    "test:vault": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:vault",
     "test:canvas": "pnpm --filter @probu/contracts build && pnpm --filter @probu/api test:canvas && pnpm --filter @probu/web test:canvas"
   },
   "devDependencies": {

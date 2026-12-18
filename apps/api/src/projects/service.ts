@@ -16,6 +16,7 @@ import {
   projectLifecycleEvents as events,
   projectMemberships as memberships,
   projects,
+  vaultEnvironments,
   user,
 } from "../db/schema/index.js";
 
@@ -189,6 +190,11 @@ export function projectService(
           .values({ projectId: created.id, userId: actor.id });
         await provisionTaskBoard(tx, created.id);
         await provisionChat(tx, created.id);
+        await tx.insert(vaultEnvironments).values({
+          projectId: created.id,
+          name: "Development",
+          createdBy: actor.id,
+        });
         await remember(tx, actor, created.id);
         await record(tx, actor, created.id, "created");
         return created;

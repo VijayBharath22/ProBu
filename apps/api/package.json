@@ -17,6 +17,7 @@
     "test:files": "vitest run tests/files.test.ts",
     "test:documents": "vitest run tests/documents.test.ts",
     "test:collab": "vitest run tests/collab.test.ts",
+    "test:vault": "vitest run tests/vault.test.ts",
     "test:canvas": "vitest run tests/canvas.test.ts"
   },
   "dependencies": {

@@ -249,10 +249,19 @@ The [Plan 17 record](../../prompts/17-persistent-collaborative-canvas.md)
 distinguishes current verification from unavailable original pre-migration
 evidence.
 
+### Vault
+
+Migration `0007` adds human-only project environments, variable metadata, encrypted versions, nonce reservations, per-instance key identity, private audit and mutation receipts. It backfills a Development environment for existing projects. New project transactions seed the same default. The Vault service checks the actor’s live session and membership in PostgreSQL and serializes mutations via the project row. Scope constraints prevent cross-project environment and version references. The deferred current-version foreign key is specified in migration SQL to allow the secret row and its first version to be created atomically.
+
+- `vault_environments` uses case-insensitive names and revisions. Mutation of environment contents also advances the environment revision so stale deletes and import previews conflict. One environment remains after any allowed deletion.
+- `vault_secrets` stores case-sensitive dotenv names, creator/editor identity and the current version. `vault_secret_versions` binds project, environment, secret and version in authenticated associated data. It stores ciphertext, format, key ID, nonce, tag and attributed timestamps. The live version and up to ten prior versions remain, with a 30-day limit after supersession for prior versions.
+- `vault_key_state` stores the expected key ID only. `vault_used_nonces` reserves unique nonces for the key lifetime, including after version deletion. Key material is provisioned separately from PostgreSQL and app credentials.
+- `vault_activity` stores human actor, action, opaque target and time for up to 90 days. `vault_mutation_receipts` stores domain-separated keyed fingerprints for retries within 24 hours. Values, variable names, ciphertext and imported files are excluded from these projections. REST never includes crypto envelopes in list/history DTOs. Import previews are authenticated and expire after five minutes without persisting file contents.
+- Live deletion cascades through encrypted versions. Database backups and WAL follow operator retention. Vault tables, audit, receipts, nonce state and key material remain outside ordinary project export, project projections, AI and MCP.
+
 ### Future persistence
 
-New tables for agent credentials, AI retrieval and its derived data,
-vault and archives are future work.
+New tables for agent credentials, AI retrieval and its derived data, and archives are future work.
 Each feature plan will define its own tables. The existing board and column
 tables provide the foundation for future management of multiple boards and
 custom columns.
@@ -273,8 +282,9 @@ and [product permissions](../product/requirements.md#6-permissions-and-privacy).
 The [schema entry point](../../apps/api/src/db/schema/index.ts) exports the
 module files consumed by the API and Drizzle Kit. Committed
 [migrations](../../apps/api/drizzle/) include SQL, the journal and snapshots.
-Migration groups `0000` through `0005` establish auth, projects, tasks, Chat,
-file storage and Documents, respectively. Drizzle tracks applied migrations in
+Migration `0007` was applied to Neon development on 2026-12-19. The ledger row hashes match the committed files. The live catalog (899 column, constraint and index entries, including 71 Vault constraints and 17 Vault indexes) matched a clean replay. All 36 earlier tables were content-identical before and after, and the migration seeded one Development environment per existing project. A paired database and private-storage backup, a separate key recovery copy and a restore drill with the matching and a wrong key are recorded in the accepted [Plan 18 record](../../prompts/18-encrypted-project-vault.md).
+
+Migration groups `0000` through `0007` establish auth, projects, tasks, Chat, file storage, Documents, Canvas and Vault, respectively. Drizzle tracks applied migrations in
 `drizzle.__drizzle_migrations`, separate from the application tables above.
 
 Generate with `pnpm db:generate`, review the SQL and metadata together, and

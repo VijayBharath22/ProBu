@@ -249,6 +249,29 @@ extract the files into a separate private directory, and point an isolated API
 instance at both. Verify you can sign in and retrieve known original bytes and
 a preview before relying on the backup.
 
+## Encrypted Project Vault
+
+Vault uses application-level AES-256-GCM encryption. It is available only to current human project members. The server decrypts values during authorized reveal and export. This is not end-to-end encryption. A compromised server or authorized browser can disclose plaintext.
+
+Provision an independent application key before enabling Vault. For a new local instance, these commands create the key outside the repository, with a private directory and a file opened exclusively at mode `0600`. A second run leaves the existing key in place.
+
+```sh
+vault_dir="${XDG_CONFIG_HOME:-$HOME/.config}/probu/vault-development"
+install -d -m 700 "$vault_dir"
+node --input-type=module - "$vault_dir/instance.key" <<'JS'
+import { writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+try { writeFileSync(process.argv[2], randomBytes(32), { flag: "wx", mode: 0o600 }); }
+catch (error) { if (error.code !== "EEXIST") throw error; }
+JS
+```
+
+Set `PROBU_VAULT_KEY_FILE` in the API environment to the absolute path. Supply the same file to all processes for the same instance and use a different key for independent instances. Apply the reviewed migrations before using Vault. Missing or mismatched keys leave the encrypted store unavailable. Restore the matching key from a separately protected backup. If all copies of it are lost, the stored values are unrecoverable. Keep the database/WAL backups protected, and perform restore drills on an isolated instance before relying on them. For disaster recovery, stop the original writer and account for nonce reservations in the discarded timeline before reopening the restored Vault for writes.
+
+Plaintext download of one environment requires authentication in the last 15 minutes. Password confirmation applies to that download. Google and GitHub reauthentication use the linked account and can reuse the provider’s SSO session. Names-only download and individual reveal use an ordinary valid session. Downloaded plaintext can land in operating-system caches, backups or directories accessible to other programs. Keep it out of Git and use a dotenv parser when reading it. The Vault parser supports comments, quotes, empty values and quoted multiline values without running shell code. It rejects values that the supported dotenv syntax cannot round-trip losslessly.
+
+Live deletion immediately removes the variable or environment and its encrypted history from the application. Retained database backups and WAL may still contain ciphertext. Vault data stays out of AI, MCP, general search and project archives.
+
 ## Authentication previews
 
 In development, open [/dev/auth/sign-in](http://127.0.0.1:5173/dev/auth/sign-in).

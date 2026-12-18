@@ -48,6 +48,7 @@ import "./projects.css";
 const LiveChat = lazy(async () => ({
   default: (await import("../chat/live-chat")).LiveChat,
 }));
+const LiveVault = lazy(() => import("../vault/vault-live"));
 const LiveCanvas = lazy(() => import("../canvas/live"));
 const LiveDocuments = lazy(async () => ({
   default: (await import("../documents/live-documents")).LiveDocuments,
@@ -340,6 +341,17 @@ function Destination({ slug, label }: { slug?: string; label: string }) {
         <LiveDocuments
           key={profile.id + "/" + project.id}
           projectId={project.id}
+          viewerId={profile.id}
+        />
+      </Suspense>
+    );
+  if (slug === "vault" && profile)
+    return (
+      <Suspense fallback={<EntryStatus title="Opening Vault…" />}>
+        <LiveVault
+          key={profile.id + "/" + project.id}
+          projectId={project.id}
+          projectName={project.name}
           viewerId={profile.id}
         />
       </Suspense>

@@ -27,6 +27,14 @@ type AuthConfig = {
   mail?: AuthMail;
 };
 
+export const vaultReauthReturn = "/vault-reauthenticated";
+const vaultReauthIntent = z.object({
+  kind: z.literal("vault-reauth"),
+  provider: socialProviderSchema,
+  sessionId: z.string(),
+  userId: z.string(),
+});
+
 export const accountChangeWindowMs = 10 * 60 * 1000;
 
 export function isRecentAuthentication(createdAt: Date) {
@@ -153,6 +161,28 @@ export function createHumanAuth(
         }),
     },
     databaseHooks: {
+      session: {
+        create: {
+          before: async (session, ctx) => {
+            if (!ctx || ctx.path !== "/callback/:id") return;
+            const intent = vaultReauthIntent.safeParse(
+              (await getOAuthState())?.serverContext,
+            );
+            if (!intent.success) return;
+            const current = await getAuthoritativeSessionFromCtx(ctx);
+            if (
+              !current ||
+              intent.data.sessionId !== current.session.id ||
+              intent.data.userId !== current.user.id ||
+              session.userId !== current.user.id ||
+              intent.data.provider !== ctx.params?.id
+            )
+              throw APIError.fromStatus("FORBIDDEN", {
+                message: "The same account is required.",
+              });
+          },
+        },
+      },
       verification: {
         create: {
           before: async (verification, context) => {
@@ -169,6 +199,15 @@ export function createHumanAuth(
       user: {
         create: {
           before: async (user, context) => {
+            if (
+              context?.path.startsWith("/callback/") &&
+              vaultReauthIntent.safeParse(
+                (await getOAuthState())?.serverContext,
+              ).success
+            )
+              throw APIError.fromStatus("FORBIDDEN", {
+                message: "The existing account is required.",
+              });
             if (context?.path.startsWith("/callback/") && !user.emailVerified) {
               throw APIError.fromStatus("BAD_REQUEST", {
                 message: "Provider email must be verified.",
@@ -183,6 +222,44 @@ export function createHumanAuth(
         const body = ctx.body;
         let allowed = true;
         if (ctx.path === "/sign-in/social") {
+          const vaultReauth = exactDestination(
+            body?.callbackURL,
+            vaultReauthReturn,
+          );
+          if (vaultReauth) {
+            const provider = socialProviderSchema.safeParse(body?.provider);
+            const current = await getAuthoritativeSessionFromCtx(ctx);
+            if (
+              !provider.success ||
+              !current ||
+              !config[provider.data] ||
+              !exactDestination(
+                body?.errorCallbackURL,
+                `${vaultReauthReturn}?result=failed`,
+              ) ||
+              body?.newUserCallbackURL ||
+              body?.idToken ||
+              body?.additionalData ||
+              body?.requestSignUp
+            )
+              throw APIError.fromStatus("FORBIDDEN", {
+                message: "Vault sign-in is unavailable.",
+              });
+            const linked = await ctx.context.internalAdapter.findAccounts(
+              current.user.id,
+            );
+            if (!linked.some((account) => account.providerId === provider.data))
+              throw APIError.fromStatus("FORBIDDEN", {
+                message: "Use a connected sign-in method.",
+              });
+            await addOAuthServerContext({
+              kind: "vault-reauth",
+              provider: provider.data,
+              sessionId: current.session.id,
+              userId: current.user.id,
+            });
+            return;
+          }
           allowed =
             exactDestination(body?.callbackURL, "/onboarding") &&
             (!body?.newUserCallbackURL ||

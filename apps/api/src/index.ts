@@ -1,3 +1,5 @@
+import { readVaultKey } from "./vault/crypto.js";
+import { vaultService } from "./vault/service.js";
 import { createServer } from "node:http";
 import { projectRealtime } from "./realtime/projects.js";
 import { collaborationServer } from "./collab/server.js";
@@ -104,7 +106,19 @@ async function start() {
       return;
     }
   }
+  const vaultKey = remote
+    ? undefined
+    : await readVaultKey(process.env.PROBU_VAULT_KEY_FILE);
+  const vault =
+    database && auth
+      ? vaultService(database.db, vaultKey, (projectId) =>
+          realtime?.publish({ projectId, domain: "vault" }),
+        )
+      : undefined;
+  let vaultTimer: ReturnType<typeof setInterval> | undefined;
+  let vaultCleanup: Promise<void> | undefined;
   const app = createApp({
+    vault,
     realtime,
     collaboration,
     files,
@@ -146,11 +160,23 @@ async function start() {
     console.log(`API listening at http://${host}:${env.port}`);
     files?.start();
     projection?.start();
+    if (vault && vaultKey) {
+      vaultTimer = setInterval(() => {
+        vaultCleanup ??= vault
+          .cleanup()
+          .catch(() => console.error("Vault retention cleanup failed."))
+          .finally(() => {
+            vaultCleanup = undefined;
+          });
+      }, 60_000);
+      vaultTimer.unref();
+    }
   });
 
   function stop() {
     if (stopping) return;
     stopping = true;
+    clearInterval(vaultTimer);
 
     const deadline = setTimeout(
       () => {
@@ -173,6 +199,7 @@ async function start() {
         process.exitCode = 1;
       });
       await projection?.close();
+      await vaultCleanup;
       await closeDatabase();
       clearTimeout(deadline);
     };

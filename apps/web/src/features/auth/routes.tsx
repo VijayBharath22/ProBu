@@ -385,10 +385,28 @@ function VerificationScreen() {
   );
 }
 
+function VaultReauthenticated() {
+  useEffect(() => {
+    const ok =
+      new URLSearchParams(window.location.search).get("result") !== "failed";
+    window.opener?.postMessage(
+      { probuVaultReauth: true, ok },
+      window.location.origin,
+    );
+  }, []);
+  return (
+    <AuthLayout>
+      <h1>Vault sign-in</h1>
+      <p>Return to your Vault tab to continue.</p>
+    </AuthLayout>
+  );
+}
+
 export const liveRoutes: RouteObject = {
   Component: SessionBoundary,
   children: [
     ...projectRoutes,
+    { path: "/vault-reauthenticated", Component: VaultReauthenticated },
     { path: accountSettingsPath, Component: LiveAccountSettings },
     { path: "/verify-email", Component: VerificationScreen },
     ...(

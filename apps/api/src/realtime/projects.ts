@@ -26,6 +26,7 @@ type Subscription = Identity & {
   conversation?: ChatSubscription;
   chatWatch?: boolean;
   watchAttempt?: number;
+  vaultWatch?: boolean;
   typingUntil?: number;
   lastTyping?: number;
   typingAttempt?: number;
@@ -36,9 +37,11 @@ type Events = {
   "chat:unsubscribe": () => void;
   "chat:watch": (enabled: unknown, reply: Ack) => void;
   "chat:typing": (input: unknown) => void;
+  "vault:watch": (enabled: unknown) => void;
 };
 type Updates = {
   "project:changed": (event: ProjectInvalidation) => void;
+  "vault:changed": () => void;
   "project:access-lost": () => void;
   "chat:access-lost": (room: ChatSubscription) => void;
   "chat:changed": (room: ChatSubscription) => void;
@@ -155,6 +158,7 @@ export function projectRealtime(
   function evict(socket: ProjectSocket, projectId: string) {
     if (socket.data.projectId !== projectId) return;
     socket.data.projectId = undefined;
+    socket.data.vaultWatch = false;
     socket.data.chatWatch = false;
     leaveChat(socket);
     void socket.leave(room(projectId));
@@ -337,8 +341,11 @@ export function projectRealtime(
           if (!socket) continue;
           await check(socket, event.projectId, (allowed) => {
             if (!allowed) evict(socket, event.projectId);
-            else if (socket.data.projectId === event.projectId)
-              socket.emit("project:changed", event);
+            else if (socket.data.projectId === event.projectId) {
+              if (event.domain === "vault") {
+                if (socket.data.vaultWatch) socket.emit("vault:changed");
+              } else socket.emit("project:changed", event);
+            }
           });
         }
       }
@@ -383,6 +390,10 @@ export function projectRealtime(
       }
     });
     io.on("connection", (socket) => {
+      socket.on("vault:watch", (enabled) => {
+        socket.data.vaultWatch =
+          enabled === true && Boolean(socket.data.projectId);
+      });
       socket.on("chat:watch", (enabled, reply) => {
         if (typeof reply !== "function") return;
         const attempt = (socket.data.watchAttempt ?? 0) + 1;
@@ -482,6 +493,7 @@ export function projectRealtime(
         if (socket.data.projectId)
           void socket.leave(room(socket.data.projectId));
         socket.data.projectId = undefined;
+        socket.data.vaultWatch = false;
         const { projectId } = parsed.data;
         void check(socket, projectId, (allowed) => {
           if (attempt !== socket.data.attempt || !allowed)

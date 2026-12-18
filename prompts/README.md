@@ -24,6 +24,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 15 | [File Storage and Attachments](15-file-storage-and-attachments.md) | done | Later · Hackathon-ready core |
 | 16 | [Collaborative Documents](16-collaborative-documents.md) | done | Later · Hackathon-ready core |
 | 17 | [Persistent Collaborative Canvas](17-persistent-collaborative-canvas.md) | done | Completed · Accepted Canvas and Neon post-migration verification |
+| 18 | [Encrypted Project Vault](18-encrypted-project-vault.md) | done | Completed · Accepted human-only Vault; live OAuth and deployment checks pending |
 
 ## Status and workflow
 

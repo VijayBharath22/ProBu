@@ -241,7 +241,23 @@ export function createWorkspaceRoutes(
                         <p role="status">Opening Documents…</p>
                       ),
                     }
-                  : { element: <Destination module={module} /> }),
+                  : module.slug === "vault"
+                    ? {
+                        lazy: async () => ({
+                          Component: (await import("../vault/vault-preview"))
+                            .VaultPreview,
+                        }),
+                        HydrateFallback: () => (
+                          <p role="status">Opening Vault…</p>
+                        ),
+                        errorElement: (
+                          <WorkspaceNotice
+                            title="Vault unavailable"
+                            detail="Refresh to try again."
+                          />
+                        ),
+                      }
+                    : { element: <Destination module={module} /> }),
         })),
         { path: "account", element: <Destination /> },
         { path: "*", Component: MissingModule },
