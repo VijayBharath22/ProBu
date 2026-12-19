@@ -34,7 +34,11 @@ import { projectRoutes } from "./projects/routes.js";
 import { ProjectError, projectService } from "./projects/service.js";
 
 type Auth = ReturnType<typeof createHumanAuth>;
-const noCapabilities = { email: false, google: false, github: false };
+const noCapabilities: Capabilities = {
+  email: false,
+  google: false,
+  github: false,
+};
 
 const publicErrors = new Set([
   "EMAIL_NOT_VERIFIED",
@@ -107,7 +111,7 @@ export function createApp(options: {
   app.disable("x-powered-by");
   if (options.trustedProxy) app.set("trust proxy", options.trustedProxy);
 
-  if (!options.remoteWebDirectory) {
+  if (!options.remoteWebDirectory || capabilities.publicDemo) {
     app.get("/health", (_request, response) => {
       response.json(healthResponseSchema.parse({ status: "ok" }));
     });

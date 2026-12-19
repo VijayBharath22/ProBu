@@ -102,6 +102,7 @@ export function AuthPage({
   previewBusy = false,
   emailEnabled,
   googleOnly,
+  publicDemo,
   providers,
   socialFeedback,
   verifyLink = "/verify-email",
@@ -113,6 +114,7 @@ export function AuthPage({
   previewBusy?: boolean;
   emailEnabled: boolean;
   googleOnly?: boolean;
+  publicDemo?: boolean;
   providers: { name: "Google" | "GitHub"; action?: () => Promise<void> }[];
   socialFeedback?: string;
   verifyLink?: string;
@@ -153,6 +155,12 @@ export function AuthPage({
           ? "Continue with Google to open your workspace."
           : description}
       </p>
+      {publicDemo && (
+        <p className="entry-caption">
+          Public demo. Attachments and Vault are disabled. The app may take a
+          minute to wake after a period of inactivity.
+        </p>
+      )}
       {feedback && (
         <div className={"entry-message " + feedback} role="alert">
           {preview && feedback !== "unavailable" && <strong>Preview · </strong>}

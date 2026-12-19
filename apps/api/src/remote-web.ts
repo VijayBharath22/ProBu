@@ -15,7 +15,7 @@ export function remoteWebDirectory() {
     })?.isFile()
   )
     throw new Error(
-      "Build the web app with pnpm build before starting remote testing.",
+      "Build the web app with pnpm build before starting hosted mode.",
     );
   return directory;
 }

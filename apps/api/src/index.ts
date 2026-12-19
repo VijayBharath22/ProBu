@@ -16,6 +16,7 @@ import { remotePort, remoteWebDirectory } from "./remote-web.js";
 
 async function start() {
   const remote = process.env.PROBU_REMOTE_TEST === "1";
+  const publicDemo = process.env.PROBU_PUBLIC_DEMO === "1";
   let webDirectory: string | undefined;
   let env: ReturnType<typeof readApiEnv>;
   let authEnv: ReturnType<typeof readAuthEnv>;
@@ -47,8 +48,13 @@ async function start() {
           "Remote testing requires production mode, the Funnel HTTPS origin, Google OAuth, port 43114, and no trusted proxy override.",
         );
       }
-      webDirectory = remoteWebDirectory();
     }
+    if (publicDemo && (remote || process.env.NODE_ENV !== "production")) {
+      throw new Error(
+        "Public demo mode requires production without remote testing.",
+      );
+    }
+    if (remote || publicDemo) webDirectory = remoteWebDirectory();
     if (authEnv && !env.databaseUrl)
       throw new Error("Authentication requires DATABASE_URL.");
   } catch (error) {
@@ -66,7 +72,7 @@ async function start() {
     process.exitCode = 1;
     return;
   }
-  const host = "127.0.0.1";
+  const host = publicDemo ? "0.0.0.0" : "127.0.0.1";
   let stopping = false;
   const mail =
     authEnv?.email &&
@@ -77,18 +83,19 @@ async function start() {
       : undefined;
   const realtime =
     database && auth ? projectRealtime(database.db, auth) : undefined;
+  const storageRoot = publicDemo ? undefined : filesEnv.root;
   const projection =
     database && auth
-      ? documentProjection(database.db, undefined, !filesEnv.root)
+      ? documentProjection(database.db, undefined, !storageRoot)
       : undefined;
   const collaboration =
     database && auth && collabEnv.enabled
       ? collaborationServer(database.db, auth, collabEnv, projection)
       : undefined;
   let files: FileService | undefined;
-  if (database && filesEnv.root) {
+  if (database && storageRoot) {
     try {
-      const local = await localStorage(filesEnv.root, filesEnv.headroom);
+      const local = await localStorage(storageRoot, filesEnv.headroom);
       files = fileService(
         database.db,
         filesEnv,
@@ -106,9 +113,10 @@ async function start() {
       return;
     }
   }
-  const vaultKey = remote
-    ? undefined
-    : await readVaultKey(process.env.PROBU_VAULT_KEY_FILE);
+  const vaultKey =
+    remote || publicDemo
+      ? undefined
+      : await readVaultKey(process.env.PROBU_VAULT_KEY_FILE);
   const vault =
     database && auth
       ? vaultService(database.db, vaultKey, (projectId) =>
@@ -130,6 +138,7 @@ async function start() {
       google: Boolean(authEnv?.google),
       github: Boolean(authEnv?.github),
       remoteGoogleOnly: remote ? true : undefined,
+      publicDemo: publicDemo ? true : undefined,
     },
     isStopping: () => stopping,
     trustedProxy: env.trustedProxy,

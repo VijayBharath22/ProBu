@@ -13,6 +13,7 @@ export const authCapabilitiesSchema = z.object({
   google: z.boolean(),
   github: z.boolean(),
   remoteGoogleOnly: z.boolean().optional(),
+  publicDemo: z.boolean().optional(),
 });
 
 export const socialProviderSchema = z.enum(["google", "github"]);

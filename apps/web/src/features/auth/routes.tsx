@@ -274,6 +274,7 @@ function CredentialScreen({ mode }: { mode: Mode }) {
       submit={submit}
       emailEnabled={capabilities.value.email}
       googleOnly={capabilities.value.remoteGoogleOnly}
+      publicDemo={capabilities.value.publicDemo}
       socialFeedback={socialFeedback}
       providers={[
         {
