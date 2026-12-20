@@ -621,7 +621,7 @@
   --ll-tilt-max: 1.25deg;
 }
 
-.overview-action-note button {
+.overview-action-note :is(button, a) {
   display: grid;
   inline-size: 100%;
   min-block-size: 5.5rem;
@@ -634,7 +634,7 @@
   overflow-wrap: anywhere;
 }
 
-.overview-action-note button span {
+.overview-action-note :is(button, a) span {
   font-size: 0.625rem;
 }
 

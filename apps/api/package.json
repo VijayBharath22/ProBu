@@ -19,6 +19,7 @@
     "test:collab": "vitest run tests/collab.test.ts",
     "test:vault": "vitest run tests/vault.test.ts",
     "test:canvas": "vitest run tests/canvas.test.ts",
+    "test:overview": "vitest run tests/overview.test.ts",
     "test:agents": "vitest run tests/agents.test.ts tests/mcp.test.ts tests/mcp-boundary.test.ts tests/agent-content.test.ts"
   },
   "dependencies": {

@@ -1,147 +1,67 @@
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { Project } from "@probu/contracts";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
 import { Paper } from "@/components/ui/paper";
-import { AgentBadge } from "../agents/agent-badge";
-import { chatOverviewKey, liveChatApi } from "../chat/api";
-import { chatPath } from "../chat/chat-model";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useHumanSession } from "../auth/session-context";
+import { liveChatApi, chatOverviewKey } from "../chat/api";
+import { projectApi, projectKey } from "../projects/api";
 import { workspaceProject } from "../projects/workspace-project";
-import { liveTaskApi, taskQueryKey } from "../tasks/api";
-import { taskPath } from "../tasks/task-model";
+import { liveView } from "./overview-adapters";
+import { overviewApi, overviewKey } from "./overview-api";
+import { OverviewView } from "./project-overview";
 
 export function ProjectOverview({ project }: { project: Project }) {
-  const summary = useQuery({
-    queryKey: [...taskQueryKey(project.id), "summary"],
-    queryFn: ({ signal }) => liveTaskApi.summary(project.id, signal),
+  const { profile } = useHumanSession();
+  const overview = useQuery({
+    queryKey: overviewKey(project.id),
+    queryFn: ({ signal }) => overviewApi.read(project.id, signal),
   });
-  const tasksPath = taskPath(workspaceProject(project));
   const chat = useQuery({
     queryKey: chatOverviewKey(project.id),
     queryFn: ({ signal }) => liveChatApi.overview(project.id, signal),
   });
-  return (
-    <Paper
-      as="section"
-      edge="cut"
-      tilt={false}
-      className="workspace-page project-sheet"
-    >
-      <p className="workspace-caption">Overview</p>
-      <h1>
-        <Icon
-          name={project.icon}
-          data-project-color={project.color}
-          size={25}
-        />{" "}
-        {project.name}
-      </h1>
-      <p className="project-description">
-        {project.description || "This project has no description yet."}
-      </p>
-      <div className="project-actions">
-        <Button asChild>
-          <Link to="../members">Invite teammates</Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link to="../settings">Project settings</Link>
-        </Button>
+  const members = useQuery({
+    queryKey: [...projectKey(project.id), "related", "members"],
+    queryFn: ({ signal }) => projectApi.members(project.id, signal),
+  });
+
+  if (overview.isPending)
+    return (
+      <div className="overview-scroll" aria-busy="true">
+        <p className="sr-only" role="status">
+          Loading overview…
+        </p>
+        <div className="overview-layout">
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="mt-4 h-80 w-full" />
+        </div>
       </div>
-      <section className="project-tasks-summary" aria-label="Project tasks">
-        <h2>Tasks</h2>
-        {summary.isPending && <p role="status">Loading tasks…</p>}
-        {summary.isError && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void summary.refetch()}
-          >
-            Retry task summary
+    );
+  if (overview.isError)
+    return (
+      <div className="overview-scroll">
+        <Paper as="section" edge="cut" tilt={false} className="workspace-page">
+          <h1>Overview unavailable</h1>
+          <p>The overview could not be loaded.</p>
+          <Button variant="outline" onClick={() => void overview.refetch()}>
+            Try again
           </Button>
-        )}
-        {summary.data && (
-          <>
-            <p>
-              {summary.data.open} open · {summary.data.done} done ·{" "}
-              {summary.data.overdue} overdue · {summary.data.unassigned}{" "}
-              unassigned
-            </p>
-            {summary.data.tasks.length ? (
-              <ul>
-                {summary.data.tasks.map((task) => (
-                  <li key={task.id}>
-                    <Link to={taskPath(workspaceProject(project), task.id)}>
-                      {task.key} · {task.title}
-                    </Link>
-                    {(task.updaterKind === "agent" ||
-                      task.reporterKind === "agent") && (
-                      <>
-                        {" "}
-                        <AgentBadge />{" "}
-                        {task.updaterKind === "agent"
-                          ? task.updaterName
-                          : task.reporterName}
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No open tasks.</p>
-            )}
-          </>
-        )}
-        <Button variant="link" asChild>
-          <Link to={tasksPath}>Open Tasks</Link>
-        </Button>
-      </section>
-      <section
-        className="project-tasks-summary"
-        aria-label="Recent AI-enabled conversations"
-      >
-        <h2>Chat</h2>
-        {chat.isPending && <p role="status">Loading conversations…</p>}
-        {chat.isError && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void chat.refetch()}
-          >
-            Retry chat previews
-          </Button>
-        )}
-        {chat.isSuccess &&
-          (chat.data.length ? (
-            <ul>
-              {chat.data.map((message) => (
-                <li key={message.id}>
-                  <Link
-                    to={chatPath(
-                      workspaceProject(project),
-                      message.conversationId,
-                      message.id,
-                    )}
-                  >
-                    #{message.name} · {message.author.name}
-                  </Link>
-                  {message.author.kind === "agent" && (
-                    <>
-                      {" "}
-                      <AgentBadge />
-                    </>
-                  )}
-                  {message.excerpt && <p>{message.excerpt}</p>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No messages in AI-enabled channels yet.</p>
-          ))}
-        <Button variant="link" asChild>
-          <Link to="../chat">Open Chat</Link>
-        </Button>
-      </section>
-    </Paper>
+        </Paper>
+      </div>
+    );
+
+  const data = liveView({
+    overview: overview.data,
+    conversations: chat.data ?? [],
+    members: members.data ?? [],
+    project: workspaceProject(project),
+  });
+  return (
+    <OverviewView
+      data={data}
+      project={workspaceProject(project)}
+      viewerName={profile?.name ?? "there"}
+    />
   );
 }

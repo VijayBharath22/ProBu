@@ -19,6 +19,8 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { documentRoutes } from "../documents/routes.js";
 import type { documentService } from "../documents/service.js";
+import { overviewRoutes } from "../overview/routes.js";
+import type { overviewService } from "../overview/service.js";
 import { taskRoutes } from "../tasks/routes.js";
 import { chatRoutes } from "../chat/routes.js";
 import type { chatService } from "../chat/service.js";
@@ -45,6 +47,7 @@ export function projectRoutes(options: {
   service?: ReturnType<typeof projectService>;
   origin?: string;
   tasks?: ReturnType<typeof taskService>;
+  overview?: ReturnType<typeof overviewService>;
   agents?: ReturnType<typeof agentService>;
   chat?: ReturnType<typeof chatService>;
   canvas?: ReturnType<typeof canvasService>;
@@ -92,6 +95,11 @@ export function projectRoutes(options: {
       "/projects/:projectId/tasks",
       express.json({ limit: "32kb" }),
       taskRoutes(options.tasks),
+    );
+  if (options.overview)
+    router.use(
+      "/projects/:projectId/overview",
+      overviewRoutes(options.overview),
     );
   if (options.chat)
     router.use(

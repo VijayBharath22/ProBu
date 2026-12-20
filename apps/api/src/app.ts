@@ -27,6 +27,7 @@ import type { createDatabase } from "./db/client.js";
 import type { projectRealtime } from "./realtime/projects.js";
 import type { collaborationServer } from "./collab/server.js";
 import { documentService } from "./documents/service.js";
+import { overviewService } from "./overview/service.js";
 import { taskService } from "./tasks/service.js";
 import { chatService } from "./chat/service.js";
 import type { FileService } from "./files/service.js";
@@ -422,6 +423,12 @@ export function createApp(options: {
       : undefined,
     tasks: database
       ? taskService(database.db, options.realtime?.publish)
+      : undefined,
+    overview: database
+      ? overviewService(database.db, {
+          tasks: taskService(database.db, options.realtime?.publish),
+          agents: agentService(database.db, options.realtime?.publish),
+        })
       : undefined,
     chat: database
       ? chatService(database.db, options.realtime?.publishChat, options.files)

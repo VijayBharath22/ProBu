@@ -1,9 +1,9 @@
-import type { OverviewData, OverviewSource } from "./overview-model";
+import type { OverviewFixture, OverviewSource } from "./overview-model";
 
 const date = "2026-12-16";
 const maya = { id: "maya", name: "Maya Raman", tone: "teal" } as const;
 
-const fixtures = new Map<string, OverviewData>([
+const fixtures = new Map<string, OverviewFixture>([
   [
     "hackstellar",
     {

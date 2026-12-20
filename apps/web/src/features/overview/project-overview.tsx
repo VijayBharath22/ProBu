@@ -4,9 +4,12 @@ import { Paper } from "@/components/ui/paper";
 import {
   projectPath,
   type ProjectWorkspaceData,
+  type WorkspaceProject,
 } from "../workspace/workspace-model";
-import type { OverviewData } from "./overview-model";
+import { previewView } from "./overview-adapters";
+import type { OverviewData, OverviewFixture } from "./overview-model";
 import {
+  AgentsPanel,
   CanvasPreview,
   formatDate,
   MemberAvatar,
@@ -15,6 +18,7 @@ import {
   TaskSheet,
 } from "./overview-sections";
 import "./overview.css";
+import "./overview-live.css";
 
 import { taskPath } from "../tasks/task-model";
 
@@ -25,32 +29,49 @@ const resourceIcons = {
   reference: "file-text",
 } as const;
 
+const greeting = (hour: number) =>
+  hour < 5
+    ? "Good evening,"
+    : hour < 12
+      ? "Good morning,"
+      : hour < 18
+        ? "Good afternoon,"
+        : "Good evening,";
+
+/** Development preview route: fixture data through the shared composition. */
 export function ProjectOverview() {
   const { project, profile } = useOutletContext<ProjectWorkspaceData>();
-  const data = useLoaderData() as OverviewData | null;
+  const fixture = useLoaderData() as OverviewFixture | null;
+  if (!fixture) return <OverviewNotice />;
+  return (
+    <OverviewView
+      data={previewView(fixture)}
+      project={project}
+      viewerName={profile.name}
+    />
+  );
+}
 
-  if (!data) return <OverviewNotice />;
-
+export function OverviewView({
+  data,
+  project,
+  viewerName,
+}: {
+  data: OverviewData;
+  project: WorkspaceProject;
+  viewerName: string;
+}) {
   const completion = data.totals.planned
     ? Math.round((data.totals.completed / data.totals.planned) * 100)
     : 0;
-  const daysToTarget =
-    (Date.parse(data.target.date) - Date.parse(data.date)) / 86_400_000;
-  const stats = [
-    { value: data.totals.completedThisWeek, label: "tasks done this week" },
-    {
-      value: data.tasks.filter((task) => task.status !== "done").length,
-      label: "open on my plate",
-    },
-    { value: data.totals.merged, label: "PRs merged" },
-  ];
   const members = new Map(data.members.map((member) => [member.id, member]));
   const tasks = projectPath(project, "tasks");
   const chat = projectPath(project, "chat");
   const documents = projectPath(project, "documents");
+  const live = data.mode === "live";
 
   return (
-    <div className="overview-scroll">
+    <div className="overview-scroll" data-mode={data.mode}>
       <article className="overview-layout" aria-labelledby="overview-title">
         <div className="overview-columns">
           <div className="overview-column">
@@ -63,27 +84,27 @@ export function ProjectOverview() {
                 </time>
               </p>
               <h1 id="overview-title">
-                Good evening,
+                {greeting(data.hour)}
                 <br />
-                {profile.name.split(" ")[0]}.
+                {viewerName.split(" ")[0]}.
               </h1>
               <p className="overview-project-status">
-                <strong>{project.name}</strong> is{" "}
-                <mark>{completion}% done</mark>
-                {daysToTarget > 0 && (
+                <strong>{project.name}</strong>
+                {data.totals.planned > 0 ? (
                   <>
                     {" "}
-                    · {daysToTarget === 1
-                      ? "1 day"
-                      : `${daysToTarget} days`}{" "}
-                    until {data.target.label}
+                    is <mark>{completion}% done</mark>
+                    {data.status ? <> · {data.status}</> : null}.
                   </>
+                ) : (
+                  <> has no tasks yet.</>
                 )}
-                .
               </p>
-              <p className="overview-description">{project.description}</p>
+              {project.description && (
+                <p className="overview-description">{project.description}</p>
+              )}
               <dl className="overview-stats">
-                {stats.map(({ value, label }) => (
+                {data.stats.map(({ value, label }) => (
                   <div key={label}>
                     <dt>{label}</dt>
                     <dd>{String(value).padStart(2, "0")}</dd>
@@ -106,36 +127,49 @@ export function ProjectOverview() {
             >
               <header className="overview-heading">
                 <h2 id="overview-pulse">
-                  <Icon name="sparkles" size={16} /> Project Pulse
+                  <Icon
+                    name={data.pulse.sparkle ? "sparkles" : "trending-up"}
+                    size={16}
+                  />{" "}
+                  {data.pulse.title}
                 </h2>
-                <span className="overview-meta">Sample brief</span>
+                <span className="overview-meta">{data.pulse.note}</span>
               </header>
               <ul className="overview-pulse-list">
-                <li>
-                  <Icon name="trending-up" size={15} />
-                  <p>
-                    <strong>Shipped</strong> · {data.pulse.shipped}
-                  </p>
-                </li>
-                <li>
-                  <Icon name="git-branch" size={15} />
-                  <p>
-                    <strong>In flight</strong> · {data.pulse.inFlight}
-                  </p>
-                </li>
-                <li>
-                  <Icon name="triangle-alert" size={15} />
-                  <p>
-                    <strong>Blocker</strong> · {data.pulse.blocker}
-                  </p>
-                </li>
+                {data.pulse.items.map(({ icon, term, text, href }) => (
+                  <li key={term}>
+                    <Icon name={icon} size={15} />
+                    <p>
+                      <strong>{term}</strong> ·{" "}
+                      {href ? (
+                        <Link className="overview-activity-link" to={href}>
+                          {text}
+                        </Link>
+                      ) : (
+                        text
+                      )}
+                    </p>
+                  </li>
+                ))}
               </ul>
-              <div className="overview-pulse-callout">
-                <Icon name="lightbulb" size={15} />
-                <p>
-                  <strong>Next priority</strong> · {data.pulse.next}
-                </p>
-              </div>
+              {data.pulse.callout && (
+                <div className="overview-pulse-callout">
+                  <Icon name="lightbulb" size={15} />
+                  <p>
+                    <strong>{data.pulse.callout.term}</strong> ·{" "}
+                    {data.pulse.callout.href ? (
+                      <Link
+                        className="overview-activity-link"
+                        to={data.pulse.callout.href}
+                      >
+                        {data.pulse.callout.text}
+                      </Link>
+                    ) : (
+                      data.pulse.callout.text
+                    )}
+                  </p>
+                </div>
+              )}
               <footer className="overview-pulse-footer">
                 <span className="overview-meta">Related modules</span>
                 <div>
@@ -165,25 +199,51 @@ export function ProjectOverview() {
               {data.activity.length ? (
                 <ol className="overview-rows overview-activity-log">
                   {data.activity.map(
-                    ({ id, actor, action, subject, module, detail, time }) => {
+                    ({
+                      id,
+                      actor,
+                      action,
+                      subject,
+                      module,
+                      href,
+                      detail,
+                      time,
+                    }) => {
                       const member = members.get(actor);
+                      const target =
+                        href ??
+                        (module
+                          ? module === "tasks"
+                            ? taskPath(project, subject)
+                            : projectPath(project, module)
+                          : undefined);
                       return (
                         <li key={id}>
                           {member && <MemberAvatar member={member} />}
                           <div className="overview-row-copy">
                             <p>
                               <strong>
-                                {member?.name.split(" ")[0] ?? "Project member"}
-                              </strong>{" "}
+                                {member?.agent
+                                  ? member.name
+                                  : (member?.name.split(" ")[0] ??
+                                    "Project member")}
+                              </strong>
+                              {member?.agent && (
+                                <>
+                                  {" "}
+                                  <Icon
+                                    className="overview-agent-mark"
+                                    name="sparkles"
+                                    size={12}
+                                    aria-label="AI agent"
+                                  />
+                                </>
+                              )}{" "}
                               {action}{" "}
-                              {module ? (
+                              {target ? (
                                 <Link
                                   className="overview-activity-link"
-                                  to={
-                                    module === "tasks"
-                                      ? taskPath(project, subject)
-                                      : projectPath(project, module)
-                                  }
+                                  to={target}
                                 >
                                   {subject}
                                 </Link>
@@ -202,7 +262,11 @@ export function ProjectOverview() {
                   )}
                 </ol>
               ) : (
-                <p className="overview-empty">No recent activity.</p>
+                <p className="overview-empty">
+                  {live
+                    ? "Nothing has happened yet. Tasks, documents and canvases will show up here as they change."
+                    : "No recent activity."}
+                </p>
               )}
             </Paper>
           </div>
@@ -226,14 +290,44 @@ export function ProjectOverview() {
               {data.conversations.length ? (
                 <ul className="overview-rows">
                   {data.conversations.map(
-                    ({ channel, author, message, time, unread }) => (
-                      <li key={channel}>
+                    ({
+                      id,
+                      channel,
+                      author,
+                      agent,
+                      message,
+                      time,
+                      unread,
+                      href,
+                    }) => (
+                      <li key={id}>
                         <span className="overview-hash" aria-hidden="true">
                           #
                         </span>
                         <div className="overview-row-copy">
                           <p>
-                            <strong>{channel}</strong> · {author}
+                            {href ? (
+                              <Link
+                                className="overview-activity-link"
+                                to={href}
+                              >
+                                {channel}
+                              </Link>
+                            ) : (
+                              <strong>{channel}</strong>
+                            )}{" "}
+                            · {author}
+                            {agent && (
+                              <>
+                                {" "}
+                                <Icon
+                                  className="overview-agent-mark"
+                                  name="sparkles"
+                                  size={12}
+                                  aria-label="AI agent"
+                                />
+                              </>
+                            )}
                           </p>
                           <p className="overview-secondary overview-message-preview">
                             {message}
@@ -262,7 +356,7 @@ export function ProjectOverview() {
         </div>
 
         <div className="overview-bottom">
-          <QuickActions />
+          <QuickActions project={project} live={live} />
 
           <Paper
             as="section"
@@ -279,19 +373,31 @@ export function ProjectOverview() {
             </header>
             {data.documents.length ? (
               <ul>
-                {data.documents.map(({ title, detail, updated }) => (
-                  <li key={title}>
-                    <Icon name="file-text" size={16} />
-                    <div>
-                      <span className="overview-meta">{updated}</span>
-                      <strong>{title}</strong>
-                      <p className="overview-secondary">{detail}</p>
-                    </div>
-                  </li>
-                ))}
+                {data.documents.map(
+                  ({ id, title, detail, updated, href, locked }) => (
+                    <li key={id}>
+                      <Icon name={locked ? "lock" : "file-text"} size={16} />
+                      <div>
+                        <span className="overview-meta">{updated}</span>
+                        {href ? (
+                          <Link className="overview-document-link" to={href}>
+                            <strong>{title}</strong>
+                          </Link>
+                        ) : (
+                          <strong>{title}</strong>
+                        )}
+                        <p className="overview-secondary">{detail}</p>
+                      </div>
+                    </li>
+                  ),
+                )}
               </ul>
             ) : (
-              <p className="overview-empty">No recent documents.</p>
+              <p className="overview-empty">
+                {live
+                  ? "No documents yet. Start one for notes, specs or meeting minutes."
+                  : "No recent documents."}
+              </p>
             )}
           </Paper>
         </div>
@@ -309,58 +415,65 @@ export function ProjectOverview() {
               <Link
                 className="overview-link"
                 to={projectPath(project, "members")}
-                aria-label="Open Members preview"
+                aria-label={live ? "Open Members" : "Open Members preview"}
               >
                 View team <Icon name="arrow-right" />
               </Link>
             </header>
-            {data.members.length ? (
+            {data.members.some((member) => !member.agent) ? (
               <ul className="overview-team">
-                {data.members.map((member) => (
-                  <li key={member.id}>
-                    <MemberAvatar member={member} size="default" />
-                    <strong>{member.name}</strong>
-                  </li>
-                ))}
+                {data.members
+                  .filter((member) => !member.agent)
+                  .slice(0, 6)
+                  .map((member) => (
+                    <li key={member.id}>
+                      <MemberAvatar member={member} size="default" />
+                      <strong>{member.name}</strong>
+                    </li>
+                  ))}
               </ul>
             ) : (
               <p className="overview-empty">No team members to show.</p>
             )}
           </Paper>
 
-          <Paper
-            as="section"
-            aria-labelledby="overview-resources"
-            className="overview-panel overview-resources-note"
-            fastener="clip"
-            tilt={0.25}
-          >
-            <header className="overview-heading">
-              <h2 id="overview-resources">Linked resources</h2>
-              <Link
-                className="overview-link"
-                to={projectPath(project, "resources")}
-                aria-label="Open Resources preview"
-              >
-                View resources <Icon name="arrow-right" />
-              </Link>
-            </header>
-            {data.resources.length ? (
-              <ul className="overview-resources">
-                {data.resources.map(({ title, detail, kind }) => (
-                  <li key={title} data-kind={kind}>
-                    <Icon name={resourceIcons[kind]} />
-                    <div>
-                      <strong>{title}</strong>
-                      <p className="overview-secondary">{detail}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="overview-empty">No linked resources yet.</p>
-            )}
-          </Paper>
+          {data.side.kind === "resources" ? (
+            <Paper
+              as="section"
+              aria-labelledby="overview-resources"
+              className="overview-panel overview-resources-note"
+              fastener="clip"
+              tilt={0.25}
+            >
+              <header className="overview-heading">
+                <h2 id="overview-resources">Linked resources</h2>
+                <Link
+                  className="overview-link"
+                  to={projectPath(project, "resources")}
+                  aria-label="Open Resources preview"
+                >
+                  View resources <Icon name="arrow-right" />
+                </Link>
+              </header>
+              {data.side.items.length ? (
+                <ul className="overview-resources">
+                  {data.side.items.map(({ title, detail, kind }) => (
+                    <li key={title} data-kind={kind}>
+                      <Icon name={resourceIcons[kind]} />
+                      <div>
+                        <strong>{title}</strong>
+                        <p className="overview-secondary">{detail}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="overview-empty">No linked resources yet.</p>
+              )}
+            </Paper>
+          ) : (
+            <AgentsPanel project={project} agents={data.side.items} />
+          )}
         </div>
       </article>
     </div>
