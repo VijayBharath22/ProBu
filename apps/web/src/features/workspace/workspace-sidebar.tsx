@@ -40,7 +40,20 @@ export function WorkspaceSidebar({
   onToggle,
   onCurrentLink,
 }: SidebarProps) {
-  const { project, projects } = data;
+  const { project, projects, profile } = data;
+  const accountPath = data.preview
+    ? projectPath(project, "account")
+    : accountSettingsPath;
+  const identity = (
+    <>
+      <Avatar size="sm">
+        <AvatarFallback tone="teal">{profile.initials}</AvatarFallback>
+      </Avatar>
+      <span className="workspace-sidebar-text">
+        <strong>{profile.name}</strong>
+      </span>
+    </>
+  );
   const toggle = onToggle && (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -193,75 +206,43 @@ export function WorkspaceSidebar({
             Dev preview
           </p>
         )}
-        <WorkspaceAccount
-          data={data}
-          collapsed={collapsed}
-          accountAction={accountAction}
-        />
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              className="workspace-profile workspace-row"
+              aria-label={`Account for ${profile.name}`}
+            >
+              {identity}
+              <Icon
+                name="chevrons-up-down"
+                size={14}
+                className="workspace-sidebar-text"
+              />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side={collapsed ? "right" : "top"}
+            align="start"
+            edge="cut"
+            tilt={false}
+            className="looseleaf-refinement looseleaf-menu"
+          >
+            <DropdownMenuItem asChild>
+              <Link to={accountPath}>
+                <Icon name="settings" />
+                Account settings
+              </Link>
+            </DropdownMenuItem>
+            {accountAction && (
+              <>
+                <DropdownMenuSeparator />
+                {accountAction}
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
-  );
-}
-
-export function WorkspaceAccount({
-  data,
-  collapsed = false,
-  accountAction,
-}: {
-  data: ProjectWorkspaceData;
-  collapsed?: boolean;
-  accountAction?: ReactNode;
-}) {
-  const { profile, project } = data;
-  const accountPath = data.preview
-    ? projectPath(project, "account")
-    : accountSettingsPath;
-  const identity = (
-    <>
-      <Avatar size="sm">
-        <AvatarFallback tone="teal">{profile.initials}</AvatarFallback>
-      </Avatar>
-      <span className="workspace-sidebar-text">
-        <strong>{profile.name}</strong>
-      </span>
-    </>
-  );
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          className="workspace-profile workspace-row"
-          aria-label={`Account for ${profile.name}`}
-        >
-          {identity}
-          <Icon
-            name="chevrons-up-down"
-            size={14}
-            className="workspace-sidebar-text"
-          />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side={collapsed ? "right" : "top"}
-        align="start"
-        edge="cut"
-        tilt={false}
-        className="looseleaf-refinement looseleaf-menu"
-      >
-        <DropdownMenuItem asChild>
-          <Link to={accountPath}>
-            <Icon name="settings" />
-            Account settings
-          </Link>
-        </DropdownMenuItem>
-        {accountAction && (
-          <>
-            <DropdownMenuSeparator />
-            {accountAction}
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

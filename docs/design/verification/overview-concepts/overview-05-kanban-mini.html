@@ -1,0 +1,62 @@
+<!doctype html><meta charset=utf-8><title>Overview 05</title><style>
+@font-face{font-family:"SG";src:url("file:///home/vijay/Projects/ProBu/node_modules/.pnpm/@fontsource-variable+space-grotesk@5.3.1/node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2");font-weight:300 700}
+@font-face{font-family:"CV";src:url("file:///home/vijay/Projects/ProBu/node_modules/.pnpm/@fontsource-variable+caveat@5.3.1/node_modules/@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2");font-weight:400 700}
+@font-face{font-family:"SM";src:url("file:///home/vijay/Projects/ProBu/node_modules/.pnpm/@fontsource+space-mono@5.3.1/node_modules/@fontsource/space-mono/files/space-mono-latin-400-normal.woff2")}
+:root{--desk:#9cc5b9;--paper:#f6efdc;--paper-alt:#efe6cf;--card:#fffdf3;--ink:#283a34;--mute:#57685f;--rule:rgba(40,58,52,.22);--action:#b94523;--act2:#d9623b;--hl:#f6d860;--ai:#6f55d6;--ok:#327451;--info:#315fb6;--danger:#ab3924;
+--y:#fbe88f;--m:#cfe8d8;--l:#dbd0f2;--p:#f6c8b6;--b:#cfe1f5;--sh:0 2px 3px rgba(36,55,48,.12),0 6px 12px rgba(36,55,48,.14)}
+*{box-sizing:border-box;margin:0}
+html{font-size:16px}
+body{width:100vw;height:100vh;overflow:hidden;background:var(--desk);font-family:SG,system-ui,sans-serif;color:var(--ink);display:grid;grid-template-columns:72px 1fr;position:relative}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.10;background-image:repeating-linear-gradient(45deg,#fff 0 1px,transparent 1px 3px)}
+.side{background:var(--paper);border-right:1px solid var(--rule);display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:22px;z-index:2}
+.side i{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--ink)}
+.side i.on{background:var(--hl);border:1.5px solid var(--ink)}
+.side svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.side hr{width:30px;border:0;border-top:1px solid var(--rule)}
+.side .me{margin-top:auto;margin-bottom:16px;width:30px;height:30px;border-radius:50%;background:#d9e8dc;border:1.5px solid var(--ink);font:700 10px SM;display:grid;place-items:center}
+main{position:relative;padding:22px 26px;min-width:0;height:100vh}
+.paper{background:var(--paper);border-radius:5px;box-shadow:var(--sh);position:relative;border:1px solid rgba(40,58,52,.14)}
+.paper.card{background:var(--card)}
+.tape{position:absolute;width:62px;height:17px;top:-9px;left:50%;margin-left:-31px;background:rgba(246,216,96,.8);rotate:-3deg;box-shadow:0 1px 1px rgba(0,0,0,.15);clip-path:polygon(0 10%,5% 0,10% 12%,100% 0,95% 50%,100% 100%,8% 88%,0 100%,4% 50%)}
+.tape.b{background:rgba(160,195,235,.85)}.tape.r{background:rgba(222,120,95,.85)}.tape.g{background:rgba(160,205,185,.9)}
+.mono{font-family:SM,monospace;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.hand{font-family:CV,cursive}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid rgba(40,58,52,.6);border-radius:6px 10px 6px 9px/9px 6px 10px 6px;padding:3px 9px;font-size:12px;font-weight:600;background:var(--card);box-shadow:1.5px 2px 0 rgba(40,58,52,.18);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.av{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ink);font:700 8.5px SM;display:inline-grid;place-items:center;background:#e9dc9e}
+.av.ai{background:var(--ai);color:#fff;border-color:#4a37a8}
+.ul{background:linear-gradient(transparent 62%,var(--hl) 62% 92%,transparent 92%)}
+
+main{display:grid;grid-template-rows:auto 1fr;gap:20px}
+.top{display:grid;grid-template-columns:1fr 1.5fr;gap:22px}
+.today{padding:18px 22px 18px}.today h1{font-size:44px;font-weight:700;line-height:1.1}
+.f{display:flex;gap:20px;align-items:center;margin-top:14px}.ringw{position:relative;width:96px;height:96px;flex:none}.ringw b{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:600}
+.fl{display:flex;flex-direction:column;gap:9px;align-items:flex-start}
+.sum{padding:18px 22px;display:flex;flex-direction:column;gap:10px}
+.sb{display:flex;height:34px;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;box-shadow:2px 3px 0 rgba(40,58,52,.2)}.sb i{border-right:1.5px solid var(--ink)}.sb i:last-child{border:0}
+.lg{display:flex;justify-content:space-between;font:11px SM;color:var(--mute)}
+.mini{display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:center;margin-top:2px}
+.cvw{border:1.5px solid var(--ink);border-radius:5px;overflow:hidden;background:var(--paper)}.ag{display:flex;gap:10px;align-items:center}
+.cols{display:grid;grid-template-columns:repeat(5,1fr);gap:22px;min-height:0}
+.col{padding:20px 14px 14px;display:flex;flex-direction:column;gap:12px;min-height:0;background:var(--paper)}
+.col header{display:flex;align-items:baseline;gap:10px}.col header span{font-size:19px;font-weight:600}.num{font-size:54px;font-weight:300;letter-spacing:-.06em;line-height:.9}
+.col .bar{height:10px;border:1.5px solid var(--ink);border-radius:6px;width:100%}
+.stack{display:flex;flex-direction:column;gap:11px;margin-top:6px}
+.note{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1.5px solid rgba(40,58,52,.65);border-radius:5px 11px 6px 10px/10px 5px 11px 6px;box-shadow:2px 3px 0 rgba(40,58,52,.18);font-size:13px;font-weight:600}
+.note b{font:700 10px SM;opacity:.55}.note span{flex:1}.note.y{background:var(--y)}.note.m{background:var(--m)}.note.b{background:var(--b)}.note.l{background:var(--l)}.note.p{background:var(--p)}
+.note .av{width:22px;height:22px}
+</style><body><aside class="side"><i class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg></i><i class=""><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></i><i class=""><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12l3 3 5-6"/></svg></i><i class=""><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 8v8M8 6h6a4 4 0 014 4"/></svg></i><i class=""><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg></i><hr><i class=""><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></i><i class=""><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6"/></svg></i><i class=""><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M5.6 18.4l2-2M16.4 7.6l2-2"/></svg></i><div class="me">MR</div></aside><main>
+<div class="top">
+ <section class="paper card today"><div class="tape r"></div><div class="mono">Sun · Dec 20 · today</div>
+  <h1 class="hand">Focus, Maya</h1><svg width="150" height="8" viewBox="0 0 120 8" preserveAspectRatio="none"><path d="M2 5C14 1 22 7 36 4s22-3 36 0 22 3 46-1" fill="none" stroke="#b94523" stroke-width="3" stroke-linecap="round"/></svg>
+  <div class="f"><div class="ringw"><svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48.0" cy="48.0" r="42.5" fill="none" stroke="rgba(40,58,52,.13)" stroke-width="11"/><circle cx="48.0" cy="48.0" r="42.5" fill="none" stroke="#b94523" stroke-width="11" stroke-linecap="round" stroke-dasharray="61.4 267.0" transform="rotate(-90 48.0 48.0)"/></svg><b>23%</b></div><div class="fl">
+   <div class="chip" style="background:var(--y)"><i class="dot" style="background:var(--danger)"></i>T-8 overdue · Dec 19</div>
+   <div class="chip" style="background:var(--b)"><i class="dot" style="background:var(--info)"></i>T-6 in review · Dec 21</div>
+   <div class="chip" style="background:var(--p)"><i class="dot" style="background:var(--action)"></i>T-12 blocked · Dec 23</div></div></div>
+ </section>
+ <section class="paper card sum"><div class="tape b"></div><div class="mono">13 tasks · all statuses</div><div class="sb"><i style="flex:2;background:#b9a99a"></i><i style="flex:4;background:#f2d36b"></i><i style="flex:2;background:#f0a870"></i><i style="flex:2;background:#e0735c"></i><i style="flex:3;background:#6fae8f"></i></div>
+  <div class="lg"><span>2 backlog</span><span>4 to do</span><span>2 doing</span><span>2 review</span><span>3 done</span></div>
+  <div class="mini"><div class="cvw"><svg viewBox="0 0 220 120" width="100%"><defs><pattern id="g" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="rgba(40,58,52,.12)"/></pattern></defs><rect width="220" height="120" fill="url(#g)"/><rect x="16" y="22" width="84" height="56" rx="3" fill="#fbe88f" stroke="#283a34" stroke-width="2"/><rect x="134" y="38" width="70" height="34" rx="3" fill="#cfe8d8" stroke="#283a34" stroke-width="2"/><path d="M100 50H134" stroke="#283a34" stroke-width="2"/><path d="M60 78v22h110V72" fill="none" stroke="#283a34" stroke-width="2" stroke-dasharray="4 3"/><text x="58" y="54" font-family="CV,cursive" font-size="14" text-anchor="middle" fill="#283a34">observations</text><text x="169" y="59" font-family="CV,cursive" font-size="14" text-anchor="middle" fill="#283a34">researchers</text></svg></div><div class="ag"><i class="av ai" style="width:34px;height:34px;font-size:11px">CF</i><div><b>Codex</b><div class="mono">2 tasks</div></div></div></div>
+ </section>
+</div>
+<div class="cols"><section class="paper col"><div class="tape" style="background:#b9a99acc"></div><header><b class="num">2</b><span>Backlog</span></header><div class="bar" style="--h:44px;background:#b9a99a"></div><div class="stack"><div class="note m" style="rotate:-1deg"><b>T-1</b><span>Export field notes</span><i class="av">—</i></div><div class="note b" style="rotate:1deg"><b>T-2</b><span>Conflict resolution</span><i class="av">—</i></div></div></section><section class="paper col"><div class="tape" style="background:#f2d36bcc"></div><header><b class="num">4</b><span>To do</span></header><div class="bar" style="--h:88px;background:#f2d36b"></div><div class="stack"><div class="note y" style="rotate:-1deg"><b>T-3</b><span>Capture flow</span><i class="av">RK</i></div><div class="note b" style="rotate:1deg"><b>T-4</b><span>Survey guide</span><i class="av">MR</i></div><div class="note m" style="rotate:-0.5deg"><b>T-5</b><span>Offline banner</span><i class="av">—</i></div><div class="note b" style="rotate:0.8deg"><b>T-13</b><span>Slow list perf</span><i class="av">—</i></div></div></section><section class="paper col"><div class="tape" style="background:#f0a870cc"></div><header><b class="num">2</b><span>In progress</span></header><div class="bar" style="--h:44px;background:#f0a870"></div><div class="stack"><div class="note l" style="rotate:1deg"><b>T-7</b><span>Photo attachments</span><i class="av ai">CF</i></div><div class="note p" style="rotate:-1deg"><b>T-12</b><span>Release 0.1</span><i class="av">MR</i></div></div></section><section class="paper col"><div class="tape" style="background:#e0735ccc"></div><header><b class="num">2</b><span>Review</span></header><div class="bar" style="--h:44px;background:#e0735c"></div><div class="stack"><div class="note p" style="rotate:-1deg"><b>T-8</b><span>Field kit list</span><i class="av">RK</i></div><div class="note y" style="rotate:1deg"><b>T-6</b><span>Offline obs.</span><i class="av">MR</i></div></div></section><section class="paper col"><div class="tape" style="background:#6fae8fcc"></div><header><b class="num">3</b><span>Done</span></header><div class="bar" style="--h:66px;background:#6fae8f"></div><div class="stack"><div class="note m" style="rotate:1deg"><b>T-9</b><span>Repo setup</span><i class="av">MR</i></div><div class="note m" style="rotate:-1deg"><b>T-10</b><span>Storage approach</span><i class="av">MR</i></div><div class="note m" style="rotate:0.6deg"><b>T-11</b><span>Schema draft</span><i class="av">RK</i></div></div></section></div></main></body>

@@ -23,7 +23,7 @@ and the existing collaboration and MCP foundation. [Plan 20](../../prompts/20-fr
 covers the shared shell, Authentication and Overview, Chat and Tasks, immersive
 Canvas, and Documents. Implementation is approved in slices. Gallery review and desktop and mobile
 evidence precede each live integration. The approved shared shell is integrated.
-The sign-in refinement remains in preview. [Plan 21](../../prompts/21-notebook-overview.md) records the approved notebook Overview, using a single-screen desktop spread and a continuous mobile page. [Plan 22](../../prompts/22-live-project-visual-rollout.md) verifies the approved project visuals together on signed-in desktop and mobile routes.
+The approved sign-in design is integrated at `/sign-in`. [Plan 21](../../prompts/21-notebook-overview.md) records the approved notebook Overview, using a single-screen desktop spread and a continuous mobile page. [Plan 22](../../prompts/22-live-project-visual-rollout.md) verifies the approved project visuals together on signed-in desktop and mobile routes.
 
 [Plan 23](../../prompts/23-live-chat-threads.md) adds persistent, one-level threads to signed-in Chat. The migration and collaboration flows passed isolated verification. Migration `0009` is applied to Neon development. Other existing instances need it before running the updated app.
 

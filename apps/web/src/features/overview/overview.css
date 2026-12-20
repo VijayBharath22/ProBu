@@ -1,6 +1,6 @@
 .notebook-scroll {
   --notebook-cover: #8b5e3c;
-  --notebook-spine: rgb(64 42 23 / 29%);
+  --notebook-spine: rgb(64 42 23 / 15%);
   --notebook-ruling: color-mix(in srgb, var(--info) 22%, transparent);
   --notebook-margin: color-mix(in srgb, var(--action-swatch) 62%, transparent);
   --notebook-binding: clamp(8px, 1vw, 14px);
@@ -8,7 +8,7 @@
   overflow: auto;
   min-inline-size: 0;
   min-block-size: 0;
-  padding: clamp(16px, 4.45dvh, 40px) clamp(20px, 3.4vw, 49px);
+  padding: clamp(10px, 2dvh, 18px) clamp(12px, 1.7vw, 24px);
   scrollbar-width: thin;
   background-image: repeating-linear-gradient(
     45deg,
@@ -757,7 +757,6 @@ button.notebook-checkbox[aria-disabled="true"] {
 @media (width >= 48rem) and (height < 860px) {
   .notebook-scroll {
     --notebook-section-gap: 16px;
-    padding-block: 24px;
   }
   .notebook-task-list li,
   .notebook-chat-list a {
@@ -796,7 +795,7 @@ button.notebook-checkbox[aria-disabled="true"] {
 @media (width < 48rem) {
   .notebook-scroll {
     --notebook-section-gap: 31px;
-    padding: 14px 12px 30px;
+    padding: 8px 7px 14px;
   }
   .notebook {
     display: block;

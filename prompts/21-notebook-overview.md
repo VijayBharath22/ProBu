@@ -74,6 +74,7 @@ The mobile notebook height will vary with the available project data. Match the 
 - `pnpm lint`, focused formatting, `pnpm typecheck`, `pnpm build` and `pnpm test:overview` passed. The PostgreSQL test covered workflow counts, access, historical attribution, idempotent completion and restricted content. Existing chunk size and compiler directive warnings appeared during build. Browser zoom, physical phones and screen readers were not separately exercised.
 - Screenshots with synthetic data: [desktop](../docs/design/verification/notebook-overview/desktop.webp), [mobile viewport](../docs/design/verification/notebook-overview/mobile.webp), [entire mobile notebook](../docs/design/verification/notebook-overview/mobile-full.webp), [signed-in desktop](../docs/design/verification/notebook-overview/signed-in-desktop.webp), [signed-in mobile](../docs/design/verification/notebook-overview/signed-in-mobile.webp), [empty desktop](../docs/design/verification/notebook-overview/empty-desktop.webp) and [empty mobile](../docs/design/verification/notebook-overview/empty-mobile.webp).
 - No external service costs. The temporary API and PostgreSQL were stopped, and their ports are free. The existing development server remains available.
+- After rollout, the user asked to use the shared workspace navigation on Overview. The standard desktop sidebar and mobile drawer replace the dedicated Overview rail and bottom bar.
 
 ## What we learned
 

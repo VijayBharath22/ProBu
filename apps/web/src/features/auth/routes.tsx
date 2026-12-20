@@ -23,6 +23,7 @@ import { AuthPage } from "./auth-page";
 import { AccountSettings } from "./account-settings";
 import { authClient } from "./client";
 import { AuthLayout } from "./layout";
+import { RefinementActivity } from "./refinement-activity";
 import type { Mode, Outcome, Submit } from "./forms";
 import "./auth.css";
 
@@ -86,9 +87,11 @@ function SessionBoundary() {
   const profile = session.data
     ? humanSessionProfileSchema.safeParse(session.data.user)
     : null;
+  const illustration =
+    pathname === "/sign-in" ? <RefinementActivity /> : undefined;
   if ((session.isPending && !checked) || invalid) {
     return (
-      <AuthLayout>
+      <AuthLayout illustration={illustration}>
         <p role="status" aria-busy="true">
           Checking your session…
         </p>
@@ -97,7 +100,7 @@ function SessionBoundary() {
   }
   if (session.error || profile?.success === false) {
     return (
-      <AuthLayout>
+      <AuthLayout illustration={illustration}>
         <h1>ProBu is unavailable</h1>
         <p role="alert">Your session could not be checked. Try again.</p>
         <Button type="button" onClick={() => void session.refetch()}>
@@ -188,9 +191,10 @@ function CredentialScreen({ mode }: { mode: Mode }) {
 
   if (profile && (mode === "sign-in" || mode === "sign-up"))
     return <Navigate replace to="/onboarding" />;
+  const illustration = mode === "sign-in" ? <RefinementActivity /> : undefined;
   if (!capabilities.value) {
     return (
-      <AuthLayout>
+      <AuthLayout illustration={illustration}>
         {capabilities.failed ? (
           <>
             <p role="alert">Sign-in options could not be loaded.</p>
@@ -268,6 +272,7 @@ function CredentialScreen({ mode }: { mode: Mode }) {
   return (
     <AuthPage
       mode={mode}
+      illustration={illustration}
       initial={
         mode === "set-new-password" && !linkToken ? "expired" : undefined
       }

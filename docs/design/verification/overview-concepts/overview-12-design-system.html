@@ -1,0 +1,202 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:"SG";src:url(file:///home/vijay/Projects/ProBu/apps/web/node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2);font-weight:300 700}
+@font-face{font-family:"CV";src:url(file:///home/vijay/Projects/ProBu/apps/web/node_modules/@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2);font-weight:400 700}
+@font-face{font-family:"SM";src:url(file:///home/vijay/Projects/ProBu/apps/web/node_modules/@fontsource/space-mono/files/space-mono-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:"SM";src:url(file:///home/vijay/Projects/ProBu/apps/web/node_modules/@fontsource/space-mono/files/space-mono-latin-700-normal.woff2);font-weight:700}
+:root{--desk:#9cc5b9;--paper:#f6efdc;--alt:#efe6cf;--card:#fffdf3;--ink:#283a34;--mut:#57685f;--rule:rgba(40,58,52,.2);--action:#b94523;--swatch:#d9623b;--edge:#88351f;--hl:#f6d860;--ai:#6f55d6;--ok:#327451;--info:#315fb6;--warn:#795900;--danger:#ab3924;
+--yellow:#fbe88f;--mint:#cfe8d8;--lilac:#dbd0f2;--peach:#f6c8b6;--blue:#cfe1f5;--sh:0 2px 3px rgba(36,55,48,.12),0 6px 12px rgba(36,55,48,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1080px;overflow:hidden;background:var(--desk);font-family:SG,system-ui,sans-serif;color:var(--ink);font-size:14.5px;position:relative}
+body:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.045) 0 2px,transparent 2px 6px)}
+.mono{font-family:SM,monospace}.hand{font-family:CV,cursive}
+svg.i{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.top{position:absolute;left:24px;right:24px;top:20px;height:50px;background:var(--paper);box-shadow:var(--sh);border-radius:8px;display:flex;align-items:center;padding:0 12px;gap:18px;z-index:3}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;width:252px}
+.search{flex:0 0 430px;height:34px;border:1.5px solid var(--ink);border-radius:6px;background:var(--card);display:flex;align-items:center;gap:9px;padding:0 11px;color:var(--mut);font-size:13.5px}
+.kbd{margin-left:auto;font-family:SM;font-size:10.5px;border:1px solid var(--rule);border-radius:4px;padding:1px 6px}
+.btn{background:var(--swatch);color:var(--card);font-weight:600;font-size:13.5px;border-radius:6px;padding:8px 15px;border:1.5px solid var(--edge);box-shadow:0 2px 0 var(--edge);display:inline-flex;gap:7px;align-items:center}
+.btn.s{background:var(--card);color:var(--ink);border-color:var(--ink);box-shadow:0 2px 0 var(--ink);padding:5px 11px;font-size:12.5px}
+.bell{position:relative;margin-left:auto;margin-right:4px}.bell:after{content:"";position:absolute;right:-1px;top:-2px;width:8px;height:8px;border-radius:50%;background:var(--swatch)}
+.side{position:absolute;left:24px;top:84px;bottom:24px;width:252px;background:var(--paper);box-shadow:var(--sh);border-radius:8px;padding:18px 14px;display:flex;flex-direction:column}
+.lab{font-family:SM;font-size:10.5px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
+.proj{margin:8px 0 18px;border:1.5px dashed var(--rule);border-radius:6px;padding:9px 10px;display:flex;align-items:center;gap:9px;font-weight:600}
+.proj .lg{width:26px;height:26px;border-radius:6px;background:var(--mint);border:1.5px solid var(--ink);display:grid;place-items:center}
+.nav{display:flex;flex-direction:column;gap:3px;margin-top:9px}
+.nav div{display:flex;align-items:center;gap:11px;height:38px;padding:0 10px;border-radius:5px;font-size:14.5px}
+.nav .on{background:var(--hl);font-weight:600}
+.nav .bd{margin-left:auto;background:var(--swatch);color:var(--card);font-size:11px;font-weight:700;border-radius:9px;padding:1px 7px}
+.me{margin-top:auto;display:flex;gap:10px;align-items:center;border-top:1px dashed var(--rule);padding-top:14px}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;border:1.5px solid var(--ink);flex:none}
+.av.ai{border-radius:8px;background:var(--lilac);color:#3f2f94}
+.main{position:absolute;left:296px;right:24px;top:84px;bottom:24px;display:grid;grid-template-columns:660px 1fr 430px;gap:20px}
+.col{display:flex;flex-direction:column;gap:18px;min-height:0}
+.panel{background:var(--paper);box-shadow:var(--sh);border-radius:6px;padding:18px 20px;position:relative}
+.panel.tape:before,.tape:before{content:"";position:absolute;top:-10px;left:50%;margin-left:-34px;width:68px;height:19px;background:var(--tc,rgba(246,216,96,.8));transform:rotate(-2deg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ph h3{font-size:19px;font-weight:600;letter-spacing:-.01em;display:flex;gap:9px;align-items:center}
+.ph .more{font-size:12.5px;color:var(--action);font-weight:600}
+.hand-h{font-family:CV;font-size:28px;font-weight:600;line-height:1}
+/* hero */
+.hero{padding:6px 4px 0}
+.hero h1{font-size:76px;line-height:.98;letter-spacing:-.04em;font-weight:500;margin-top:8px}
+.hero p{margin-top:16px;font-size:16.5px;line-height:1.5;max-width:600px}
+.hl{background:linear-gradient(transparent 58%,var(--hl) 58% 92%,transparent 92%);font-weight:600;padding:0 2px}
+.statrow{display:flex;gap:24px;align-items:center;margin-top:20px;padding:16px 18px;background:rgba(255,253,243,.72);border-radius:8px;box-shadow:var(--sh)}
+.ring{position:relative;width:96px;height:96px;flex:none}.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;font-weight:600;letter-spacing:-.03em}
+.seg{display:flex;gap:3px;height:12px}.seg i{border-radius:3px;border:1.3px solid rgba(40,58,52,.75)}
+.leg{display:flex;justify-content:space-between;margin-top:8px;font-size:11.5px;color:var(--mut)}.leg b{display:block;color:var(--ink);font-size:15px;font-weight:600}
+/* pills */
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border:1.3px solid var(--ink);border-radius:4px;padding:2px 7px;background:var(--alt);white-space:nowrap}
+.pill svg.i{width:12px;height:12px}
+.p-prog{background:var(--yellow)}.p-rev{background:var(--lilac)}.p-done{background:var(--mint);color:var(--ok);border-color:var(--ok)}.p-blk{background:var(--peach);color:var(--danger);border-color:var(--danger)}
+.pr{font-size:12px;font-weight:600;display:inline-flex;gap:3px;align-items:center}
+/* tasks */
+.tasks{background:repeating-linear-gradient(transparent 0 43px,var(--rule) 43px 44px),var(--card);padding:16px 20px 12px}
+.tasks .ph{margin-bottom:4px}
+.tr{display:grid;grid-template-columns:20px 1fr 96px 92px 62px;gap:12px;align-items:center;height:44px}
+.cb{width:18px;height:18px;border:1.7px solid var(--ink);border-radius:4px;background:var(--card)}
+.cb.ck{background:var(--ok);border-color:var(--ok);display:grid;place-items:center;color:#fff}
+.tr .n{font-weight:500;font-size:15px;display:flex;gap:9px;align-items:baseline;white-space:nowrap;overflow:hidden}.tr .n em{font-style:normal;font-family:SM;font-size:11px;color:var(--mut)}
+.tr.dn .n{text-decoration:line-through;color:var(--mut)}
+.tr .d{font-size:12.5px;color:var(--mut);text-align:right}.tr .d.o{color:var(--danger);font-weight:600}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12.5px}
+/* quick add */
+.qa{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding-top:4px}
+.qa div{padding:12px 12px 10px;font-size:13.5px;font-weight:600;line-height:1.2;box-shadow:var(--sh);position:relative;display:flex;flex-direction:column;gap:6px;height:92px}
+.qa small{font-weight:400;font-size:11px;color:rgba(40,58,52,.75)}
+.qa div:nth-child(1){background:var(--yellow);transform:rotate(-1.5deg)}.qa div:nth-child(2){background:var(--mint);transform:rotate(1deg)}.qa div:nth-child(3){background:var(--lilac);transform:rotate(-.8deg)}.qa div:nth-child(4){background:var(--peach);transform:rotate(1.4deg)}.qa div:nth-child(5){background:var(--blue);transform:rotate(-1deg)}
+/* attention */
+.att{display:grid;grid-template-columns:22px 1fr;gap:11px;padding:10px 0;border-top:1px dashed var(--rule)}
+.att:first-of-type{border-top:0;padding-top:2px}
+.att .t{font-weight:600;font-size:14.5px;display:flex;gap:8px;align-items:center}.att .t em{font-style:normal;font-family:SM;font-size:11px;color:var(--mut);font-weight:400}
+.att p{font-size:13px;color:var(--mut);line-height:1.4;margin-top:3px}
+.ag{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px dashed var(--rule)}
+.ag:first-of-type{border-top:0}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(50,116,81,.2)}
+.ag .nm{font-weight:600;display:flex;gap:7px;align-items:center}
+.ag .ts{font-size:13px;margin-top:2px}.ag .ts span{font-family:SM;font-size:11px;color:var(--mut);margin-right:5px}
+.ag .mt{text-align:right;font-size:12px;color:var(--mut);line-height:1.45}.ag .mt b{font-family:SM;color:var(--ai);font-weight:400}
+.next{background:var(--yellow);padding:16px 18px;transform:rotate(-1.2deg);box-shadow:var(--sh);position:relative;--tc:rgba(217,98,59,.72);display:flex;gap:16px;align-items:center}
+.next .hand{font-size:30px;line-height:1}
+.next .dt{margin-left:auto;text-align:center;border:1.5px solid var(--ink);border-radius:6px;padding:5px 12px;background:var(--card);line-height:1}
+.next .dt b{display:block;font-size:26px;font-weight:600;margin-top:2px}
+.msg{display:grid;grid-template-columns:8px 1fr auto;gap:10px;align-items:start;padding:8px 0;border-top:1px dashed var(--rule)}
+.msg:first-of-type{border-top:0}.msg i{width:8px;height:8px;border-radius:50%;background:var(--swatch);margin-top:6px}
+.msg b{font-size:13.5px}.msg span{display:block;font-size:12.5px;color:var(--mut);margin-top:1px}.msg small{font-family:SM;font-size:10.5px;color:var(--mut)}
+/* activity */
+.ev{display:grid;grid-template-columns:32px 1fr;gap:12px;padding:0;position:relative;height:50px}
+.ev:not(:last-child):after{content:"";position:absolute;left:15px;top:32px;height:18px;border-left:1.5px dashed rgba(40,58,52,.35)}
+.ev .ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;border:1.5px solid var(--ink);background:var(--card)}
+.ev .ic.ai{border-color:var(--ai);border-radius:8px;background:var(--lilac);color:#3f2f94}
+.ev .x{font-size:13.5px;line-height:1.3}.ev .x b{font-weight:600}.ev .x em{font-style:normal;font-family:SM;font-size:11.5px;background:rgba(246,216,96,.45);padding:0 3px}
+.ev .x small{display:block;font-size:11.5px;color:var(--mut);margin-top:1px}
+.cv{background:#fffef8;margin-top:2px;box-shadow:var(--sh);padding:10px;border-radius:2px;position:relative;--tc:rgba(143,195,176,.85)}
+.cv .g{background:linear-gradient(rgba(40,58,52,.07) 1px,transparent 1px) 0 0/14px 14px,linear-gradient(90deg,rgba(40,58,52,.07) 1px,transparent 1px) 0 0/14px 14px;border-radius:2px}
+.doc{border:1.5px dashed var(--ink);border-radius:5px;padding:9px 11px;display:flex;gap:10px;align-items:center;background:var(--card);margin-top:8px}
+.doc b{font-size:13.5px;display:block}.doc small{font-size:11.5px;color:var(--mut)}.doc .t{margin-left:auto;font-family:SM;font-size:10.5px;color:var(--mut)}
+</style></head><body>
+<script>
+const P={home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',task:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',canvas:'<circle cx="6" cy="5" r="2"/><circle cx="18" cy="9" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M6 12c6 0 12 0 12-1"/>',doc:'<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>',spark:'<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',res:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 010 7M18 14c3 .5 4 3 4 6"/>',set:'<circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',bell:'<path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',up:'<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',block:'<circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',book:'<path d="M2 5c3-1 7-1 10 1 3-2 7-2 10-1v14c-3-1-7-1-10 1-3-2-7-2-10-1zM12 6v14"/>',up2:'<path d="M5 15l7-7 7 7"/>',flag:'<path d="M5 21V4h12l-2 4 2 4H5"/>',eye:'<circle cx="12" cy="12" r="3"/><path d="M2 12c3-6 17-6 20 0-3 6-17 6-20 0z"/>',dot:'<circle cx="12" cy="12" r="3"/>',chev:'<path d="M7 9l5 5 5-5"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24">${P[n]}</svg>`;
+document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('[data-ic]').forEach(e=>e.insertAdjacentHTML('afterbegin',ic(e.dataset.ic))));
+</script>
+
+<div class="top"><div class="logo"><span data-ic="chat" style="color:var(--swatch)"></span>ProBu</div>
+ <div class="search"><span data-ic="search"></span>Search projects, tasks, people…<span class="kbd">Ctrl K</span></div>
+ <span class="bell" data-ic="bell"></span><span class="btn" data-ic="plus">Quick add</span></div>
+
+<div class="side">
+ <div class="lab">Project</div>
+ <div class="proj"><div class="lg" data-ic="book"></div>Fieldstation<span style="margin-left:auto" data-ic="chev"></span></div>
+ <div class="lab">Workspace</div>
+ <div class="nav">
+  <div class="on" data-ic="home">Overview</div><div data-ic="chat">Chat<span class="bd">4</span></div><div data-ic="task">Tasks</div><div data-ic="canvas">Canvas</div><div data-ic="doc">Documents</div><div data-ic="spark">Intelligence</div><div data-ic="lock">Vault</div><div data-ic="res">Resources</div><div data-ic="users">Members</div><div data-ic="set">Settings</div>
+ </div>
+ <div class="me"><div class="av" style="background:var(--hl)">MR</div><div><div style="font-weight:600;font-size:14px">Maya Rao</div><div style="font-size:12px;color:var(--mut)">4 members · 2 agents</div></div></div>
+</div>
+
+<div class="main">
+ <!-- COL A -->
+ <div class="col">
+  <div class="hero">
+   <div class="lab">Sun · Dec 20 · 2026</div>
+   <h1>Good evening,<br>Maya.</h1>
+   <p>Two days until the field build. Fieldstation is <span class="hl">23% done</span> — Arjun's certificate is the one thing holding the release.</p>
+   <div class="statrow">
+    <div class="ring"><svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="40" fill="none" stroke="#e2dbc4" stroke-width="10"/><circle cx="48" cy="48" r="40" fill="none" stroke="#d9623b" stroke-width="10" stroke-linecap="round" stroke-dasharray="58 252" transform="rotate(-90 48 48)"/></svg><b>23%</b></div>
+    <div style="flex:1"><div style="margin-bottom:10px;font-size:15px"><span class="hand" style="font-size:24px">3 of 13 tasks done</span> <span style="color:var(--mut);font-size:12.5px;margin-left:6px">· 2 in progress now</span></div>
+     <div class="seg"><i style="flex:4;background:#cfc8b2"></i><i style="flex:3;background:#8fc3b0"></i><i style="flex:2;background:#f0cf4f"></i><i style="flex:1;background:#e8905f"></i><i style="flex:3;background:#4f9a78"></i></div>
+     <div class="leg"><div><b>4</b>Backlog</div><div><b>3</b>To do</div><div><b>2</b>In progress</div><div><b>1</b>In review</div><div><b>3</b>Done</div></div></div>
+   </div>
+  </div>
+
+  <div class="panel tasks tape" style="--tc:rgba(143,195,176,.85)">
+   <div class="ph"><h3 class="hand-h" style="font-size:31px">what's on my list</h3><div style="display:flex;gap:10px;align-items:center"><span class="more" style="font-size:12.5px;color:var(--action);font-weight:600">View all →</span><span class="btn s" data-ic="plus">New task</span></div></div>
+   <div class="tr"><div class="cb"></div><div class="n">Keep observations offline <em>TASK-6</em></div><span class="pill p-rev" data-ic="eye">in review</span><span class="pr" style="color:var(--action)" data-ic="up2">Urgent</span><div class="d o">Today</div></div>
+   <div class="tr"><div class="cb"></div><div class="n">Release 0.1 field build <em>TASK-11</em></div><span class="pill p-blk" data-ic="block">blocked</span><span class="pr" style="color:var(--action)" data-ic="up2">Urgent</span><div class="d">Dec 23</div></div>
+   <div class="tr"><div class="cb"></div><div class="n">Write first survey guide <em>TASK-8</em></div><span class="pill p-prog" data-ic="clock">in progress</span><span class="pr" style="color:var(--warn)" data-ic="dot">Medium</span><div class="d">Dec 24</div></div>
+   <div class="tr"><div class="cb"></div><div class="n">Sync conflict rules <em>TASK-13</em></div><span class="pill" data-ic="dot">to do</span><span class="pr" style="color:var(--info)" data-ic="dot">Low</span><div class="d">Dec 28</div></div>
+   <div class="tr dn"><div class="cb ck"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px;stroke-width:3"><path d="M5 12l5 5 9-10"/></svg></div><div class="n">Set up repository <em>TASK-1</em></div><span class="pill p-done" data-ic="task">done</span><span></span><div class="d">Dec 16</div></div>
+  </div>
+
+  <div style="margin-top:4px"><div class="hand-h" style="font-size:26px;margin-bottom:6px">start something new <span style="font-size:22px">↓</span></div>
+  <div class="qa">
+   <div><span data-ic="task"></span>New task<small>Plan &amp; assign</small></div>
+   <div><span data-ic="doc"></span>New doc<small>Notes, specs</small></div>
+   <div><span data-ic="canvas"></span>New canvas<small>Sketch it out</small></div>
+   <div><span data-ic="key"></span>Add secret<small>Human-only vault</small></div>
+   <div><span data-ic="up"></span>Upload<small>Drop files here</small></div>
+  </div></div>
+ </div>
+
+ <!-- COL B -->
+ <div class="col">
+  <div class="next tape" style="margin-top:6px;--tc:rgba(217,98,59,.75)">
+   <div><div class="lab" style="color:#6b5a14">Up next · in 2 days</div><div class="hand" style="margin-top:6px">Mobile capture flow</div><div style="font-size:12.5px;margin-top:6px;color:#5b4d12">TASK-9 · assigned to you</div></div>
+   <div class="dt"><span class="lab" style="font-size:9.5px">Dec</span><b>22</b></div>
+  </div>
+
+  <div class="panel tape" style="--tc:rgba(232,144,95,.8)">
+   <div class="ph"><h3><span data-ic="block" style="color:var(--danger)"></span>Needs attention</h3><span class="pill p-blk">3</span></div>
+   <div class="att"><span data-ic="block" style="color:var(--danger)"></span><div><div class="t">Release 0.1 field build <em>TASK-11</em></div><p>Blocked on signing certificate. Waiting for Arjun to approve the Apple developer invite.</p></div></div>
+   <div class="att"><span data-ic="block" style="color:var(--danger)"></span><div><div class="t">Photo upload retry <em>TASK-10</em></div><p>Blocked by TASK-6. The upload queue can't be tested until offline storage lands.</p></div></div>
+   <div class="att"><span data-ic="clock" style="color:var(--action)"></span><div><div class="t">Draft consent form <em>TASK-4</em><span class="pill p-blk">overdue 2d</span></div><p>Was due Dec 18. No update since Thursday.</p></div></div>
+  </div>
+
+  <div class="panel tape" style="--tc:rgba(219,208,242,.95)">
+   <div class="ph"><h3><span data-ic="spark" style="color:var(--ai)"></span>Agents at work</h3><span class="more">Manage →</span></div>
+   <div class="ag"><div class="av ai">CC</div><div><div class="nm">Claude Code <i class="live"></i></div><div class="ts"><span>TASK-6</span>Keep observations offline</div></div><div class="mt">edited 2 min ago<br>claim expires <b>in 26 min</b></div></div>
+   <div class="ag"><div class="av ai">CX</div><div><div class="nm">Codex <i class="live"></i></div><div class="ts"><span>TASK-13</span>Sync conflict rules</div></div><div class="mt">commented 9 min ago<br>claim expires <b>in 51 min</b></div></div>
+  </div>
+
+  <div class="panel" style="flex:1;min-height:0;overflow:hidden">
+   <div class="ph"><h3><span data-ic="chat"></span>Recent messages</h3><span class="more">Open chat →</span></div>
+   <div class="msg"><i></i><div><b>#field-trials · Priya</b><span>Tapa battery drain looks worse on Android 12…</span></div><small>10:24</small></div>
+   <div class="msg"><i style="background:var(--mut);opacity:.4"></i><div><b>#release · Arjun</b><span>Certificate invite sent, waiting on Apple.</span></div><small>9:45</small></div>
+  </div>
+ </div>
+
+ <!-- COL C -->
+ <div class="col">
+  <div class="panel tape" style="margin-top:6px;--tc:rgba(184,205,235,.9)">
+   <div class="ph"><h3><span data-ic="clock"></span>Recent activity</h3><span class="more">History →</span></div>
+   <div class="ev"><div class="ic ai">CC</div><div class="x"><b>Claude Code</b> moved <em>TASK-6</em> to In review<small>2 min ago</small></div></div>
+   <div class="ev"><div class="ic" style="background:var(--hl)">MR</div><div class="x"><b>Maya</b> edited <em>Survey guide</em><small>14 min ago</small></div></div>
+   <div class="ev"><div class="ic ai">CX</div><div class="x"><b>Codex</b> added 2 nodes to <em>Observation schema</em><small>38 min ago</small></div></div>
+   <div class="ev"><div class="ic" style="background:var(--peach)">AJ</div><div class="x"><b>Arjun</b> marked <em>TASK-11</em> blocked<small>1 hour ago</small></div></div>
+   <div class="ev"><div class="ic" style="background:var(--mint)">PK</div><div class="x"><b>Priya</b> created <em>TASK-13</em> Sync conflict rules<small>Yesterday</small></div></div>
+   <div class="ev"><div class="ic" style="background:var(--blue)">AJ</div><div class="x"><b>Arjun</b> accepted decision <em>Use SQLite on device</em><small>Yesterday</small></div></div>
+   <div class="ev"><div class="ic ai">CC</div><div class="x"><b>Claude Code</b> edited <em>Offline storage notes</em><small>2 days ago</small></div></div>
+  </div>
+
+  <div class="panel tape" style="--tc:rgba(143,195,176,.85)">
+   <div class="ph"><h3><span data-ic="canvas"></span>Pick up where you left off</h3></div>
+   <div class="cv tape"><div class="g"><svg viewBox="0 0 360 150" width="100%" style="display:block"><path d="M112 62C150 60 140 36 190 38" stroke="#6f55d6" stroke-width="2" stroke-dasharray="5 4" fill="none"/><path d="M122 84c24 10 40 24 70 24" stroke="#283a34" stroke-width="2" fill="none"/><path d="M184 102l8 6-10 5" stroke="#283a34" fill="none" stroke-width="2"/><rect x="20" y="48" width="104" height="58" rx="7" fill="#fbe88f" stroke="#283a34" stroke-width="2.2"/><text x="36" y="82" font-family="CV" font-size="21" fill="#283a34">observations</text><rect x="190" y="18" width="92" height="36" rx="6" fill="#dbd0f2" stroke="#283a34" stroke-width="2.2"/><text x="208" y="42" font-family="CV" font-size="21" fill="#283a34">sync_log</text><rect x="192" y="92" width="130" height="38" rx="6" fill="#cfe8d8" stroke="#283a34" stroke-width="2.2"/><text x="214" y="117" font-family="CV" font-size="21" fill="#283a34">researchers</text></svg></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px"><span class="hand" style="font-size:22px">Observation schema</span><span style="font-size:11.5px;color:var(--mut)">edited 38 min ago</span></div></div>
+   <div class="doc"><span data-ic="doc"></span><div><b>Survey guide</b><small>Edited by you · 14 min ago</small></div><span class="t">DOC</span></div>
+   <div class="doc"><span data-ic="chat"></span><div><b>#field-trials</b><small>3 unread · Priya</small></div><span class="t">CHAT</span></div>
+   <div class="doc"><span data-ic="doc"></span><div><b>Consent form v2</b><small>Edited by Priya · Fri</small></div><span class="t">DOC</span></div>
+  </div>
+ </div>
+</div>
+</body></html>

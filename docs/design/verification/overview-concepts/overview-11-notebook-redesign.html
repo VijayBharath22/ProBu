@@ -1,0 +1,192 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:"SG";src:url(file:///home/vijay/Projects/ProBu/apps/web/node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2);font-weight:300 700}
+@font-face{font-family:"CV";src:url(file:///home/vijay/Projects/ProBu/apps/web/node_modules/@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2);font-weight:400 700}
+@font-face{font-family:"SM";src:url(file:///home/vijay/Projects/ProBu/apps/web/node_modules/@fontsource/space-mono/files/space-mono-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:"SM";src:url(file:///home/vijay/Projects/ProBu/apps/web/node_modules/@fontsource/space-mono/files/space-mono-latin-700-normal.woff2);font-weight:700}
+:root{--desk:#9cc5b9;--paper:#f6efdc;--card:#fffdf3;--ink:#283a34;--mut:#57685f;--rule:rgba(40,58,52,.16);--action:#b94523;--act2:#d9623b;--hl:#f6d860;--ai:#6f55d6;--ok:#327451;--info:#315fb6;--danger:#ab3924;--yellow:#fbe88f;--mint:#cfe8d8;--lilac:#dbd0f2;--peach:#f6c8b6;--blue:#cfe1f5;--cover:#8a5a3b;
+--s-backlog:#cfc8b2;--s-todo:#8fc3b0;--s-prog:#f0cf4f;--s-rev:#e8905f;--s-done:#4f9a78}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1080px;overflow:hidden;background:var(--desk);font-family:SG,system-ui,sans-serif;color:var(--ink);display:flex;position:relative;font-size:15px}
+body:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.05) 0 2px,transparent 2px 6px)}
+.mono{font-family:SM,monospace}.hand{font-family:CV,cursive}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.side{width:76px;background:var(--paper);border-right:1px solid var(--rule);display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 0;z-index:2;flex:none}
+.side b{width:42px;height:42px;border-radius:8px;display:grid;place-items:center}
+.side b.on{background:var(--hl);border:1.5px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.side hr{width:36px;border:0;border-top:1px solid var(--rule)}
+.side .av{margin-top:auto;width:38px;height:38px;border-radius:50%;background:var(--hl);border:1.5px solid var(--ink);display:grid;place-items:center;font-size:12px;font-weight:700}
+.stage{flex:1;padding:34px 44px 34px 44px;position:relative}
+.book{height:100%;background:var(--cover);border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(36,55,48,.35),inset 0 0 0 2px rgba(0,0,0,.12);position:relative}
+.spread{height:100%;display:grid;grid-template-columns:1fr 1fr;border-radius:8px;overflow:hidden;position:relative;background:var(--paper)}
+.page{position:relative;padding:34px 44px 0 64px;overflow:hidden;
+ background:repeating-linear-gradient(transparent 0 33px,var(--rule) 33px 34px),var(--paper)}
+.page.r{padding:34px 70px 0 60px}
+.crease{position:absolute;left:50%;top:16px;bottom:16px;width:70px;margin-left:-35px;z-index:5;pointer-events:none;
+ background:linear-gradient(90deg,transparent,rgba(60,40,20,.10) 38%,rgba(60,40,20,.22) 50%,rgba(255,255,255,.18) 53%,rgba(60,40,20,.06) 70%,transparent)}
+.margin{position:absolute;left:46px;top:0;bottom:0;width:1.5px;background:rgba(185,69,35,.35)}
+.holes{position:absolute;left:16px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-around;padding:40px 0}
+.holes i{width:15px;height:15px;border-radius:50%;background:var(--cover);box-shadow:inset 0 2px 3px rgba(0,0,0,.35)}
+.eyebrow{font-family:SM;font-size:11.5px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
+h1{font-size:50px;letter-spacing:-.025em;font-weight:600;line-height:1;margin-top:8px;display:inline-block;position:relative}
+h1 svg{position:absolute;left:0;bottom:-11px;width:100%;height:12px}
+.proj{display:inline-flex;align-items:center;gap:8px;margin-left:18px;font-size:14px;color:var(--mut);vertical-align:12px}
+.proj i{width:9px;height:9px;border-radius:50%;background:var(--ok)}
+h2.hand{font-size:32px;font-weight:600;line-height:1;color:var(--ink)}
+.sec{margin-top:34px}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.link{font-size:13px;color:var(--action);font-weight:600;display:flex;gap:6px;align-items:center}
+.btn{background:var(--action);color:var(--card);font-weight:600;font-size:13px;border-radius:6px;padding:7px 13px;box-shadow:0 2px 0 #88351f;display:inline-flex;gap:6px;align-items:center}
+/* progress */
+.prog{display:flex;gap:26px;align-items:center;margin-top:26px}
+.ring{width:132px;height:132px;position:relative;flex:none}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;font-weight:600;letter-spacing:-.03em}
+.ring small{position:absolute;left:0;right:0;bottom:32px;text-align:center;font-size:11px;color:var(--mut)}
+.pbar{flex:1}
+.pbar .t{font-size:17px;margin-bottom:11px}.pbar .t b{font-weight:700}
+.seg{display:flex;gap:4px;height:15px}
+.seg i{border-radius:3px;border:1.3px solid rgba(40,58,52,.7)}
+.leg{display:flex;justify-content:space-between;margin-top:9px}
+.leg div{font-size:11.5px;color:var(--mut);line-height:1.25}
+.leg b{display:block;color:var(--ink);font-size:15px}
+/* up next sticky */
+.sticky{position:absolute;right:42px;top:150px;width:190px;background:var(--yellow);padding:16px 16px 14px;transform:rotate(2.2deg);box-shadow:0 2px 3px rgba(36,55,48,.15),0 8px 14px rgba(36,55,48,.18);z-index:3}
+.sticky:before{content:"";position:absolute;top:-9px;left:62px;width:60px;height:18px;background:rgba(217,98,59,.72);transform:rotate(-3deg)}
+.sticky .hand{font-size:21px;line-height:1.05}
+.sticky .d{font-family:SM;font-size:11px;letter-spacing:.1em;color:#6b5a14;margin-bottom:4px}
+.sticky .m{font-size:12.5px;margin-top:8px;color:#5b4d12}
+/* task rows */
+.task{display:grid;grid-template-columns:22px 1fr auto 74px 98px;gap:12px;align-items:center;height:44px;border-bottom:1px dashed rgba(40,58,52,.18)}
+.cb{width:18px;height:18px;border:1.7px solid var(--ink);border-radius:4px;background:var(--card)}
+.cb.ck{background:var(--ok);border-color:var(--ok);display:grid;place-items:center;color:#fff}
+.task .n{font-size:15px;font-weight:500}
+.task.done .n{text-decoration:line-through;color:var(--mut)}
+.task .id{font-family:SM;font-size:11.5px;color:var(--mut)}
+.task .due{font-size:13px;color:var(--mut);text-align:right}
+.task .due.od{color:var(--danger);font-weight:600}
+.st{font-size:12.5px;display:flex;align-items:center;gap:7px;color:var(--ink)}
+.st i{width:9px;height:9px;border-radius:50%;border:1.3px solid rgba(40,58,52,.7)}
+/* attention */
+.att{display:grid;grid-template-columns:20px 1fr;gap:12px;padding:9px 0;border-bottom:1px dashed rgba(40,58,52,.18)}
+.att .tt{font-size:14.5px;font-weight:600}
+.att .tt span{font-family:SM;font-size:11px;color:var(--mut);font-weight:400;margin-left:6px}
+.att p{font-size:13px;color:var(--mut);margin-top:2px;line-height:1.35}
+.tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--danger)}
+/* right */
+.agent{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;padding:11px 0;border-bottom:1px dashed rgba(40,58,52,.18)}
+.ava{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;border:1.5px solid var(--ink)}
+.ava.ai{background:var(--lilac);color:#3f2f94;border-radius:10px}
+.ava.h{background:var(--mint)}
+.agent .nm{font-weight:600;font-size:15px;display:flex;gap:8px;align-items:center}
+.live{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(50,116,81,.18)}
+.agent .ts{font-size:13px;color:var(--ink);margin-top:2px}.agent .ts span{font-family:SM;font-size:11px;color:var(--mut);margin-right:5px}
+.agent .meta{font-size:12px;color:var(--mut);text-align:right;line-height:1.4}
+.agent .meta b{color:var(--ai);font-family:SM;font-weight:400}
+.tl{position:relative;padding-left:0}
+.ev{display:grid;grid-template-columns:30px 1fr 62px;gap:12px;align-items:center;height:40px;position:relative}
+.ev:not(:last-child):after{content:"";position:absolute;left:14px;top:34px;height:18px;border-left:1.5px dashed rgba(40,58,52,.35)}
+.ev .ic{width:28px;height:28px;border-radius:50%;background:var(--card);border:1.5px solid var(--ink);display:grid;place-items:center}
+.ev .ic.ai{border-color:var(--ai);color:var(--ai);background:#efeafb}
+.ev .tx{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ev .tx b{font-weight:600}.ev .tx em{font-style:normal;font-family:SM;font-size:11.5px;color:var(--mut)}
+.ev .tm{font-size:12px;color:var(--mut);text-align:right}
+.pick{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:26px;margin-top:6px}
+.pick h4{font-family:SM;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);font-weight:400;margin-bottom:8px}
+.pi{display:flex;gap:9px;align-items:flex-start;padding:7px 0;font-size:13.5px;line-height:1.25}
+.pi .s{font-size:12px;color:var(--mut);margin-top:2px}
+.pi .dot{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;flex:none;border:1.3px solid rgba(40,58,52,.6)}
+.canvasp{background:#fffef8;padding:8px 8px 6px;transform:rotate(-1.6deg);box-shadow:0 2px 3px rgba(36,55,48,.15),0 8px 14px rgba(36,55,48,.18);position:relative;margin-top:8px;border-radius:2px}
+.canvasp:before{content:"";position:absolute;top:-8px;left:42%;width:52px;height:16px;background:rgba(143,195,176,.85);transform:rotate(3deg)}
+.canvasp .g{background:linear-gradient(rgba(40,58,52,.07) 1px,transparent 1px) 0 0/14px 14px,linear-gradient(90deg,rgba(40,58,52,.07) 1px,transparent 1px) 0 0/14px 14px,#fffef8;border-radius:2px}
+.canvasp .c{font-size:19px;text-align:center;line-height:1;padding-top:2px}
+.bookmark{position:absolute;right:44px;top:0;width:26px;height:98px;background:var(--action);clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);z-index:6}
+.pageno{position:absolute;bottom:12px;font-family:SM;font-size:11px;color:var(--mut)}
+</style></head><body>
+<div class="side">
+ <b><svg class="i" viewBox="0 0 24 24" style="color:var(--action)"><path d="M2 5c3-1 7-1 10 1 3-2 7-2 10-1v14c-3-1-7-1-10 1-3-2-7-2-10-1z M12 6v14"/></svg></b><hr>
+ <b class="on"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg></b>
+ <b><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></b>
+ <b><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></b>
+ <b><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="9" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M6 12c6 0 12 0 12-1"/></svg></b>
+ <b><svg class="i" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg></b><hr>
+ <b><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></b>
+ <b><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 010 7M18 14c3 .5 4 3 4 6"/></svg></b>
+ <b><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></b>
+ <div class="av">MR</div>
+</div>
+<div class="stage"><div class="book"><div class="spread">
+<div class="bookmark" style="right:calc(-50% + 100px - 0px);display:none"></div>
+
+<!-- LEFT -->
+<div class="page">
+ <div class="margin"></div><div class="holes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+ <div class="eyebrow">Sunday · 20 December 2026</div>
+ <div><h1>Good evening, Maya.<svg viewBox="0 0 400 12" preserveAspectRatio="none"><path d="M2 7c60-6 120 3 190-1s130 3 206-2" stroke="#d9623b" stroke-width="3" fill="none" stroke-linecap="round"/></svg></h1></div>
+ <div style="margin-top:12px;font-size:14px;color:var(--mut)" ><span style="display:inline-flex;gap:8px;align-items:center"><i style="width:9px;height:9px;border-radius:50%;background:var(--ok)"></i>Fieldstation · 4 people · 2 agents online</span></div>
+
+ <div class="prog">
+  <div class="ring"><svg width="132" height="132" viewBox="0 0 132 132"><circle cx="66" cy="66" r="56" fill="none" stroke="#dcd6c0" stroke-width="13"/><circle cx="66" cy="66" r="56" fill="none" stroke="#d9623b" stroke-width="13" stroke-linecap="round" stroke-dasharray="81 352" transform="rotate(-90 66 66)"/></svg><b>23%</b></div>
+  <div class="pbar" style="margin-right:210px">
+   <div class="t"><span class="hand" style="font-size:25px">Fieldstation is</span> <b>3 of 13</b> done</div>
+   <div class="seg"><i style="flex:4;background:var(--s-backlog)"></i><i style="flex:3;background:var(--s-todo)"></i><i style="flex:2;background:var(--s-prog)"></i><i style="flex:1;background:var(--s-rev)"></i><i style="flex:3;background:var(--s-done)"></i></div>
+   <div class="leg"><div><b>4</b>Backlog</div><div><b>3</b>To do</div><div><b>2</b>In progress</div><div><b>1</b>In review</div><div><b>3</b>Done</div></div>
+  </div>
+ </div>
+ <div class="sticky"><div class="d">UP NEXT · 2 DAYS</div><div class="hand">Mobile capture flow</div><div class="m">Due Tue 22 Dec<br>TASK-9 · Maya</div></div>
+
+ <div class="sec">
+  <div class="sechead"><h2 class="hand">my tasks</h2><div style="display:flex;gap:16px;align-items:center"><span class="link">View all tasks →</span><span class="btn"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 5v14M5 12h14"/></svg>New task</span></div></div>
+  <div class="task"><div class="cb"></div><div class="n">Keep observations offline</div><div class="id">TASK-6</div><div class="due">Today</div><div class="st"><i style="background:var(--s-rev)"></i>In review</div></div>
+  <div class="task"><div class="cb"></div><div class="n">Release 0.1 field build</div><div class="id">TASK-11</div><div class="due">Dec 23</div><div class="st"><i style="background:var(--danger);border-color:var(--danger)"></i>Blocked</div></div>
+  <div class="task"><div class="cb"></div><div class="n">Write first survey guide</div><div class="id">TASK-8</div><div class="due">Dec 24</div><div class="st"><i style="background:var(--s-prog)"></i>In progress</div></div>
+  <div class="task"><div class="cb"></div><div class="n">Sync conflict rules for sync_log</div><div class="id">TASK-13</div><div class="due">Dec 28</div><div class="st"><i style="background:var(--s-todo)"></i>To do</div></div>
+  <div class="task done"><div class="cb ck"><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px;stroke-width:3"><path d="M5 12l5 5 9-10"/></svg></div><div class="n">Set up repository</div><div class="id">TASK-1</div><div class="due">Dec 16</div><div class="st"><i style="background:var(--s-done)"></i>Done</div></div>
+ </div>
+
+ <div class="sec" style="margin-top:34px">
+  <div class="sechead"><h2 class="hand">needs attention</h2><span class="eyebrow" style="color:var(--danger)">2 blocked · 1 overdue</span></div>
+  <div class="att"><svg class="i" viewBox="0 0 24 24" style="color:var(--danger);margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/></svg><div><div class="tt">Release 0.1 field build<span>TASK-11</span></div><p>Blocked on signing certificate — waiting for Arjun to approve the Apple developer invite.</p></div></div>
+  <div class="att"><svg class="i" viewBox="0 0 24 24" style="color:var(--danger);margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/></svg><div><div class="tt">Photo upload retry<span>TASK-10</span></div><p>Blocked by TASK-6: upload queue can't be tested until offline storage lands.</p></div></div>
+  <div class="att"><svg class="i" viewBox="0 0 24 24" style="color:var(--action);margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><div class="tt">Draft consent form<span>TASK-4</span> <span class="tag" style="margin-left:6px">Overdue 2 days</span></div><p>Was due Dec 18. No update since Thursday.</p></div></div>
+ </div>
+ <div class="pageno" style="left:64px">1</div>
+</div>
+
+<!-- RIGHT -->
+<div class="page r">
+ <div class="bookmark"></div>
+ <div class="sechead" style="margin-top:2px"><h2 class="hand" style="font-size:36px">agents at work</h2><span class="eyebrow" style="margin-right:54px">2 online</span></div>
+ <div class="agent"><div class="ava ai">CC</div><div><div class="nm">Claude Code <i class="live"></i></div><div class="ts"><span>TASK-6</span>Keep observations offline</div></div><div class="meta">edited 2 min ago<br>claim expires <b>in 26 min</b></div></div>
+ <div class="agent"><div class="ava ai">CX</div><div><div class="nm">Codex <i class="live"></i></div><div class="ts"><span>TASK-13</span>Sync conflict rules</div></div><div class="meta">commented 9 min ago<br>claim expires <b>in 51 min</b></div></div>
+
+ <div class="sec" style="margin-top:34px">
+  <div class="sechead"><h2 class="hand">recent activity</h2><span class="link">Full history →</span></div>
+  <div class="tl">
+   <div class="ev"><div class="ic ai"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></div><div class="tx"><b>Claude Code</b> moved <em>TASK-6</em> to In review</div><div class="tm">2 min</div></div>
+   <div class="ev"><div class="ic"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg></div><div class="tx"><b>Maya</b> edited <em>Survey guide</em></div><div class="tm">14 min</div></div>
+   <div class="ev"><div class="ic ai"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="9" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M6 12c6 0 12 0 12-1"/></svg></div><div class="tx"><b>Codex</b> added 2 nodes to <em>Observation schema</em></div><div class="tm">38 min</div></div>
+   <div class="ev"><div class="ic"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/></svg></div><div class="tx"><b>Arjun</b> marked <em>TASK-11</em> blocked</div><div class="tm">1 h</div></div>
+   <div class="ev"><div class="ic"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M4 5h16v11H9l-5 4z"/></svg></div><div class="tx"><b>Priya</b> posted in <em>#field-trials</em></div><div class="tm">3 h</div></div>
+   <div class="ev"><div class="ic"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 5v14M5 12h14"/></svg></div><div class="tx"><b>Maya</b> created <em>TASK-13</em> Sync conflict rules</div><div class="tm">Yesterday</div></div>
+  </div>
+ </div>
+
+ <div class="sec" style="margin-top:34px">
+  <div class="sechead"><h2 class="hand">pick up where you left off</h2></div>
+  <div class="pick">
+   <div><h4>Conversations</h4>
+    <div class="pi"><div class="dot" style="background:var(--blue)"><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M4 5h16v11H9l-5 4z"/></svg></div><div>#field-trials<div class="s">Priya: Tapa battery drain…</div></div></div>
+    <div class="pi"><div class="dot" style="background:var(--blue)"><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M4 5h16v11H9l-5 4z"/></svg></div><div>#release<div class="s">Arjun: cert invite sent</div></div></div>
+   </div>
+   <div><h4>Documents</h4>
+    <div class="pi"><div class="dot" style="background:var(--mint)"><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg></div><div>Survey guide<div class="s">Edited 14 min ago</div></div></div>
+    <div class="pi"><div class="dot" style="background:var(--mint)"><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg></div><div>Consent form v2<div class="s">Edited Fri</div></div></div>
+   </div>
+   <div><h4>Canvas</h4>
+    <div class="canvasp"><div class="g"><svg viewBox="0 0 200 104" width="100%" style="display:block"><path d="M64 40C86 38 80 20 108 22" stroke="#6f55d6" stroke-width="1.6" stroke-dasharray="4 3" fill="none"/><path d="M70 52c14 6 22 14 38 14" stroke="#283a34" stroke-width="1.6" fill="none"/><path d="M104 62l5 4-6 3" stroke="#283a34" fill="none" stroke-width="1.6"/><rect x="14" y="30" width="62" height="40" rx="6" fill="#fbe88f" stroke="#283a34" stroke-width="1.8"/><text x="26" y="54" font-family="CV" font-size="14" fill="#283a34">observations</text><rect x="108" y="10" width="54" height="24" rx="5" fill="#dbd0f2" stroke="#283a34" stroke-width="1.8"/><text x="120" y="27" font-family="CV" font-size="14" fill="#283a34">sync_log</text><rect x="110" y="56" width="70" height="26" rx="5" fill="#cfe8d8" stroke="#283a34" stroke-width="1.8"/><text x="120" y="74" font-family="CV" font-size="14" fill="#283a34">researchers</text></svg></div><div class="c hand">Observation schema</div></div>
+   </div>
+  </div>
+ </div>
+ <div class="pageno" style="right:56px">2</div>
+</div>
+<div class="crease"></div>
+</div></div></div>
+</body></html>

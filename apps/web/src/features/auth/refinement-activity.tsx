@@ -63,7 +63,7 @@ export function RefinementActivity() {
         seed="reconnect-activity"
       >
         <header>
-          <p className="auth-example-caption">Example project activity</p>
+          <p className="auth-example-caption">Fictional project activity</p>
           <h3>Test the reconnect flow</h3>
         </header>
         <ol>

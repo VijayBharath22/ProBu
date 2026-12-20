@@ -132,6 +132,10 @@ The development gallery and workspace shell are implemented and ready for visual
 
 The user kept the [sign-in refinement](../docs/design/verification/frontend-refinement/slice-02/README.md) in preview and requested the original Overview. The Overview files were restored to their pre-Slice 2 state, including the original Plan 04 development route and fixtures. The accepted Slice 1 shell remains in place. No live sign-in integration, database or deployment changes were made.
 
+### Live sign-in · 2026-12-21
+
+The user approved using the retained design at `/sign-in`. The live form and its loading and error states share the revised layout. The activity illustration is labeled fictional. Chromium verified the live layout at 1440 px and 390 px, keyboard focus, validation, the password recovery link, loading and retry, and the email sign-in request with a simulated denial.
+
 ## What we learned
 
 The accepted Overview and the live Overview diverged because they have separate components and different points of entry. A shared presentation model and separate data sources give the original composition a path into the live workspace while keeping preview fixtures development-only.
