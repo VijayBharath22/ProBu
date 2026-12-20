@@ -1414,3 +1414,28 @@ a.chat-artifact:hover {
 .chat-grid[data-keyboard="open"] > .chat-side {
   display: none;
 }
+
+/* Shell menu lives in the chat header only when the ProBu bar is dropped (mobile). */
+.chat-shell-menu {
+  display: none;
+}
+@media (width < 48rem) {
+  .workspace-shell[data-compact] .workspace-content {
+    padding: 0;
+  }
+  .workspace-shell[data-compact] .chat-shell-menu {
+    display: inline-flex;
+  }
+  .workspace-shell[data-compact] .chat-paper,
+  .workspace-shell[data-compact] .chat-head[data-slot],
+  .workspace-shell[data-compact] .chat-compose[data-slot] {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .workspace-shell[data-compact] .chat-head[data-slot] {
+    padding: 2px 6px;
+  }
+  .workspace-shell[data-compact] .chat-head-subtitle {
+    display: none;
+  }
+}

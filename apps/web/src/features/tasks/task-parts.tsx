@@ -98,21 +98,26 @@ const labelHues = {
   offline: "blue",
 } as const;
 
+const fallbackHues = ["mint", "blue", "peach", "yellow"] as const;
+
+/** Known labels keep their hue; others get a stable hue from the label text. */
+function labelHue(label: string) {
+  const key = label.toLowerCase();
+  if (Object.hasOwn(labelHues, key)) {
+    return labelHues[key as keyof typeof labelHues];
+  }
+  let hash = 0;
+  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return fallbackHues[hash % fallbackHues.length];
+}
+
 /** Labels are hand-lettered inline tags: a dot in the label hue plus text. */
 export function TaskLabels({ labels }: { labels: readonly string[] }) {
   if (!labels.length) return null;
   return (
     <ul className="task-labels" aria-label="Labels">
       {labels.map((label) => (
-        <li
-          key={label}
-          className="task-label"
-          data-hue={
-            Object.hasOwn(labelHues, label)
-              ? labelHues[label as keyof typeof labelHues]
-              : "neutral"
-          }
-        >
+        <li key={label} className="task-label" data-hue={labelHue(label)}>
           {label}
         </li>
       ))}

@@ -445,9 +445,17 @@
   display: inline-flex;
   align-items: center;
   gap: 0.22rem;
-  color: var(--ink-muted);
+  padding: 0.08rem 0.5rem 0.08rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--label-hue) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--label-hue) 17%, var(--paper-card));
+  color: var(--ink);
   font: 700 0.74rem / 1.2 var(--type-note);
   overflow-wrap: anywhere;
+}
+
+.task-label {
+  --label-hue: var(--ink-muted);
 }
 
 .task-label::before {
@@ -455,7 +463,7 @@
   block-size: 0.42rem;
   flex: none;
   border-radius: 55% 45% 50% 50%;
-  background: var(--label-hue, var(--ink-muted));
+  background: var(--label-hue);
   content: "";
   rotate: -12deg;
 }

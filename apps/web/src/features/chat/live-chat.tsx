@@ -21,6 +21,7 @@ import { chatKey, liveChatApi } from "./api";
 import { chatPath, labels } from "./chat-model";
 import { Face } from "./conversation";
 import { ConversationInfo } from "./conversation-info";
+import { useImmersiveNavigation } from "../workspace/immersive-nav";
 import { ChatLoading } from "./project-chat";
 import { useKeyboardFit, useListCollapsed } from "./list-collapse";
 import { useChatRealtime } from "./use-chat-realtime";
@@ -57,6 +58,7 @@ export function LiveChat(props: ChatProps) {
     uploads: new Map(),
   }));
   const focus = useRef<HTMLElement | null>(null);
+  const shell = useImmersiveNavigation();
   const key = chatKey(projectId, viewer.id);
   const list = useQuery({
     queryKey: [...key, "list"],
@@ -204,6 +206,16 @@ export function LiveChat(props: ChatProps) {
           tapeKind="washi-dots"
           className="chat-head"
         >
+          {shell?.available && (
+            <button
+              type="button"
+              className="chat-shell-menu"
+              aria-label="Open workspace navigation"
+              onClick={shell.open}
+            >
+              <Icon name="book-open" size={20} />
+            </button>
+          )}
           <button aria-label="Open conversations" onClick={() => show("nav")}>
             <Icon name="menu" />
           </button>

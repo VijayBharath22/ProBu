@@ -101,6 +101,9 @@ export function WorkspaceLayout({
   // Immersive modules (Canvas) give the page the whole viewport. The normal
   // navigation becomes a temporary overlay (desktop) or the drawer (mobile).
   const immersive = module?.slug === "canvas" && !data.preview;
+  // Chat on small screens gives the conversation the full height: the ProBu
+  // bar is dropped and the chat header carries the workspace-navigation button.
+  const compactMobile = mobile && module?.slug === "chat" && !data.preview;
   const [edgeOpen, setEdgeOpen] = useState(false);
   const [pinnedLocation, setPinnedLocation] = useState<string | null>(null);
   const pinned = immersive && pinnedLocation === key;
@@ -115,8 +118,11 @@ export function WorkspaceLayout({
     else setPinnedLocation(key);
   }, [key]);
   const immersiveNavigation = useMemo(
-    () => ({ available: immersive, open: openNavigation }),
-    [immersive, openNavigation],
+    () => ({
+      available: immersive || compactMobile,
+      open: openNavigation,
+    }),
+    [immersive, compactMobile, openNavigation],
   );
 
   useEffect(() => {
@@ -216,6 +222,7 @@ export function WorkspaceLayout({
           className="workspace-shell looseleaf-refinement"
           data-rail={collapsed}
           data-immersive={immersive || undefined}
+          data-compact={compactMobile || undefined}
           style={workspaceDesk}
         >
           <a href="#workspace-content" className="workspace-skip">
@@ -228,7 +235,7 @@ export function WorkspaceLayout({
               setDrawerLocation(open ? key : null);
             }}
           >
-            {mobile && !immersive && (
+            {mobile && !immersive && !compactMobile && (
               <header className="workspace-mobile-bar">
                 <DialogTrigger asChild>
                   <Button
