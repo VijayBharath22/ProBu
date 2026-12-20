@@ -1030,13 +1030,12 @@
   outline-offset: 2px;
 }
 
-/* Cards are plain paper slips; colour carries one meaning: the tape is the
-   priority (red urgent, orange high, yellow medium, sage low). */
+/* Taped paper slips with priority on the tape. */
 .task-note {
   --card-tape: #b9cfc4;
   position: relative;
   overflow: visible;
-  background: color-mix(in srgb, var(--card-tape) 11%, var(--paper));
+  background: var(--paper-card);
   border: 1.5px solid color-mix(in srgb, var(--ink) 62%, transparent);
   border-radius: 6px 12px 7px 10px / 10px 6px 11px 7px;
   box-shadow: 2px 3px 0 color-mix(in srgb, var(--ink) 16%, transparent);
