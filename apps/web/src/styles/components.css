@@ -244,13 +244,31 @@
   text-align: center;
 }
 
-:is(button, a, [tabindex], [role="menuitem"]):focus-visible,
+/*
+ * Focus rings belong to controls. Programmatic focus targets (tabindex="-1"),
+ * text-editing surfaces (the caret is their indicator) and regions that opt
+ * out with data-focus-region keep no perimeter outline. Regions that need a
+ * keyboard cue draw a local one in their own feature stylesheet.
+ */
+:is(
+    button,
+    a,
+    [role="menuitem"],
+    [role="tab"],
+    [role="option"],
+    [tabindex]:not([tabindex="-1"])
+  ):focus-visible:not([contenteditable="true"], [data-focus-region]),
 [data-focus-visible="true"],
 :is([data-slot="input-frame"], [data-slot="textarea-frame"]):has(
   :focus-visible
 ) {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: 2px;
+}
+
+/* Editing surfaces show the caret instead of the browser's default ring. */
+:is([contenteditable="true"], [data-focus-region]):focus-visible {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,3 @@
-import { AgentBadge } from "../agents/agent-badge";
 import {
   lazy,
   Suspense,
@@ -21,10 +20,7 @@ import { Icon } from "@/components/ui/icon";
 import { Paper } from "@/components/ui/paper";
 import { useHumanSession } from "../auth/session-context";
 import { WorkspaceLayout } from "../workspace/workspace-layout";
-import {
-  workspaceModules,
-  type WorkspaceProject,
-} from "../workspace/workspace-model";
+import { workspaceModules } from "../workspace/workspace-model";
 import { projectApi, projectError, projectKey, projectListKey } from "./api";
 import {
   EntryStatus,
@@ -36,15 +32,14 @@ import {
 import { Members, ProjectSettings } from "./pages";
 import { useProjectSignOut } from "./use-project-sign-out";
 import { LiveTasks } from "../tasks/live-tasks";
-import { liveTaskApi, taskQueryKey } from "../tasks/api";
-import { taskPath } from "../tasks/task-model";
 import {
   ProjectSocketContext,
   useProjectRealtime,
 } from "../realtime/use-project-realtime";
-import { chatOverviewKey, liveChatApi } from "../chat/api";
-
-import { chatPath } from "../chat/chat-model";
+import { workspaceProject } from "./workspace-project";
+const LiveOverview = lazy(async () => ({
+  default: (await import("../overview/live-overview")).ProjectOverview,
+}));
 import "./projects.css";
 
 const LiveChat = lazy(async () => ({
@@ -56,12 +51,6 @@ const LiveDocuments = lazy(async () => ({
   default: (await import("../documents/live-documents")).LiveDocuments,
 }));
 const ProjectContext = createContext<Project | null>(null);
-const workspaceProject = (project: Project): WorkspaceProject => ({
-  slug: project.id,
-  name: project.name,
-  description: project.description,
-  appearance: { icon: project.icon, color: project.color },
-});
 let preferenceWrite: Promise<unknown> = Promise.resolve();
 
 function WorkspaceGate() {
@@ -220,141 +209,6 @@ function WorkspaceSignOut({
   );
 }
 
-function ProjectOverview({ project }: { project: Project }) {
-  const summary = useQuery({
-    queryKey: [...taskQueryKey(project.id), "summary"],
-    queryFn: ({ signal }) => liveTaskApi.summary(project.id, signal),
-  });
-  const tasksPath = taskPath(workspaceProject(project));
-  const chat = useQuery({
-    queryKey: chatOverviewKey(project.id),
-    queryFn: ({ signal }) => liveChatApi.overview(project.id, signal),
-  });
-  return (
-    <Paper
-      as="section"
-      edge="cut"
-      tilt={false}
-      className="workspace-page project-sheet"
-    >
-      <p className="workspace-caption">Overview</p>
-      <h1>
-        <Icon
-          name={project.icon}
-          data-project-color={project.color}
-          size={25}
-        />{" "}
-        {project.name}
-      </h1>
-      <p className="project-description">
-        {project.description || "This project has no description yet."}
-      </p>
-      <div className="project-actions">
-        <Button asChild>
-          <Link to="../members">Invite teammates</Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link to="../settings">Project settings</Link>
-        </Button>
-      </div>
-      <section className="project-tasks-summary" aria-label="Project tasks">
-        <h2>Tasks</h2>
-        {summary.isPending && <p role="status">Loading tasks…</p>}
-        {summary.isError && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void summary.refetch()}
-          >
-            Retry task summary
-          </Button>
-        )}
-        {summary.data && (
-          <>
-            <p>
-              {summary.data.open} open · {summary.data.done} done ·{" "}
-              {summary.data.overdue} overdue · {summary.data.unassigned}{" "}
-              unassigned
-            </p>
-            {summary.data.tasks.length ? (
-              <ul>
-                {summary.data.tasks.map((task) => (
-                  <li key={task.id}>
-                    <Link to={taskPath(workspaceProject(project), task.id)}>
-                      {task.key} · {task.title}
-                    </Link>
-                    {(task.updaterKind === "agent" ||
-                      task.reporterKind === "agent") && (
-                      <>
-                        {" "}
-                        <AgentBadge />{" "}
-                        {task.updaterKind === "agent"
-                          ? task.updaterName
-                          : task.reporterName}
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No open tasks.</p>
-            )}
-          </>
-        )}
-        <Button variant="link" asChild>
-          <Link to={tasksPath}>Open Tasks</Link>
-        </Button>
-      </section>
-      <section
-        className="project-tasks-summary"
-        aria-label="Recent AI-enabled conversations"
-      >
-        <h2>Chat</h2>
-        {chat.isPending && <p role="status">Loading conversations…</p>}
-        {chat.isError && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void chat.refetch()}
-          >
-            Retry chat previews
-          </Button>
-        )}
-        {chat.isSuccess &&
-          (chat.data.length ? (
-            <ul>
-              {chat.data.map((message) => (
-                <li key={message.id}>
-                  <Link
-                    to={chatPath(
-                      workspaceProject(project),
-                      message.conversationId,
-                      message.id,
-                    )}
-                  >
-                    #{message.name} · {message.author.name}
-                  </Link>
-                  {message.author.kind === "agent" && (
-                    <>
-                      {" "}
-                      <AgentBadge />
-                    </>
-                  )}
-                  {message.excerpt && <p>{message.excerpt}</p>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No messages in AI-enabled channels yet.</p>
-          ))}
-        <Button variant="link" asChild>
-          <Link to="../chat">Open Chat</Link>
-        </Button>
-      </section>
-    </Paper>
-  );
-}
-
 function Destination({ slug, label }: { slug?: string; label: string }) {
   const project = useContext(ProjectContext)!;
   const { profile } = useHumanSession();
@@ -399,7 +253,12 @@ function Destination({ slug, label }: { slug?: string; label: string }) {
         />
       </Suspense>
     );
-  if (slug === "overview") return <ProjectOverview project={project} />;
+  if (slug === "overview")
+    return (
+      <Suspense fallback={<EntryStatus title="Opening overview" />}>
+        <LiveOverview project={project} />
+      </Suspense>
+    );
   if (slug === "tasks") return <LiveTasks />;
   if (slug === "members") return <Members project={project} />;
   if (slug === "settings") return <ProjectSettings project={project} />;
