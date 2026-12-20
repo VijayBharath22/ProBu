@@ -1456,3 +1456,18 @@ a.chat-artifact:hover {
     padding-inline-end: 10px;
   }
 }
+
+/* Breathing room between messages and between a name and its text. */
+.chat-history article {
+  padding: 11px 4px;
+}
+.chat-history .chat-copy {
+  display: grid;
+  gap: 4px;
+}
+.chat-history .chat-meta {
+  margin-block-end: 1px;
+}
+.chat-history .chat-reaction-chips {
+  margin-block-start: 3px;
+}
