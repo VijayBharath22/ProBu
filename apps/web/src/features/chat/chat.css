@@ -607,9 +607,9 @@ article:focus-within .chat-actions {
 }
 
 .chat-code {
-  color: var(--ink);
-  background: #fffdf7;
-  border: 1px solid var(--rule);
+  color: #e6edf3;
+  background: #0d1117;
+  border: 1px solid #30363d;
   border-radius: 8px;
   min-width: 0;
   max-width: 100%;
@@ -625,7 +625,8 @@ article:focus-within .chat-actions {
   flex-wrap: wrap;
   gap: 5px 12px;
   padding: 4px 9px;
-  background: var(--note-mint);
+  color: #9da7b3;
+  background: #161b22;
   border-radius: 7px 7px 0 0;
   font: 11px var(--type-mono);
 }
@@ -637,7 +638,8 @@ article:focus-within .chat-actions {
   border-radius: 4px;
 }
 .chat-code-bar button:hover {
-  background: var(--paper-card);
+  color: #fff;
+  background: #30363d;
 }
 .chat-code pre {
   max-width: 100%;
@@ -1199,9 +1201,6 @@ a.chat-artifact:hover {
   gap: 10px;
   padding: 6px 4px;
   border-radius: 6px;
-}
-.chat-history article:hover {
-  background: color-mix(in srgb, var(--paper-card) 70%, transparent);
 }
 .chat-history article.mine {
   flex-direction: row;

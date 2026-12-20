@@ -9,6 +9,15 @@
   block-size: 100%;
   min-inline-size: 0;
   min-block-size: 0;
+  /* Dark chrome to match the editor surface. */
+  --paper: #141414;
+  --paper-alt: #1b1b1b;
+  --paper-card: #262626;
+  --ink: #ececea;
+  --ink-muted: #9b9b96;
+  --highlight: #ffffff;
+  --action: #f08a5d;
+  color-scheme: dark;
   color: var(--ink);
   background: var(--paper);
 }
@@ -38,7 +47,7 @@
 }
 
 .canvas-bar-button[data-active] {
-  background: color-mix(in srgb, var(--highlight) 60%, var(--paper));
+  background: color-mix(in srgb, #fff 14%, var(--paper));
 }
 
 .canvas-bar-nav svg {
@@ -148,17 +157,11 @@
   color: var(--ink);
   background: var(--paper-card);
   border-color: color-mix(in srgb, var(--ink) 52%, transparent);
-  box-shadow: 0 -2px 0 -1px
-    color-mix(in srgb, var(--highlight) 90%, var(--paper-card)) inset;
+  box-shadow: 0 2px 0 -1px var(--action) inset;
 }
 
 .canvas-tab[aria-current="page"] .canvas-tab-title {
-  padding-inline: 1px;
-  background: linear-gradient(
-    transparent 58%,
-    color-mix(in srgb, var(--highlight) 75%, transparent) 58% 92%,
-    transparent 92%
-  );
+  font-weight: 800;
 }
 
 .canvas-tabs-arrow {
@@ -219,7 +222,7 @@
 }
 
 .canvas-status[data-state="saving"] .canvas-status-dot {
-  background: var(--highlight);
+  background: #e0b030;
   box-shadow: 0 0 0 1.5px var(--ink-muted);
   animation: canvas-pulse 1s ease-in-out infinite;
 }
@@ -393,7 +396,7 @@
 
 .canvas-explorer-row[aria-current="page"] {
   font-weight: 700;
-  background: color-mix(in srgb, var(--highlight) 55%, var(--paper-card));
+  background: color-mix(in srgb, #fff 12%, var(--paper-card));
 }
 
 .canvas-explorer-title {
@@ -444,7 +447,7 @@
 }
 
 .canvas-notice[data-tone="warn"] {
-  background: color-mix(in srgb, var(--highlight) 38%, var(--paper-card));
+  background: color-mix(in srgb, #fff 10%, var(--paper-card));
 }
 
 .canvas-notice[data-tone="danger"] {
@@ -575,7 +578,7 @@
 
 .canvas-choice:has([data-state="checked"]) {
   border-style: solid;
-  background: color-mix(in srgb, var(--highlight) 32%, var(--paper-card));
+  background: color-mix(in srgb, #fff 10%, var(--paper-card));
 }
 
 .canvas-choice span {
@@ -658,4 +661,11 @@
   .canvas-tab {
     transition: none;
   }
+}
+
+/* Badges on the dark chrome: keep the purple AI accent legible. */
+.canvas-workspace [data-slot="badge"] {
+  color: #e4d9ff;
+  background: #3a2f63;
+  border-color: #6f5bb5;
 }

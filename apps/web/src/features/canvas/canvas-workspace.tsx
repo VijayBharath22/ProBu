@@ -369,11 +369,7 @@ function CanvasExplorer({
     c.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
-    <Paper
-      as="aside"
-      edge="cut"
-      tilt={false}
-      shadow="none"
+    <aside
       className="canvas-explorer"
       aria-label="Canvas explorer"
       onKeyDown={(event) => {
@@ -424,7 +420,7 @@ function CanvasExplorer({
             : "No canvases yet."}
         </p>
       )}
-    </Paper>
+    </aside>
   );
 }
 
