@@ -9,6 +9,56 @@ import {
   readDocumentBlocks,
 } from "../src/documents/agent-blocks.js";
 
+it("round trips shared Markdown blocks and preserves unknown native content", () => {
+  const document = new Y.Doc();
+  const restored = new Y.Doc();
+  try {
+    const source = [
+      "# Project notes",
+      "Paragraph with **bold** and `code`.",
+      "> A quotation",
+      "~~~ts\nconst count = 1\n~~~",
+      "- [x] A completed item",
+      "| Name | Type |\n| --- | --- |\n| count | number |",
+    ].join("\n\n");
+    Y.applyUpdate(document, initialDocument(source));
+    const original = readDocumentBlocks(document, 0, 10).blocks;
+    expect(original.map(({ type, supported }) => [type, supported])).toEqual([
+      ["heading", true],
+      ["paragraph", true],
+      ["blockquote", true],
+      ["codeBlock", true],
+      ["taskList", true],
+      ["table", true],
+    ]);
+    Y.applyUpdate(
+      restored,
+      initialDocument(original.map(({ markdown }) => markdown).join("\n\n")),
+    );
+    expect(
+      readDocumentBlocks(restored, 0, 10).blocks.map(
+        ({ markdown }) => markdown,
+      ),
+    ).toEqual(original.map(({ markdown }) => markdown));
+
+    const body = document.getXmlFragment("body");
+    const custom = new Y.XmlElement("futureWidget");
+    custom.setAttribute("value", "preserve this data");
+    body.insert(1, [custom]);
+    const saved = custom.toString();
+    editDocumentBlocks(document, [{ op: "append", markdown: "Agent note" }]);
+    expect(body.get(1)).toBe(custom);
+    expect(custom.toString()).toBe(saved);
+    expect(readDocumentBlocks(document, 1, 1).blocks[0]).toMatchObject({
+      supported: false,
+      markdown: "[unsupported block]",
+    });
+  } finally {
+    restored.destroy();
+    document.destroy();
+  }
+});
+
 it("uses stable document identities for duplicate blocks and refuses attachment edits", () => {
   const document = new Y.Doc();
   try {

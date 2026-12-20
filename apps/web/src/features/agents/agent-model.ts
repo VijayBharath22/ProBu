@@ -19,6 +19,8 @@ export type AgentSummary = {
   activeClaims: number;
   credentialState: "ready" | "expiring" | "expired" | "revoked";
   lastUsed: string | null;
+  lastClientName?: string;
+  expiresAt?: string;
 };
 export type AgentRows =
   { state: "loading" | "error" } | { state: "ready"; agents: AgentSummary[] };

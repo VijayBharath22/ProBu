@@ -87,12 +87,28 @@ describe.skipIf(!configured)("stateless MCP over HTTP", () => {
         versionNegotiation: { mode: { pin: "2026-07-28" } },
       },
     );
-    const legacy = new LegacyClient({ name: "probu-test", version: "1.0.0" });
+    const legacy = new LegacyClient({ name: "codex-cli", version: "0.178.0" });
     try {
       await modern.connect(
         new StreamableHTTPClientTransport(endpoint, options),
       );
+      await expect
+        .poll(
+          async () =>
+            (await agentService(database.db).list(registrar, projectId)).find(
+              ({ id }) => id === agentId,
+            )?.credentials[0]?.lastUsedAt,
+        )
+        .toBeTruthy();
       await legacy.connect(new LegacyTransport(endpoint, options));
+      await expect
+        .poll(
+          async () =>
+            (await agentService(database.db).list(registrar, projectId)).find(
+              ({ id }) => id === agentId,
+            )?.credentials[0]?.lastClientName,
+        )
+        .toBe("Codex 0.178.0");
       const modernTools = (await modern.listTools()).tools.map(
         ({ name }) => name,
       );
@@ -279,6 +295,12 @@ describe.skipIf(!configured)("stateless MCP over HTTP", () => {
       const edited = await call("edit_document", edit);
       expect(await call("edit_document", edit)).toEqual(edited);
       expect(
+        await call("search_project", {
+          query: "Original content",
+          types: ["documents"],
+        }),
+      ).toEqual({ items: [] });
+      expect(
         (await call("read_document", { documentId: document.id })).blocks[1]
           .markdown,
       ).toBe("Updated content");
@@ -292,6 +314,20 @@ describe.skipIf(!configured)("stateless MCP over HTTP", () => {
       expect(JSON.stringify(replayConflict)).toContain(
         "DOCUMENT_OPERATION_CONFLICT",
       );
+      const invalidMarkdown = await modern.callTool({
+        name: "edit_document",
+        arguments: {
+          ...edit,
+          operationId: randomUUID(),
+          ops: [
+            { op: "append", markdown: "![image](https://example.test/a.png)" },
+          ],
+        },
+      });
+      expect(invalidMarkdown.isError).toBe(true);
+      expect(
+        (await call("read_document", { documentId: document.id })).revision,
+      ).toBe(edited.revision);
 
       const canvasInput = {
         operationId: randomUUID(),
@@ -354,6 +390,21 @@ describe.skipIf(!configured)("stateless MCP over HTTP", () => {
       expect(
         next.items.find((item: { id: string }) => item.id === "table_b"),
       ).toEqual(manual);
+      const invalidPort = await modern.callTool({
+        name: "edit_canvas",
+        arguments: {
+          ...change,
+          baseRevision: next.revision,
+          operationId: randomUUID(),
+          ops: [
+            {
+              op: "add_edge",
+              edge: { from: "table_b", to: "table_a", fromColumn: "missing" },
+            },
+          ],
+        },
+      });
+      expect(invalidPort.isError).toBe(true);
       const staleCanvas = await modern.callTool({
         name: "edit_canvas",
         arguments: { ...change, operationId: randomUUID() },
@@ -579,6 +630,34 @@ describe.skipIf(!configured)("stateless MCP over HTTP", () => {
     await app.post("/api/mcp").send({}).expect(429);
   });
 
+  it("enforces the request quota independently for each credential", async () => {
+    const register = (name: string) =>
+      agentService(database.db).register(registrar, projectId, {
+        name,
+        client: "codex",
+        preset: "reader",
+        expiresInDays: 30,
+      });
+    const [first, second] = await Promise.all([
+      register("Quota fixture one"),
+      register("Quota fixture two"),
+    ]);
+    const app = request(createApp({ database }));
+    const discover = (secret: string) =>
+      app
+        .post("/api/mcp")
+        .set({
+          Authorization: `Bearer ${secret}`,
+          Accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": "2025-11-25",
+        })
+        .send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    for (let count = 0; count < 120; count++)
+      await discover(first.credential.token).expect(200);
+    await discover(first.credential.token).expect(429);
+    await discover(second.credential.token).expect(200);
+  });
+
   it("enforces a common boundary and rejects revoked credentials", async () => {
     const app = request(createApp({ database }));
     const authorization = { Authorization: `Bearer ${token}` };
@@ -630,6 +709,14 @@ describe.skipIf(!configured)("stateless MCP over HTTP", () => {
       .send([{ jsonrpc: "2.0", id: 1, method: "tools/list" }])
       .expect(400);
     await app.get("/api/projects").set(authorization).expect(401);
+    await agentService(database.db).change(registrar, projectId, agentId, {
+      action: "disable",
+    });
+    await app.post("/api/mcp").set(authorization).send({}).expect(401);
+    await agentService(database.db).change(registrar, projectId, agentId, {
+      action: "enable",
+    });
+    await app.get("/api/mcp").set(authorization).expect(405);
     await agentService(database.db).change(registrar, projectId, agentId, {
       action: "revoke-credentials",
     });

@@ -870,12 +870,29 @@ export function collaborationServer(
           epoch: row.epoch,
           schemaVersion: documentSchemaVersion,
         };
+        const reconcileLatest = async () => {
+          const latest = await loadAgentDocument(
+            db,
+            actor.projectId,
+            documentId,
+          );
+          if (
+            !latest ||
+            latest.epoch !== row.epoch ||
+            latest.schemaVersion !== documentSchemaVersion
+          )
+            throw documentUnavailable();
+          reconcile(snapshot, latest);
+        };
         const prior = await saveAgentDocument(db, actor, documentId, {
           ...check,
           revision: row.revision,
         });
-        if (prior.outcome === "replayed")
+        if (prior.outcome === "replayed") {
+          // Another process may have committed the receipt after our load.
+          if (prior.revision > snapshot.revision) await reconcileLatest();
           return { revision: prior.revision.toString(), changed: false };
+        }
         if (snapshot.dirtySince) await persist(snapshot);
         for (let attempt = 0; attempt < 3; attempt++) {
           const clone = new Y.Doc();
@@ -908,18 +925,7 @@ export function collaborationServer(
               projection?.queue(documentId, true);
               return { revision: saved.revision.toString(), changed: true };
             }
-            const latest = await loadAgentDocument(
-              db,
-              actor.projectId,
-              documentId,
-            );
-            if (
-              !latest ||
-              latest.epoch !== row.epoch ||
-              latest.schemaVersion !== documentSchemaVersion
-            )
-              throw documentUnavailable();
-            reconcile(snapshot, latest);
+            await reconcileLatest();
             if (saved.outcome === "replayed")
               return { revision: saved.revision.toString(), changed: false };
           } finally {

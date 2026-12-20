@@ -1,6 +1,6 @@
 # 19 · MCP Server and External Agent Integration
 
-Status: approved
+Status: done
 
 <!-- Index this numbered plan in prompts/README.md when created. Update the plan and index from review to approved when the user approves, then update both at close-out. Use dropped for cancelled or superseded plans. A review plan does not authorize application code. -->
 
@@ -280,18 +280,19 @@ No new service, infrastructure, paid dependency, billable call or provider data 
 Order is by dependency; each step is independently verifiable. Do not start before approval.
 
 - [x] 1. **Contracts, dependencies and migration** (check: migration `0008` reviewed, applied only to a disposable DB; `pnpm typecheck`; negative battery from the spike passes: no Better Auth flow or direct insert gives an agent a session/account/membership; humans unaffected). Files: `packages/contracts/src/agents.ts` (+ `actor.kind` additions), `apps/api/src/db/schema/{auth,agents,tasks}.ts`, `apps/api/drizzle/0008_*.sql`, `docs/architecture/data-model.md`, `apps/api/package.json`.
-- [x] 2. **Agent identity services** (check: `pnpm test:agents`: register, issue, rotate immediate/grace, revoke, disable, enable, leave cascade, preset change, registrant-only elevation, any-member safety actions, audit events, one-time credential display, expiry). Files: `apps/api/src/agents/{service,credentials,guard,routes}.ts`.
-- [ ] 3. **MCP endpoint skeleton** (check: official `@modelcontextprotocol/client` connects in modern **and** legacy eras; GET/DELETE 405; 401 for missing/invalid/expired/revoked/disabled; query-string token and cookies rejected; MCP bearer rejected on human routes; Origin/Host rules; rate/body/concurrency limits; hybrid dispatch regression incl. the `await isLegacyRequest` case; Inspector connect). Tools: `get_project_context`, `list_project_members`. Files: `apps/api/src/mcp/{endpoint,dispatch,auth,factory,errors}.ts`, `apps/api/src/app.ts`.
-- [x] 4. **Tasks and claims** (check: `pnpm test:agent-tasks`: allowed/denied, atomic claim race, epoch fencing incl. same-agent reacquire, cap 5, lease extension on own write, human override, revoke/leave clears claims, no assignee, version conflicts, idempotent `operationId`). Tools 5–9 and the task tools above. Files: `apps/api/src/tasks/{claims,agent}.ts`.
-- [ ] 5. **First real-client smoke** (check: Claude Code and Codex create a task and read it back; task attribution is stored; verify the second human’s badge in step 8; revoke → next call 401). Manual.
-- [ ] 6. **Chat** (check: shared-only; DM/human-only/attachments never appear in lists, counts, search or errors; idempotent send; edit own only).
+- [x] 2. **Agent identity services** (check: `pnpm test:agents`: register, issue, rotate immediate/grace, revoke, disable, enable, leave cascade, preset change, registrant-only elevation, any-member safety actions, audit events, one-time credential display, expiry). Files: `apps/api/src/agents/{service,credentials,guard}.ts`, `apps/api/src/projects/routes.ts`.
+- [x] 3. **MCP endpoint skeleton** (check: official `@modelcontextprotocol/client` connects in modern **and** legacy eras; GET/DELETE 405; 401 for missing/invalid/expired/revoked/disabled; query-string token and cookies rejected; MCP bearer rejected on human routes; Origin/Host rules; rate/body/concurrency limits; hybrid dispatch regression incl. the `await isLegacyRequest` case; Inspector connect). Tools: `get_project_context`, `list_project_members`. Files: `apps/api/src/mcp/{endpoint,factory}.ts`, `apps/api/src/agents/guard.ts`, `apps/api/src/app.ts`.
+- [x] 4. **Tasks and claims** (check: `pnpm test:agents`: allowed/denied, atomic claim race, epoch fencing incl. same-agent reacquire, cap 5, lease extension on own write, human override, revoke/leave clears claims, no assignee, version conflicts, idempotent `operationId`). Tools 5–9 and the task tools above. Files: `apps/api/src/tasks/{service,claim-state}.ts`.
+- [x] 5. **First real-client smoke** (check: Claude Code and Codex create a task and read it back; task attribution is stored; verify the second human’s badge in step 8; revoke → next call 401). Manual.
+- [x] 6. **Chat** (check: shared-only; DM/human-only/attachments never appear in lists, counts, search or errors; idempotent send; edit own only).
 - [x] 7. **Agent management UI — fixture preview** (check: gallery + preview at 1440/390 px, states, keyboard, contrast, reduced motion; **stop for user visual approval**). Files: `apps/web/src/features/agents/*`, design-gallery entries.
-- [ ] 8. **Agent management UI — live** and badges across modules (check: browser run with two humans; no fake online state; rotation/revocation reflected; screenshots).
-- [ ] 9. **`packages/document-schema` extraction** (check: web editor behaves unchanged; schema round-trip tests over existing documents; build/typecheck/lint).
-- [ ] 10. **Documents** (check: `pnpm test:agent-documents` incl. the spike matrix: live visibility, durable ack before reply, concurrent human edit, stale hash, hash relocation, unknown-block preservation, schema-invalid refusal, offline document, deleted document is **not** acknowledged, persist-failure leaves nothing visible and retries once, size limit, visibility flip; `pnpm test:collab` and `pnpm test:documents` still pass). Files: `apps/api/src/collab/{server,store}.ts`, `apps/api/src/documents/agent.ts`, `packages/document-schema/*`.
-- [ ] 11. **Canvas** (check: `pnpm test:canvas` plus agent tests: compiler, new-nodes-only placement leaves existing nodes bit-identical, overlap-free, ER ports/cardinality, wireframes, unknown endpoint/port rejected, stale `baseRevision`, node cap and fallback, ELK timing recorded under a CPU quota).
-- [ ] 12. **`search_project`** (check: each source's eligibility; no human-only/DM/vault/attachment text in results, counts or excerpts).
-- [ ] 13. **Per-client setup, hosted checks and docs** (check: four-client manual matrix below; remote checks by the user; update README commands, `tech-stack.md`, `requirements.md` (registrant-only exception, tools), `roadmap.md`, this plan). Add `docs/agents/connect-*.md` snippets generated from the same templates as the UI.
+- [x] 8. **Agent management UI — live** and badges across modules (check: browser run with two humans; no fake online state; rotation/revocation reflected; screenshots).
+- [x] 9. **`packages/document-schema` extraction** (check: web editor behaves unchanged; schema round-trip tests over existing documents; build/typecheck/lint).
+- [x] 10. **Documents** (check: `pnpm test:agents` incl. the spike matrix: live visibility, durable ack before reply, concurrent human edit, stale hash, hash relocation, unknown-block preservation, schema-invalid refusal, offline document, deleted document is **not** acknowledged, persist-failure leaves nothing visible and retries once, size limit, visibility flip; `pnpm test:collab` and `pnpm test:documents` still pass). Files: `apps/api/src/collab/{server,store}.ts`, `apps/api/src/documents/{agent-blocks,agent-query,service}.ts`, `packages/document-schema/*`.
+- [x] 11. **Canvas** (check: `pnpm test:canvas` plus agent tests: compiler, new-nodes-only placement leaves existing nodes bit-identical, overlap-free, ER ports/cardinality, wireframes, unknown endpoint/port rejected, stale `baseRevision`, node cap and fallback, ELK timing recorded under a CPU quota).
+- [x] 12. **`search_project`** (check: each source's eligibility; no human-only/DM/vault/attachment text in results, counts or excerpts).
+- [x] 13. **Client setup, documentation and implementation acceptance.** Generated the four client guides from the UI templates and updated the README, architecture, requirements, roadmap and plan index. The user accepted the implementation after the Claude Code workflows recorded below.
+- [ ] **Compatibility follow-up.** Complete the remaining per-client cases and hosted matrix on the [living roadmap](../docs/product/roadmap.md#next--make-the-first-useful-collaboration-slice).
 
 ## Acceptance and verification
 
@@ -389,18 +390,82 @@ The user approved the AI Agents fixture and connection wizard and authorized liv
 - Migration `0008_agent_integration` applied only to disposable PostgreSQL 18.7. Verified historical registrar attribution, departure before membership deletion, shadow-user sign-in/reset/session isolation, credential rotation, Reader gating and post-revocation denial.
 - Human and agent Tasks share task-row locking and a guarded version predicate. Same-version racing edits yield one success. Claims enforce the five-claim cap, reject expired and superseded tokens even after human release, and proceed without acquiring the project lock. A held authorization guard makes departure or revocation wait until the earlier write commits. Existing task ordering and realtime regression tests passed.
 - Scoped MCP project context, Tasks and shared Chat are implemented locally. Official modern and legacy SDKs listed tools, created and replayed task and message receipts, and verified restricted Chat scope. A held database lock verified the four-request per-credential cap. Full quota and global-limit exercises, Inspector and actual coding-client verification are pending. Chat search privacy verification depends on the search step.
-- The development gallery and fixture preview are ready for user visual acceptance. Playwright checked 1440 px and 390 px, no horizontal page overflow, wizard progression, keyboard focus, reduced-motion mode, and loading/empty/error states. Axe found no violations in the inspected wizard panel. [Desktop tab](../docs/design/verification/agents-preview-desktop.png) · [Mobile tab](../docs/design/verification/agents-preview-mobile.png) · [Desktop wizard](../docs/design/verification/agents-wizard-desktop.png) · [Mobile wizard](../docs/design/verification/agents-wizard-mobile.png).
+- The development gallery and fixture preview were shared and received visual approval. Playwright checked 1440 px and 390 px, no horizontal page overflow, wizard progression, keyboard focus, reduced-motion mode, and loading/empty/error states. Axe found no violations in the inspected wizard panel. [Desktop tab](../docs/design/verification/agents-preview-desktop.png) · [Mobile tab](../docs/design/verification/agents-preview-mobile.png) · [Desktop wizard](../docs/design/verification/agents-wizard-desktop.png) · [Mobile wizard](../docs/design/verification/agents-wizard-mobile.png).
 - Local verification passed: lint, workspace typecheck, production build, 70 API tests across 13 suites on disposable databases and six web Canvas tests. The development server, browsers and disposable database were stopped after verification.
-- Live UI wiring, cross-module AI badges, shared document schema, document editing, Canvas, search, real-client smoke tests and remote verification remain pending. No paid model requests, production database changes or deployment.
+- This entry describes the fixture approval point. The local checkpoint commit also contains later implementation and verification recovered below.
 
-## Result (close-out)
+## Result · local implementation and verification
 
-- Actual outcome and changed files
-- Deviations from the plan and reasons
-- Verification results with pass, fail or not-run status and evidence for checks performed
-- Remaining limitations, actual external costs and actions requiring the user
-- User acceptance still pending, if applicable
+- Recovered checkpoint `fd8f01e` against its parent and the previous local `main` (`aa0420e`). The checkpoint contains the live Members workflow, attribution, the shared document schema, all 22 MCP tools and generated setup guides. Migration `0008` and the pinned MCP, Tiptap and ELK dependencies were reviewed. All migrations replayed on disposable PostgreSQL 18.7 only.
+- Closed a document retry race. If another process commits while the retry waits on the operation lock, the collaboration queue now merges the committed revision into live state before acknowledging the receipt. The PostgreSQL and WebSocket regression holds that lock, commits a snapshot and receipt behind it, and verifies that the committed agent change appears once and concurrent human input persists. Additional checks cover write failure, retry, deletion, size limits, unknown blocks, unsupported Markdown, duplicate block references and visibility.
+- Verified that document search discards an older projection after an edit removes a match. Search also filters restricted documents, private conversations and human-only canvases. The Canvas integration checks ER ports, stale revisions, receipt replay and unchanged manual placement. A 25-node, 24-edge graph completed in the worker in 138 ms without a CPU quota. At a 10% CPU quota the deadline selected the deterministic fallback in about 1.2 s while a 10 ms timer ticked 76 times. The worker admission limits are 60 affected nodes and 120 affected edges, below the 80-node input cap. Existing containers are fixed layout anchors and only humans can remove them, to avoid removing or revealing hidden attachments.
+- The live credential-management dialog shows the expiry date and the last recognized client. An unnamed request can set last-used time before a known client connects. The first recognized name is now recorded even within the one-minute observation interval. Chromium verified the new metadata, immediate rotation, revocation by a second human, and 401 responses for superseded credentials.
+- Production-built Chromium verified registration, wizard observation, and second-member Tasks, Chat, Documents, Canvas and Overview attribution at desktop and mobile widths. The preview screenshots retain the user's earlier visual approval. MCP Inspector 2.20.0 listed all tools, created tasks, edited and replayed a document, created a mobile wireframe, sent shared Chat and searched. It also called the same endpoint after API restart using its existing connection. SDK integration covers the two protocol eras, admission, failed admission rate, per-credential request quota, credential and global concurrency, and revocation. API tests ran against disposable PostgreSQL and synthetic data.
+- Workspace lint, TypeScript and production build passed, as did the 78 API tests across 14 suites and six web Canvas tests. Changed source files passed targeted formatting. Repository-wide formatting still flags older UI files and generated migration metadata. The build reports existing chunk-size and React compiler directive warnings.
+- The branch stays local. Shared Neon migration, Funnel, Render, merge and push were outside this verification. The product made no model calls. No model turns ran during this resume. The preserved Claude Code runs reported an estimated total of USD 0.00751. Codex recorded subscription token usage without a billed amount in the local logs.
+
+### Actual client evidence
+
+| Client | Evidence against ProBu | Pending |
+|---|---|---|
+| Claude Code 2.1.348 | Recovered client events show context, task creation/readback, shared Chat, document create/read/edit and Canvas creation. Fresh isolated `claude mcp list` connected. | ProBu-specific restart and post-revocation client interaction were covered by Inspector and HTTP, respectively. |
+| Codex CLI 0.178.0 | Recovered client events show context, task creation/readback, Chat, document creation/read and Canvas creation. A separate run verified document edit/readback with explicit approval for the named edit tool. | ProBu-specific restart and post-revocation client interaction were covered by Inspector and HTTP, respectively. |
+| Cursor CLI 2026.12.15 | Fresh `mcp list-tools probu` passed against ProBu after approving the MCP server in the disposable workspace. The earlier spike exercised tools and restart. | Full ProBu write/read, revocation and restart matrix, plus Cursor IDE. |
+| Antigravity CLI 1.5.32 | The earlier spike verified connection and discovery. This resume's local listing did not discover the workspace configuration. | Direct ProBu discovery, tool execution, revocation and restart. The prior model turn hit a quota error. |
+
+This table records the client runs from the local verification checkpoint. The later manual acceptance is recorded below.
+
+## Neon development migration · 2026-12-20
+
+The user separately approved applying `0008` to Neon ProBu development and requested a manual acceptance checkpoint. The configured direct and pooled endpoints matched the same Singapore development endpoint and `neondb` on PostgreSQL 18.7. The direct client verified the endpoint certificate. Funnel was stopped, the existing development frontend had no active API behind its proxy, and no other active database client was observed at the backup and application boundaries.
+
+- **Recovery artifacts.** A private paired backup is in `~/.local/share/probu-backups/plan19-pre-0008-VO4Bmn` (directory mode 0700). The custom database dump and storage tar have recorded SHA-256 digests. A strict restore into isolated PostgreSQL 18.7 matched the eight migration entries and all 43 original table fingerprints. The extracted storage archive matched all 17 source files. The current Vault key matched the separately protected Plan 18 recovery copy.
+- **Apply and compare.** Rehearsed `0008` on the restored database and replayed migrations from empty PostgreSQL. Then `pnpm db:migrate` used `DATABASE_URL_DIRECT` on Neon and advanced the ledger from eight to nine exact migration hashes. The live schema matched the clean replay across 362 columns, 511 constraints, 124 indexes and six user triggers, including their functions. Catalog comparison normalized equivalent grouping of the three AND predicates in the pre-existing `document_folder_name` check. All 43 earlier table fingerprints matched when compared on their original columns.
+- **Controlled exercise over the pooler.** A temporary loopback API and two synthetic, verified Better Auth humans exercised project membership and agent registration. PostgreSQL rejected session, credential-account and project-membership rows for the agent and rejected changing its principal kind. Email sign-in as the shadow identity failed. MCP listed 22 tools, created and claimed a task, sent shared Chat, created and durably edited a document with receipt replay, created and read a Canvas, and found the four items through project search. A second human saw the attributed content through the web interface. Authenticated humans wrote, listed, revealed and deleted a synthetic Vault value. The agent bearer was denied at the human Vault route. Revocation by the second human cleared the task claim and made the next MCP request return 401.
+- **After.** Every pre-existing row across the 43 earlier tables still matched the restored and migrated backup, and all 17 original storage files still matched. A clearly named synthetic verification project and its audit history remain in development. Its agent is revoked, the synthetic Vault value was deleted and the temporary API was stopped. At the handoff, the local development workspace was available for manual acceptance.
+
+## Manual acceptance · 2026-12-20
+
+The user accepted Plan 19 and reported that their manual Claude Code session
+successfully covered all of the following.
+
+| Workflow | User-reported result |
+|---|---|
+| Project context | Retrieved project context. |
+| Tasks | Created and claimed a task. |
+| Documents | Created and edited a document. |
+| Canvas | Created and edited a canvas. |
+| Shared Chat | Used shared Chat messages. |
+| Existing content | Confirmed preservation of existing content. |
+
+The user's report did not specify the Claude Code version for this session.
+Cursor IDE, the full Cursor CLI app matrix, Antigravity tool execution and
+hosted compatibility remain pending on the living roadmap. The verified Neon
+development pooler smoke is recorded separately above.
+
+## Final regression and branch review · 2026-12-20
+
+- Reviewed the feature diff and follow-up changes against the approved scope,
+  with attention to credential admission and storage, REST and MCP service
+  boundaries, claims and retry receipts, document persistence, Canvas
+  revisions, UI attribution, and the generated setup guides.
+- Passed `pnpm lint`, `pnpm typecheck`, and `pnpm build`. The build emitted
+  the existing chunk-size and React compiler directive warnings. Guide
+  regeneration produced no diff.
+- Passed all 78 API tests in 14 suites on ten disposable loopback PostgreSQL
+  18.7 databases, and all six web Canvas tests. The initial API run needed a
+  private 32-byte disposable Vault key. The full rerun passed with it configured.
+- Drizzle's consistency check passed, and `pnpm db:generate` produced no
+  migration. Each disposable database replayed all nine migrations and matched
+  the committed SQL hashes. Applied migration files and snapshots were unchanged.
+- Gitleaks scanned the tracked tree, reachable branch history, and the built
+  API and web output using its default rules and a ProBu credential rule. Its
+  sole finding in source and history was an older disposable collaboration test
+  signing fixture. The built output had zero findings. No live credentials
+  were found in the scanned material.
 
 ## What we learned
 
-Record important lessons learned. Candidate AGENTS.md updates (propose, do not apply before agreement): the stateless hybrid-transport rule and `await isLegacyRequest`; "agent edits to live collaborative state persist first, then become visible"; "principal discrimination is enforced by database constraints, not email conventions".
+- Confirm replay behavior when a durable receipt is newer than the revision loaded before the advisory lock.
+- Require a current projection revision even if the search result would otherwise contain only an authorized title and link.
+- Keep user-scoped client approval separate from server authentication. Listing a configured server may still require local MCP approval before it can connect.

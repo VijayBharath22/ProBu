@@ -252,7 +252,9 @@ export function mcpEndpoint(
                 and(
                   eq(agentCredentials.id, actor.credentialId),
                   isNull(agentCredentials.revokedAt),
-                  sql`(${agentCredentials.lastUsedAt} is null or ${agentCredentials.lastUsedAt} <= clock_timestamp() - interval '1 minute')`,
+                  sql`(${agentCredentials.lastUsedAt} is null
+                    or ${agentCredentials.lastUsedAt} <= clock_timestamp() - interval '1 minute'
+                    or (${client}::text is not null and ${agentCredentials.lastClientName} is null))`,
                 ),
               )
               .catch(() => {});

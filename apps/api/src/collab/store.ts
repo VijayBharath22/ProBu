@@ -179,7 +179,7 @@ export async function loadAgentDocument(
 }
 
 export async function saveAgentDocument(
-  db: Database,
+  db: Database | DocumentTransaction,
   actor: AgentActor,
   documentId: string,
   input: {

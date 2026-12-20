@@ -53,6 +53,8 @@ function toSummary(
     ...agent,
     credentialState,
     lastUsed: observation?.lastUsedAt ? lastUsed(observation.lastUsedAt) : null,
+    lastClientName: observation?.lastClientName ?? undefined,
+    expiresAt: expiresAt ? new Date(expiresAt).toISOString() : undefined,
   };
 }
 

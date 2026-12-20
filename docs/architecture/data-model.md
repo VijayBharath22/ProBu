@@ -127,6 +127,17 @@ for assignment and DM selectors.
   epoch on acquisition. They do not change task version or board
   revision. All committed changes publish existing scoped invalidations.
 
+Neon ProBu development applied `0008` on 2026-12-20 after an isolated
+restore of the paired database and 17-file private-storage backup. The
+nine-entry ledger matched the committed migrations. The live schema
+matched a clean replay through `0008`, including the six user triggers.
+All pre-existing rows across 43 tables and all 17 private files matched
+after the controlled smoke. The pooled runtime verified that shadow
+agents cannot acquire human auth or membership records, and revocation
+clears claims and denies subsequent MCP access. The
+[Plan 19 migration record](../../prompts/19-mcp-server-and-agent-integration.md#neon-development-migration--2026-12-20)
+records the backup, replay and application verification.
+
 ### Tasks
 
 See the [task schema](../../apps/api/src/db/schema/tasks.ts),
@@ -316,7 +327,7 @@ Migration `0007` adds human-only project environments, variable metadata, encryp
 
 ### Future persistence
 
-New tables for agent credentials, AI retrieval and its derived data, and archives are future work.
+Tables for AI retrieval, its derived data and archives are future work.
 Each feature plan will define its own tables. The existing board and column
 tables provide the foundation for future management of multiple boards and
 custom columns.

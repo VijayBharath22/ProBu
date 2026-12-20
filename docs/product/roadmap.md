@@ -27,7 +27,8 @@ the project authorization boundary.
 | Work | Dependencies / important constraints | Completion evidence |
 |---|---|---|
 | Realtime and activity follow-up | Extend Plan 13’s project subscriptions and activity patterns as future modules gain persistence. | Each module verifies scoped updates, revocation, reconnect and attribution. |
-| First MCP integration and connected agents | Existing services and task operations; official MCP TS SDK, Streamable HTTP, separate scoped revocable agent identities, client compatibility and connection UI. Narrow context/task tools, claims, progress and blockers; no raw DB tools. | Actual Codex smoke test (Claude Code where available), agent update visible in UI, SDK/Inspector tests for revocation, isolation and concurrent claims. |
+| Remaining MCP client compatibility | Cursor IDE, the full Cursor CLI workflow against ProBu, and Antigravity discovery and tool execution remain pending. Keep Claude Code and Codex client-specific restart and revocation on the matrix. | Exercise actual tool calls, readback, restart recovery and revocation in each pending client. Record versions and results in [Plan 19](../../prompts/19-mcp-server-and-agent-integration.md). |
+| Hosted MCP compatibility | Tailscale Funnel header pass-through and latency, Render cold-start behavior against client timeouts, and the planned disposable Neon branch pooler matrix remain pending. Use isolated environments and synthetic data. | Record real client transport and restart evidence on the target hosts and claim/guard behavior on the isolated pooler. The Neon development pooler smoke passed. |
 
 Once this slice is secure, use ProBu to manage its own development. External coding agents need no separate ProBu generation/embedding provider to use ordinary MCP tools. Closed agent sessions do not automatically wake up. Deploy a secure slice early if useful; do not wait for every AI feature.
 
@@ -105,6 +106,8 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 
 - [x] [Encrypted Project Vault](../../prompts/18-encrypted-project-vault.md). Accepted Vault preview and implemented encrypted environments, human-only reveal/copy and history, dotenv import/export and recent authentication. Verified disposable PostgreSQL migration and protected restore, plus live desktop and mobile flows. Migration `0007` applied and verified on Neon development on 2026-12-19, with paired backup, restore drill and secret-hygiene scans. Accepted by the user on 2026-12-19. Live Google and GitHub reauthentication against the real providers and hosted deployment remain pending.
 
+- [x] [MCP server and external agent integration](../../prompts/19-mcp-server-and-agent-integration.md). Delivered 22 tools, project-scoped revocable credentials, the agent connection UI and actor attribution. The user accepted Plan 19 on 2026-12-20 after testing Claude Code project context, task creation and claims, document and Canvas creation and editing, shared Chat, and preservation of existing content. Migration `0008` and the Neon development pooler smoke passed. The pending client and hosted compatibility checks are listed under Next.
+
 Keep optional ideas in [Improvements](improvements.md).
 
 ## Key milestones
@@ -113,7 +116,7 @@ Keep optional ideas in [Improvements](improvements.md).
 |---|---|---|
 | Part 1 · Visual foundation | Dev shell, light tokens/gallery, representative fixture previews and Chat refinement verified. | Complete. Further mobile and visual refinements deferred. |
 | PostgreSQL database foundation | Verified Neon readiness and TLS, local migration workflow and shutdown. | Complete |
-| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | In progress. Human authentication, membership, and Tasks/realtime are complete. Plan 19 passed the local Claude Code and Codex workflow. Remote transport and hosted migration verification are pending. |
+| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | Complete. The user accepted Plan 19 after manual Claude Code testing. Local Codex, SDK and Inspector verification and the Neon development pooler smoke passed. Client and hosted compatibility follow-ups remain under Next. |
 | Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | In progress. Human Chat, Chat attachments and collaborative Documents are implemented and verified locally. Funnel deployment verification and remaining modules are pending. |
 | Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |
 | Distribution | Independent installation and recovery documented; public release only when ready. | Not started |

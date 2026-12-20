@@ -216,6 +216,23 @@ function AgentSettings({
           </div>
         ) : (
           <>
+            {(agent.expiresAt || agent.lastClientName) && (
+              <div className="agent-muted">
+                {agent.expiresAt && (
+                  <p>
+                    Access expires{" "}
+                    <time dateTime={agent.expiresAt}>
+                      {new Date(agent.expiresAt).toLocaleDateString(undefined, {
+                        dateStyle: "medium",
+                      })}
+                    </time>
+                  </p>
+                )}
+                {agent.lastClientName && (
+                  <p>Last client · {agent.lastClientName}</p>
+                )}
+              </div>
+            )}
             {agent.isRegistrar && (
               <form
                 className="agent-form"
