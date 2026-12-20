@@ -128,6 +128,7 @@ function Note({
       edge="cut"
       tilt={false}
       className="task-note"
+      data-priority={task.priority}
       data-done={task.complete ?? task.status === "done"}
     >
       <div className="task-note-head">
