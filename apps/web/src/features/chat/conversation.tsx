@@ -1,3 +1,4 @@
+import { useTappedMessage } from "./list-collapse";
 import { AgentBadge } from "../agents/agent-badge";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
@@ -582,6 +583,7 @@ export function Conversation(props: Props) {
   const { preview, c, root, target } = props;
   const id = c.id + "/" + (root ?? "");
   const list = useRef<HTMLDivElement>(null);
+  const onHistoryClick = useTappedMessage(list);
   const field = useRef<HTMLTextAreaElement>(null);
   const [quoteId, setQuoteId] = useState(preview.quotes.get(id));
   const quote = c.messages.find((m) => m.id === quoteId);
@@ -630,6 +632,7 @@ export function Conversation(props: Props) {
       <Paper tilt={false} stock="graph" className="chat-paper">
         <div
           className="chat-history"
+          onClick={onHistoryClick}
           ref={list}
           tabIndex={0}
           role="region"

@@ -1,3 +1,4 @@
+import { useTappedMessage } from "./list-collapse";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
@@ -64,6 +65,7 @@ export function LiveRoom({
   const [quoteId, setQuoteId] = useState(scratch.quotes.get(id));
   const field = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const onHistoryClick = useTappedMessage(list);
   const initialized = useRef("");
   const pinned = useRef(true);
   const anchor = useRef<{ id: string; offset: number } | undefined>(undefined);
@@ -378,6 +380,7 @@ export function LiveRoom({
       <Paper tilt={false} stock="graph" className="chat-paper">
         <div
           className="chat-history"
+          onClick={onHistoryClick}
           ref={list}
           tabIndex={0}
           role="region"

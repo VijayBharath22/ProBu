@@ -373,8 +373,6 @@ article:focus-within .chat-actions {
 @media (pointer: coarse), (max-width: 700px) {
   .chat-actions,
   .mine .chat-actions {
-    opacity: 1;
-    pointer-events: auto;
     top: auto;
     bottom: 0;
     left: auto;
@@ -387,7 +385,13 @@ article:focus-within .chat-actions {
     color: var(--info);
     font-weight: 600;
   }
-  .chat-history article:has(.chat-actions) {
+  /* Touch: actions appear only for the tapped (focused) message. */
+  article[data-tapped] .chat-actions,
+  .chat-actions:has([aria-expanded="true"]) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .chat-history article[data-tapped]:has(.chat-actions) {
     padding-bottom: 41px;
   }
   .chat-head {
@@ -1368,9 +1372,6 @@ a.chat-artifact:hover {
   }
   .chat-compose-foot > [data-slot="button"] {
     margin-left: 6px;
-  }
-  .chat-history article:has(.chat-actions) {
-    padding-bottom: 36px;
   }
   .chat-head[data-slot] {
     padding: 3px 6px;
