@@ -772,18 +772,7 @@
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   }
 
-  /* Balance the side-by-side columns: equal height, last block absorbs the slack,
-     and the activity log is capped so it cannot dwarf its neighbours. */
-  .overview-columns {
-    align-items: stretch;
-  }
-  .overview-column:not(:last-child) {
-    display: flex;
-    flex-direction: column;
-  }
-  .overview-column:not(:last-child) > :last-child {
-    flex: 1 1 auto;
-  }
+  /* Columns keep their natural height; the activity log is capped. */
   .overview-activity-log > li:nth-child(n + 6) {
     display: none;
   }
@@ -844,7 +833,7 @@
 
 @container (width < 34rem) {
   .overview-layout {
-    --overview-gap: var(--space-6);
+    --overview-gap: var(--space-4);
     padding-inline: var(--space-2);
   }
 
@@ -878,5 +867,16 @@
 
   .overview-message-preview {
     -webkit-line-clamp: 2;
+  }
+}
+
+/* Papers dropped on a desk: slight, alternating tilt instead of a rigid grid. */
+@container (width >= 34rem) {
+  .overview-column > .overview-panel:nth-of-type(odd),
+  .overview-column > .overview-task-sheet {
+    rotate: -0.35deg;
+  }
+  .overview-column > .overview-panel:nth-of-type(even) {
+    rotate: 0.3deg;
   }
 }
