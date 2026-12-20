@@ -68,6 +68,7 @@ export function LiveRoom({
   const onHistoryClick = useTappedMessage(list);
   const initialized = useRef("");
   const pinned = useRef(true);
+  const seenRows = useRef(0);
   const anchor = useRef<{ id: string; offset: number } | undefined>(undefined);
   const advanced = useRef(0n);
   const lastReadFailure = useRef(0);
@@ -218,6 +219,7 @@ export function LiveRoom({
   useLayoutEffect(() => {
     const el = list.current;
     if (!el) return;
+    const grew = seenRows.current > 0 && rows.length > seenRows.current;
     if (initialized.current !== location.key) {
       initialized.current = location.key;
       const hit = target
@@ -240,7 +242,12 @@ export function LiveRoom({
       if (node)
         el.scrollTop += node.getBoundingClientRect().top - current.offset;
       anchor.current = undefined;
-    } else if (pinned.current && latest) el.scrollTop = el.scrollHeight;
+    } else if (latest && !target && (pinned.current || grew)) {
+      // A new message always brings the view to the latest.
+      el.scrollTop = el.scrollHeight;
+      pinned.current = true;
+    }
+    seenRows.current = rows.length;
   }, [location.key, id, target, latest, currentSequence, rows.length, scratch]);
 
   useEffect(() => {
@@ -387,8 +394,10 @@ export function LiveRoom({
           aria-label="Message history"
           onScroll={(event) => {
             const el = event.currentTarget;
+            const wasPinned = pinned.current;
             pinned.current =
               el.scrollHeight - el.scrollTop - el.clientHeight < 20;
+            if (wasPinned !== pinned.current) redraw((n) => n + 1);
             if (pinned.current && latest) scratch.positions.delete(id);
             else scratch.positions.set(id, el.scrollTop);
             syncRead();
