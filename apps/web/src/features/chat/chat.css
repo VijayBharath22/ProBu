@@ -1439,3 +1439,20 @@ a.chat-artifact:hover {
     display: none;
   }
 }
+
+/* Tighter outer spacing so the conversation gets the room (desktop). */
+@media (width >= 48rem) {
+  .workspace-shell .workspace-content:has(.chat-grid) {
+    padding: 10px 10px 10px;
+  }
+  .chat-grid {
+    gap: 8px;
+  }
+  .chat-main {
+    gap: 8px;
+  }
+  .chat-nav {
+    padding-block: 14px 10px;
+    padding-inline-end: 10px;
+  }
+}
