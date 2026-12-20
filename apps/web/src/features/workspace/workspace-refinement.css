@@ -108,7 +108,7 @@
 }
 
 .workspace-shell .workspace-content {
-  padding: 22px clamp(16px, 2vw, 28px) 20px;
+  padding: 12px clamp(10px, 1vw, 14px) 12px;
 }
 
 .workspace-shell .workspace-content:focus-visible {
