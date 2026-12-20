@@ -26,7 +26,7 @@ import {
 import { ConnectionLine, edgeTypes } from "./edge";
 import { installDebugApi } from "./bench";
 import { useShortcuts, GRID } from "./keys";
-import { nodeTypes, type CNode } from "./nodes";
+import { nodeTypes, tableDisplayHeight, type CNode } from "./nodes";
 import {
   isEdge,
   isNode,
@@ -82,7 +82,7 @@ function useRfNodes(scene: Scene, selection: string[]): CNode[] {
                 type: el.kind,
                 position: { x: el.x, y: el.y },
                 width: el.w,
-                height: el.h,
+                height: el.kind === "table" ? tableDisplayHeight(el) : el.h,
                 data: { el },
                 parentId: el.parentId,
                 draggable: !el.locked,

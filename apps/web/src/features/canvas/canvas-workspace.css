@@ -1,0 +1,661 @@
+/* Immersive Canvas workspace: tab bar, explorer, notices, dialogs. */
+
+.canvas-workspace {
+  --canvas-bar-height: 44px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* ---- tab bar ---------------------------------------------------------- */
+
+.canvas-bar {
+  position: relative;
+  z-index: 25;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 4px;
+  min-block-size: var(--canvas-bar-height);
+  padding: 6px 8px 0 6px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--paper-alt) 70%, var(--paper)),
+    var(--paper-alt)
+  );
+  border-block-end: 1.5px solid color-mix(in srgb, var(--ink) 38%, transparent);
+}
+
+.canvas-bar-button {
+  align-self: center;
+  margin-block-end: 3px;
+  color: var(--ink);
+}
+
+.canvas-bar-button[data-active] {
+  background: color-mix(in srgb, var(--highlight) 60%, var(--paper));
+}
+
+.canvas-bar-nav svg {
+  color: var(--action);
+}
+
+.canvas-bar-divider {
+  align-self: center;
+  inline-size: 0;
+  block-size: 20px;
+  margin: 0 3px 3px;
+  border-inline-start: 1.5px dashed
+    color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.canvas-tabs {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  align-items: flex-end;
+}
+
+.canvas-tabs-nav {
+  min-inline-size: 0;
+  display: flex;
+}
+
+.canvas-tabs-list {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  list-style: none;
+  scrollbar-width: none;
+  scroll-padding-inline: 28px;
+}
+
+.canvas-tabs-list::-webkit-scrollbar {
+  display: none;
+}
+
+.canvas-tab-item {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.canvas-tab-loading {
+  inline-size: 110px;
+  block-size: 30px;
+  border-radius: 8px 8px 0 0;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.canvas-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  inline-size: clamp(96px, 16vw, 188px);
+  block-size: 31px;
+  padding: 0 12px;
+  border: 1.5px solid transparent;
+  border-block-end: none;
+  border-radius: 9px 11px 2px 2px / 11px 8px 0 0;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease,
+    transform 0.12s ease;
+}
+
+.canvas-tab-title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-tab-lock {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.canvas-tab:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.canvas-tab:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -3px;
+}
+
+.canvas-tab[aria-current="page"] {
+  z-index: 1;
+  margin-block-end: -1.5px;
+  block-size: 34px;
+  color: var(--ink);
+  background: var(--paper-card);
+  border-color: color-mix(in srgb, var(--ink) 52%, transparent);
+  box-shadow: 0 -2px 0 -1px
+    color-mix(in srgb, var(--highlight) 90%, var(--paper-card)) inset;
+}
+
+.canvas-tab[aria-current="page"] .canvas-tab-title {
+  padding-inline: 1px;
+  background: linear-gradient(
+    transparent 58%,
+    color-mix(in srgb, var(--highlight) 75%, transparent) 58% 92%,
+    transparent 92%
+  );
+}
+
+.canvas-tabs-arrow {
+  position: absolute;
+  inset-block: 0 3px;
+  z-index: 3;
+  display: grid;
+  inline-size: 26px;
+  place-items: center;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.canvas-tabs-arrow[data-side="start"] {
+  inset-inline-start: 0;
+  background: linear-gradient(to right, var(--paper-alt) 55%, transparent);
+}
+
+.canvas-tabs-arrow[data-side="end"] {
+  inset-inline-end: 0;
+  background: linear-gradient(to left, var(--paper-alt) 55%, transparent);
+}
+
+.canvas-tabs-arrow:hover {
+  color: var(--action);
+}
+
+.canvas-bar-actions {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  align-self: center;
+  margin-block-end: 3px;
+  min-inline-size: 0;
+}
+
+/* ---- save status chip ------------------------------------------------- */
+
+.canvas-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  color: var(--ink-muted);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.canvas-status-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.canvas-status[data-state="saving"] .canvas-status-dot {
+  background: var(--highlight);
+  box-shadow: 0 0 0 1.5px var(--ink-muted);
+  animation: canvas-pulse 1s ease-in-out infinite;
+}
+
+.canvas-status[data-state="conflict"],
+.canvas-status[data-state="retry"] {
+  color: var(--action);
+  font-weight: 700;
+}
+
+.canvas-status[data-state="conflict"] .canvas-status-dot,
+.canvas-status[data-state="retry"] .canvas-status-dot {
+  background: var(--action);
+}
+
+@keyframes canvas-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---- body ------------------------------------------------------------- */
+
+.canvas-body {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-block-size: 0;
+}
+
+.canvas-main {
+  position: relative;
+  isolation: isolate;
+  z-index: 0;
+  grid-column: 2;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.canvas-session {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.canvas-session .live-canvas-stage {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.canvas-stage-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.canvas-stage-note p {
+  max-inline-size: 36ch;
+  margin: 0;
+}
+
+/* ---- explorer --------------------------------------------------------- */
+
+.canvas-explorer {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  inline-size: 264px;
+  min-block-size: 0;
+  gap: 8px;
+  padding: 12px 10px;
+  border-radius: 0;
+  border-inline-end: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  background: var(--paper-card);
+}
+
+.canvas-explorer-scrim {
+  display: none;
+}
+
+.canvas-explorer-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-inline: 4px;
+}
+
+.canvas-explorer-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.canvas-explorer-count {
+  color: var(--ink-muted);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+
+.canvas-explorer-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  block-size: 34px;
+  border-block-end: 1.5px dashed color-mix(in srgb, var(--ink) 45%, transparent);
+  color: var(--ink-muted);
+}
+
+.canvas-explorer-search input {
+  flex: 1;
+  min-inline-size: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.canvas-explorer-search:focus-within {
+  border-block-end-style: solid;
+  border-block-end-color: var(--info);
+}
+
+.canvas-explorer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.canvas-explorer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 34px;
+  padding: 6px 9px;
+  border-radius: 4px;
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.canvas-explorer-row:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.canvas-explorer-row:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+
+.canvas-explorer-row[aria-current="page"] {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--highlight) 55%, var(--paper-card));
+}
+
+.canvas-explorer-title {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-explorer-empty {
+  margin: 8px 6px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+/* ---- notices ---------------------------------------------------------- */
+
+.canvas-notices {
+  position: absolute;
+  inset-block-start: 64px;
+  inset-inline: 12px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.canvas-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  max-inline-size: min(640px, 100%);
+  margin: 0;
+  padding: 8px 12px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 50%, transparent);
+  border-radius: 6px 9px 7px 10px / 9px 6px 10px 7px;
+  background: var(--paper-card);
+  box-shadow:
+    0 3px 0 -1px rgb(36 55 48 / 16%),
+    0 8px 18px rgb(36 55 48 / 16%);
+  font-size: 13.5px;
+  pointer-events: auto;
+}
+
+.canvas-notice[data-tone="warn"] {
+  background: color-mix(in srgb, var(--highlight) 38%, var(--paper-card));
+}
+
+.canvas-notice[data-tone="danger"] {
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+
+.canvas-notice-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* ---- options menu ----------------------------------------------------- */
+
+.canvas-options-label {
+  display: grid;
+  gap: 3px;
+  max-inline-size: 240px;
+  font-weight: 700;
+}
+
+.canvas-options-label > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-options-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.canvas-options-heading {
+  color: var(--ink-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.canvas-options-hint {
+  max-inline-size: 240px;
+  margin: 4px 8px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+/* ---- empty state ------------------------------------------------------ */
+
+.canvas-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    linear-gradient(
+        color-mix(in srgb, var(--ink) 7%, transparent) 1px,
+        transparent 1px
+      )
+      0 0 / 100% 28px,
+    var(--paper);
+}
+
+.canvas-empty-sheet {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-inline-size: 440px;
+  padding: 34px 32px 28px;
+  text-align: center;
+}
+
+.canvas-empty-sheet svg {
+  color: var(--action);
+}
+
+.canvas-empty-sheet h1 {
+  margin: 4px 0 0;
+  font-family: var(--font-hand, "Caveat Variable", cursive);
+  font-size: 40px;
+  line-height: 1;
+}
+
+.canvas-empty-sheet p {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ---- dialogs ---------------------------------------------------------- */
+
+[data-slot="dialog-overlay"]:has(.canvas-dialog) {
+  backdrop-filter: blur(3px);
+}
+
+.canvas-dialog[data-slot="dialog-content"] {
+  inline-size: min(440px, 92vw);
+}
+
+.canvas-field {
+  display: grid;
+  gap: 6px;
+  margin-block: 14px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.canvas-visibility {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 6px;
+}
+
+.canvas-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 40%, transparent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.canvas-choice:has([data-state="checked"]) {
+  border-style: solid;
+  background: color-mix(in srgb, var(--highlight) 32%, var(--paper-card));
+}
+
+.canvas-choice span {
+  display: grid;
+  gap: 2px;
+}
+
+.canvas-choice small {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+.canvas-dialog-error {
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* ---- narrow screens --------------------------------------------------- */
+
+@media (width < 48rem) {
+  .canvas-bar {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+
+  .canvas-tab {
+    inline-size: clamp(88px, 34vw, 150px);
+    padding-inline: 9px;
+  }
+
+  .canvas-status-text {
+    display: none;
+  }
+
+  .canvas-status[data-state="conflict"] .canvas-status-text,
+  .canvas-status[data-state="retry"] .canvas-status-text {
+    display: inline;
+    max-inline-size: 7ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .canvas-bar-button {
+    inline-size: 40px;
+    block-size: 40px;
+  }
+
+  .canvas-explorer {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: min(320px, 88%);
+    box-shadow: 8px 0 24px rgb(33 41 33 / 0.25);
+  }
+
+  .canvas-explorer-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    display: block;
+    border: 0;
+    background: rgb(33 41 33 / 0.3);
+  }
+
+  .canvas-explorer-row {
+    min-block-size: 44px;
+  }
+
+  .canvas-main {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-status[data-state="saving"] .canvas-status-dot {
+    animation: none;
+  }
+
+  .canvas-tab {
+    transition: none;
+  }
+}

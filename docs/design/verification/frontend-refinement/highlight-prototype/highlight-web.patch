@@ -1,0 +1,44 @@
+--- a/apps/web/src/features/documents/document-components.tsx
++++ b/apps/web/src/features/documents/document-components.tsx
+@@ -137,6 +137,7 @@
+     { action: "bold", label: "Bold", text: "B" },
+     { action: "italic", label: "Italic", text: "I" },
+     { action: "underline", label: "Underline", text: "U" },
++    { action: "highlight", label: "Highlight", text: "H" },
+     { action: "link", label: "Link", icon: "paperclip" },
+   ],
+   [
+--- a/apps/web/src/features/documents/live-document-editor.tsx
++++ b/apps/web/src/features/documents/live-document-editor.tsx
+@@ -107,6 +107,8 @@
+       return command.toggleUnderline().run();
+     case "strike":
+       return command.toggleStrike().run();
++    case "highlight":
++      return command.toggleHighlight().run();
+     case "list":
+       return command.toggleBulletList().run();
+     case "ordered":
+@@ -448,6 +450,7 @@
+           bold: ed.isActive("bold"),
+           italic: ed.isActive("italic"),
+           underline: ed.isActive("underline"),
++          highlight: ed.isActive("highlight"),
+           link: ed.isActive("link"),
+           list: ed.isActive("bulletList"),
+           checklist: ed.isActive("taskList"),
+--- a/apps/web/src/features/documents/documents.css
++++ b/apps/web/src/features/documents/documents.css
+@@ -245,6 +245,12 @@
+ .documents-toolbar [data-format="italic"] {
+   font-style: italic;
+ }
++.documents-rich-text mark {
++  background: var(--highlight);
++  color: inherit;
++  border-radius: 0.15em;
++  padding-inline: 0.1em;
++}
+ .documents-toolbar [data-format="underline"] {
+   text-decoration: underline;
+ }

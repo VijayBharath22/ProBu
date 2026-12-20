@@ -327,7 +327,7 @@ export function documentService(
         throw documentUnavailable();
       const initial =
         scope.actor.kind === "agent"
-          ? initialDocument(input.markdown ?? "")
+          ? initialDocument(input.markdown ?? "", input.title)
           : undefined;
       if (
         initial &&

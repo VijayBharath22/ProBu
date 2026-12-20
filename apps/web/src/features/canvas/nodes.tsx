@@ -48,6 +48,13 @@ export type CNode = Node<CData>;
 export const tableHeight = (n: number) =>
   TABLE_HEAD + Math.max(1, n) * TABLE_ROW + 8;
 
+/**
+ * Scenes written by agents estimate table height with a shorter row pitch than
+ * the editor draws. Show every row inside the box without rewriting the scene.
+ */
+export const tableDisplayHeight = (el: TableEl) =>
+  Math.max(el.h, tableHeight(el.columns.length));
+
 function Resizer({
   id,
   selected,
@@ -437,7 +444,11 @@ export const TableNode = memo(function TableNode({
   const el = data.el as TableEl;
   const editing = useCanvas((s) => s.editing);
   const snap = useSnapTarget(id);
-  const geom = useMemo(() => shapeGeom("rounded", el.w, el.h), [el.w, el.h]);
+  const height = tableDisplayHeight(el);
+  const geom = useMemo(
+    () => shapeGeom("rounded", el.w, height),
+    [el.w, height],
+  );
   const lines = useMemo<Seg[]>(() => {
     const out: Seg[] = [
       [
@@ -484,11 +495,11 @@ export const TableNode = memo(function TableNode({
     >
       <SketchShape
         id={id}
-        geomKey={`t:${el.w}x${el.h}:${el.columns.length}`}
+        geomKey={`t:${el.w}x${height}:${el.columns.length}`}
         fill={geom.fill}
         segs={() => [...geom.segs, ...lines]}
         w={el.w}
-        h={el.h}
+        h={height}
       />
       <div
         className="cpoc-table-head"
@@ -504,9 +515,13 @@ export const TableNode = memo(function TableNode({
           />
         ) : (
           <>
-            <span className="cpoc-table-name">{el.name}</span>
+            <span className="cpoc-table-name" title={el.name}>
+              {el.name}
+            </span>
             {el.schema ? (
-              <span className="cpoc-table-schema">{el.schema}</span>
+              <span className="cpoc-table-schema" title={el.schema}>
+                {el.schema}
+              </span>
             ) : null}
           </>
         )}
@@ -532,6 +547,7 @@ export const TableNode = memo(function TableNode({
             </button>
             <span
               className="cpoc-col-name"
+              title={c.name}
               onDoubleClick={() => setState({ editing: nameKey })}
             >
               {editing === nameKey ? (
@@ -551,6 +567,7 @@ export const TableNode = memo(function TableNode({
             </span>
             <span
               className="cpoc-col-type"
+              title={c.type}
               onDoubleClick={() => setState({ editing: typeKey })}
             >
               {editing === typeKey ? (

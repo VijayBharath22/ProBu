@@ -536,8 +536,22 @@ g.cpoc-edge-line-ink {
   padding: 0 12px;
   color: var(--t);
   font-size: calc(20px * var(--fscale));
+  overflow: hidden;
+}
+.cpoc-table-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cpoc-table-schema {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: calc(14px * var(--fscale));
   color: var(--c-label);
 }
@@ -580,8 +594,8 @@ g.cpoc-edge-line-ink {
   color: var(--r-compute-s);
 }
 .cpoc-col-name {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 2.5ch;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -590,6 +604,11 @@ g.cpoc-edge-line-ink {
   pointer-events: none;
 }
 .cpoc-col-type {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 52%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--c-label);
   font-size: calc(15px * var(--fscale));
   white-space: nowrap;

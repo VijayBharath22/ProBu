@@ -34,6 +34,7 @@ import {
   type TaskStatus,
 } from "./task-model";
 import {
+  AgentMark,
   StatusBadge,
   statusLabels,
   TaskAvatar,
@@ -663,22 +664,24 @@ export function TaskDetail({
                 <div>
                   <dt>Claim</dt>
                   <dd>
-                    <AgentBadge /> {task.activeClaim.name}
-                    <p className="task-help">
-                      Until{" "}
-                      {new Date(task.activeClaim.expiresAt).toLocaleString()}
-                    </p>
-                    {task.activeClaim.note && <p>{task.activeClaim.note}</p>}
-                    {release && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void release()}
-                      >
-                        Release claim
-                      </Button>
-                    )}
+                    <div className="task-claim">
+                      <AgentMark name={task.activeClaim.name} />
+                      <p className="task-help">
+                        Until{" "}
+                        {new Date(task.activeClaim.expiresAt).toLocaleString()}
+                      </p>
+                      {task.activeClaim.note && <p>{task.activeClaim.note}</p>}
+                      {release && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void release()}
+                        >
+                          Release claim
+                        </Button>
+                      )}
+                    </div>
                   </dd>
                 </div>
               )}

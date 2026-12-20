@@ -22,6 +22,7 @@ import { chatPath, labels } from "./chat-model";
 import { Face } from "./conversation";
 import { ConversationInfo } from "./conversation-info";
 import { ChatLoading } from "./project-chat";
+import { useKeyboardFit, useListCollapsed } from "./list-collapse";
 import { useChatRealtime } from "./use-chat-realtime";
 import "./chat.css";
 
@@ -39,6 +40,10 @@ type Panel = "nav" | "new" | "direct" | "search" | "info";
 
 export function LiveChat(props: ChatProps) {
   const { project, viewer } = props;
+  const fit = useKeyboardFit<HTMLDivElement>();
+  const [collapsed, toggleList] = useListCollapsed(
+    viewer.id + ":" + project.slug,
+  );
   const projectId = project.slug;
   const { conversationId, segment, messageId } = useParams();
   const navigate = useNavigate();
@@ -177,8 +182,19 @@ export function LiveChat(props: ChatProps) {
     </div>
   );
   return (
-    <div className="chat-grid">
-      <Paper tilt={false} rules="ruled" tape="top" className="chat-side">
+    <div
+      ref={fit}
+      className="chat-grid"
+      data-list={collapsed ? "collapsed" : "open"}
+    >
+      <Paper
+        tilt={false}
+        rules="ruled"
+        tape="top"
+        className="chat-side"
+        aria-hidden={collapsed || undefined}
+        inert={collapsed || undefined}
+      >
         {nav}
       </Paper>
       <div className="chat-main">
@@ -190,6 +206,23 @@ export function LiveChat(props: ChatProps) {
         >
           <button aria-label="Open conversations" onClick={() => show("nav")}>
             <Icon name="menu" />
+          </button>
+          <button
+            type="button"
+            className="chat-list-toggle"
+            aria-label={
+              collapsed ? "Show conversation list" : "Hide conversation list"
+            }
+            aria-expanded={!collapsed}
+            title={
+              collapsed ? "Show conversation list" : "Hide conversation list"
+            }
+            onClick={toggleList}
+          >
+            <Icon
+              name={collapsed ? "panel-left-open" : "panel-left-close"}
+              size={19}
+            />
           </button>
           {row && !restricted ? (
             <button

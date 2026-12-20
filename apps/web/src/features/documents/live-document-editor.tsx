@@ -56,6 +56,20 @@ type Props = {
   onRename: (title: string, version: number) => Promise<void>;
 };
 
+const normalizeTitle = (value: string) =>
+  value.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** The first block is a plain H1 that repeats the document title. */
+function repeatsTitle(editor: Editor, title: string) {
+  const first = editor.state.doc.firstChild;
+  return (
+    first?.type.name === "heading" &&
+    first.attrs.level === 1 &&
+    normalizeTitle(first.textContent) === normalizeTitle(title) &&
+    first.textContent.trim().length > 0
+  );
+}
+
 function person(member: Member): DocumentCollaborator {
   const tones = ["violet", "yellow", "mint"] as const;
   const color = [...member.id].reduce(
@@ -423,6 +437,7 @@ function ConnectedEditor({
     editor.setEditable(!blocked, false);
   }, [blocked, editor]);
 
+  const [removedDuplicate, setRemovedDuplicate] = useState(false);
   const [active, context] = useEditorState({
     editor,
     selector: ({ editor: ed }) =>
@@ -438,6 +453,7 @@ function ConnectedEditor({
           checklist: ed.isActive("taskList"),
           code: ed.isActive("codeBlock"),
           table: ed.isActive("table"),
+          duplicateTitle: repeatsTitle(ed, doc.title),
         },
         ed.isActive("table")
           ? "table"
@@ -618,6 +634,52 @@ function ConnectedEditor({
           <p role="status">Uploading attachment · {uploadProgress}%</p>
         )}
         {uploadError && <p role="alert">{uploadError}</p>}
+        {!blocked && (active.duplicateTitle || removedDuplicate) && (
+          <p className="documents-duplicate-note" role="status">
+            {active.duplicateTitle ? (
+              <>
+                <span>This note repeats its title as the first heading.</span>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    const first = editor.state.doc.firstChild;
+                    if (!first) return;
+                    editor
+                      .chain()
+                      .focus()
+                      .deleteRange({ from: 0, to: first.nodeSize })
+                      .run();
+                    setRemovedDuplicate(true);
+                  }}
+                >
+                  Remove duplicate
+                </Button>
+              </>
+            ) : (
+              <>
+                <span>Duplicate heading removed.</span>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    editor.chain().focus().undo().run();
+                    setRemovedDuplicate(false);
+                  }}
+                >
+                  Undo
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => setRemovedDuplicate(false)}
+                >
+                  Dismiss
+                </Button>
+              </>
+            )}
+          </p>
+        )}
         <DocumentFilesContext.Provider
           value={{
             projectId,

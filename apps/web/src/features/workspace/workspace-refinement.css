@@ -338,3 +338,48 @@
     color: LinkText;
   }
 }
+
+/* Immersive modules (Canvas): the page owns the viewport. The normal
+   navigation is a temporary overlay that slides in from the left edge. */
+.workspace-shell[data-immersive="true"] {
+  grid-template: "content" minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.workspace-shell[data-immersive="true"] .workspace-content {
+  padding: 0;
+  overflow: hidden;
+}
+
+.workspace-sidebar-overlay {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 60;
+  inline-size: var(--workspace-sidebar-width);
+  translate: -102% 0;
+  opacity: 0;
+  box-shadow:
+    6px 0 0 -2px rgb(33 41 33 / 0.1),
+    14px 0 28px rgb(33 41 33 / 0.18);
+  transition:
+    translate 0.2s cubic-bezier(0.22, 0.8, 0.3, 1),
+    opacity 0.15s ease;
+}
+
+.workspace-sidebar-overlay[data-open="true"] {
+  translate: 0 0;
+  opacity: 1;
+}
+
+.workspace-overlay-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgb(33 41 33 / 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-sidebar-overlay {
+    transition: none;
+  }
+}

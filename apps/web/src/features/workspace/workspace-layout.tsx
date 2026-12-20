@@ -1,6 +1,8 @@
 import {
   type ReactNode,
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -26,6 +28,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { projectPath, type WorkspaceModule } from "./workspace-model";
 import type { ProjectWorkspaceData } from "./workspace-model";
 import { deskBackground } from "@/lib/ink/textures";
+import { ImmersiveNavigationContext } from "./immersive-nav";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 import "./workspace.css";
 import "./workspace-refinement.css";
@@ -93,10 +96,100 @@ export function WorkspaceLayout({
   const focusAfterClose = useRef(false);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const desktopSidebar = useRef<HTMLElement>(null);
+  const overlay = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  // Immersive modules (Canvas) give the page the whole viewport. The normal
+  // navigation becomes a temporary overlay (desktop) or the drawer (mobile).
+  const immersive = module?.slug === "canvas" && !data.preview;
+  const [edgeOpen, setEdgeOpen] = useState(false);
+  const [pinnedLocation, setPinnedLocation] = useState<string | null>(null);
+  const pinned = immersive && pinnedLocation === key;
+  const overlayOpen = immersive && !mobile && (edgeOpen || pinned);
+
+  const openNavigation = useCallback(() => {
+    opener.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    if (isMobileViewport()) setDrawerLocation(key);
+    else setPinnedLocation(key);
+  }, [key]);
+  const immersiveNavigation = useMemo(
+    () => ({ available: immersive, open: openNavigation }),
+    [immersive, openNavigation],
+  );
 
   useEffect(() => {
     if (!mobile) setDrawerLocation(null);
   }, [mobile]);
+
+  useEffect(() => {
+    // Leaving immersive mode or changing page always resets the overlay.
+    setEdgeOpen(false);
+  }, [immersive, key]);
+
+  useEffect(() => {
+    if (!immersive || mobile) return;
+    // Reveal on the far-left edge for fine pointers only. Presses (drawing,
+    // dragging, selecting) and touch input never trigger it.
+    const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+    let pressed = false;
+    let show: number | undefined;
+    const down = () => (pressed = true);
+    const up = () => (pressed = false);
+    const move = (event: PointerEvent) => {
+      if (!fine.matches || event.pointerType !== "mouse") return;
+      const atEdge = event.clientX <= 4 && event.buttons === 0 && !pressed;
+      if (atEdge && show === undefined) {
+        show = window.setTimeout(() => {
+          show = undefined;
+          if (!pressed) setEdgeOpen(true);
+        }, 140);
+      } else if (!atEdge && show !== undefined) {
+        window.clearTimeout(show);
+        show = undefined;
+      }
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    window.addEventListener("pointermove", move, { passive: true });
+    return () => {
+      window.clearTimeout(show);
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+      window.removeEventListener("pointermove", move);
+    };
+  }, [immersive, mobile]);
+
+  useEffect(() => {
+    if (!pinned) return;
+    overlay.current?.querySelector<HTMLElement>("a, button")?.focus();
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setPinnedLocation(null);
+      setEdgeOpen(false);
+      opener.current?.focus();
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [pinned]);
+
+  const hideTimer = useRef<number | undefined>(undefined);
+  const hideOverlaySoon = () => {
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => {
+      const element = overlay.current;
+      // Keep it while a menu is open or focus is inside (keyboard use).
+      if (
+        element?.matches(":focus-within") ||
+        element?.querySelector('[aria-expanded="true"]')
+      )
+        return;
+      setEdgeOpen(false);
+    }, 260);
+  };
 
   useEffect(() => {
     if (drawerLocation !== null && drawerLocation !== key) {
@@ -118,109 +211,154 @@ export function WorkspaceLayout({
 
   return (
     <TooltipProvider delayDuration={250}>
-      <div
-        className="workspace-shell looseleaf-refinement"
-        data-rail={collapsed}
-        style={workspaceDesk}
-      >
-        <a href="#workspace-content" className="workspace-skip">
-          Skip to content
-        </a>
-        <Dialog
-          open={drawerOpen}
-          onOpenChange={(open) => {
-            if (open) focusAfterClose.current = false;
-            setDrawerLocation(open ? key : null);
-          }}
+      <ImmersiveNavigationContext.Provider value={immersiveNavigation}>
+        <div
+          className="workspace-shell looseleaf-refinement"
+          data-rail={collapsed}
+          data-immersive={immersive || undefined}
+          style={workspaceDesk}
         >
-          {mobile && (
-            <header className="workspace-mobile-bar">
-              <DialogTrigger asChild>
-                <Button
-                  ref={mobileTrigger}
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Open workspace navigation"
-                >
-                  <Icon name="menu" size={20} />
-                </Button>
-              </DialogTrigger>
-              <Link className="workspace-brand" to={projectPath(project)}>
-                <Icon name="book-open" size={22} />
-                <span>ProBu</span>
-              </Link>
-              {preview && (
-                <span className="workspace-caption workspace-preview">
-                  Dev preview
-                </span>
-              )}
-            </header>
-          )}
-          <DialogContent
-            className="workspace-drawer looseleaf-refinement"
-            edge="cut"
-            tilt={false}
-            aria-describedby={undefined}
-            onCloseAutoFocus={(event) => {
-              if (!mobile || focusAfterClose.current) {
-                event.preventDefault();
-                if (mobile) mainRef.current?.focus();
-                else desktopSidebar.current?.querySelector("button")?.focus();
-              } else if (mobileTrigger.current) {
-                event.preventDefault();
-                mobileTrigger.current.focus();
-              }
+          <a href="#workspace-content" className="workspace-skip">
+            Skip to content
+          </a>
+          <Dialog
+            open={drawerOpen}
+            onOpenChange={(open) => {
+              if (open) focusAfterClose.current = false;
+              setDrawerLocation(open ? key : null);
             }}
           >
-            <DialogTitle className="sr-only">Workspace navigation</DialogTitle>
-            <WorkspaceSidebar
-              data={data}
-              module={module}
-              accountAction={accountAction}
-              onCurrentLink={() => {
-                focusAfterClose.current = true;
-                setDrawerLocation(null);
+            {mobile && !immersive && (
+              <header className="workspace-mobile-bar">
+                <DialogTrigger asChild>
+                  <Button
+                    ref={mobileTrigger}
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Open workspace navigation"
+                  >
+                    <Icon name="menu" size={20} />
+                  </Button>
+                </DialogTrigger>
+                <Link className="workspace-brand" to={projectPath(project)}>
+                  <Icon name="book-open" size={22} />
+                  <span>ProBu</span>
+                </Link>
+                {preview && (
+                  <span className="workspace-caption workspace-preview">
+                    Dev preview
+                  </span>
+                )}
+              </header>
+            )}
+            <DialogContent
+              className="workspace-drawer looseleaf-refinement"
+              edge="cut"
+              tilt={false}
+              aria-describedby={undefined}
+              onCloseAutoFocus={(event) => {
+                if (immersive && opener.current?.isConnected) {
+                  event.preventDefault();
+                  opener.current.focus();
+                } else if (!mobile || focusAfterClose.current) {
+                  event.preventDefault();
+                  if (mobile) mainRef.current?.focus();
+                  else desktopSidebar.current?.querySelector("button")?.focus();
+                } else if (mobileTrigger.current) {
+                  event.preventDefault();
+                  mobileTrigger.current.focus();
+                }
               }}
-            />
-          </DialogContent>
-        </Dialog>
+            >
+              <DialogTitle className="sr-only">
+                Workspace navigation
+              </DialogTitle>
+              <WorkspaceSidebar
+                data={data}
+                module={module}
+                accountAction={accountAction}
+                onCurrentLink={() => {
+                  focusAfterClose.current = true;
+                  setDrawerLocation(null);
+                }}
+              />
+            </DialogContent>
+          </Dialog>
 
-        {!mobile && (
-          <Paper
-            as="aside"
-            className="workspace-sidebar"
-            edge="cut"
-            tilt={false}
-            shadow="none"
-            id="desktop-workspace-sidebar"
-            ref={desktopSidebar}
-          >
-            <WorkspaceSidebar
-              data={data}
-              module={module}
-              accountAction={accountAction}
-              collapsed={collapsed}
-              onToggle={() => setCollapsed((value) => !value)}
-            />
-          </Paper>
-        )}
-
-        <main
-          id="workspace-content"
-          className="workspace-content"
-          tabIndex={-1}
-          aria-busy={navigation.state === "loading" || undefined}
-          ref={mainRef}
-        >
-          {loadingChat ? (
-            previewLoading?.chat
-          ) : loadingTasks ? (
-            previewLoading?.tasks
-          ) : (
-            <Outlet context={{ ...data, navigationCollapsed: collapsed }} />
+          {!mobile && immersive && (
+            <>
+              {pinned && (
+                <div
+                  className="workspace-overlay-scrim"
+                  aria-hidden="true"
+                  onPointerDown={() => setPinnedLocation(null)}
+                />
+              )}
+              <Paper
+                as="aside"
+                className="workspace-sidebar workspace-sidebar-overlay"
+                data-open={overlayOpen}
+                edge="cut"
+                tilt={false}
+                shadow="none"
+                aria-label="Workspace navigation"
+                inert={!overlayOpen}
+                ref={overlay}
+                onPointerEnter={() => window.clearTimeout(hideTimer.current)}
+                onPointerLeave={() => {
+                  if (!pinned) hideOverlaySoon();
+                }}
+              >
+                <WorkspaceSidebar
+                  data={data}
+                  module={module}
+                  accountAction={accountAction}
+                  onCurrentLink={() => {
+                    setPinnedLocation(null);
+                    setEdgeOpen(false);
+                  }}
+                />
+              </Paper>
+            </>
           )}
-        </main>
-      </div>
+
+          {!mobile && !immersive && (
+            <Paper
+              as="aside"
+              className="workspace-sidebar"
+              edge="cut"
+              tilt={false}
+              shadow="none"
+              id="desktop-workspace-sidebar"
+              ref={desktopSidebar}
+            >
+              <WorkspaceSidebar
+                data={data}
+                module={module}
+                accountAction={accountAction}
+                collapsed={collapsed}
+                onToggle={() => setCollapsed((value) => !value)}
+              />
+            </Paper>
+          )}
+
+          <main
+            id="workspace-content"
+            className="workspace-content"
+            tabIndex={-1}
+            aria-busy={navigation.state === "loading" || undefined}
+            ref={mainRef}
+          >
+            {loadingChat ? (
+              previewLoading?.chat
+            ) : loadingTasks ? (
+              previewLoading?.tasks
+            ) : (
+              <Outlet context={{ ...data, navigationCollapsed: collapsed }} />
+            )}
+          </main>
+        </div>
+      </ImmersiveNavigationContext.Provider>
     </TooltipProvider>
   );
 }
