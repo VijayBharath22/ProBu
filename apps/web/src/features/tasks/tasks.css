@@ -1030,19 +1030,20 @@
   outline-offset: 2px;
 }
 
-/* Cards are little notes torn from a pad: pastel by priority, a strip of tape. */
+/* Cards are plain paper slips; colour carries one meaning: the tape is the
+   priority (red urgent, orange high, yellow medium, sage low). */
 .task-note {
-  --card-tint: var(--note-mint);
+  --card-tape: #b9cfc4;
   position: relative;
   overflow: visible;
-  background: color-mix(in srgb, var(--card-tint) 62%, var(--paper-card));
-  border: 1.5px solid color-mix(in srgb, var(--ink) 70%, transparent);
-  border-radius: 6px 14px 7px 12px / 12px 6px 13px 7px;
-  box-shadow: 2px 3px 0 color-mix(in srgb, var(--ink) 22%, transparent);
-  rotate: -0.5deg;
+  background: var(--paper-card);
+  border: 1.5px solid color-mix(in srgb, var(--ink) 62%, transparent);
+  border-radius: 6px 12px 7px 10px / 10px 6px 11px 7px;
+  box-shadow: 2px 3px 0 color-mix(in srgb, var(--ink) 16%, transparent);
+  rotate: -0.4deg;
 }
 .task-board-item:nth-child(even) .task-note {
-  rotate: 0.5deg;
+  rotate: 0.4deg;
 }
 .task-note::before {
   position: absolute;
@@ -1052,8 +1053,8 @@
   block-size: 13px;
   translate: -50% 0;
   rotate: -3deg;
-  background: color-mix(in srgb, #fff 55%, var(--note-yellow));
-  opacity: 0.85;
+  background: var(--card-tape);
+  opacity: 0.9;
   box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 18%, transparent);
   clip-path: polygon(
     0 12%,
@@ -1070,19 +1071,19 @@
   pointer-events: none;
 }
 .task-note[data-tone="urgent"] {
-  --card-tint: var(--note-peach);
+  --card-tape: #e0735c;
 }
 .task-note[data-tone="high"] {
-  --card-tint: var(--note-yellow);
+  --card-tape: #f0a870;
 }
 .task-note[data-tone="medium"] {
-  --card-tint: var(--note-blue);
+  --card-tape: #f2d36b;
 }
 .task-note[data-tone="low"] {
-  --card-tint: var(--note-mint);
+  --card-tape: #a9cdbd;
 }
 .task-note[data-done="true"] {
-  --card-tint: var(--paper-card);
+  --card-tape: #d9d3c2;
 }
 .task-note:hover {
   border-color: var(--ink);
