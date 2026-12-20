@@ -98,10 +98,10 @@ Use the existing component library, auth, editor, transports and data stack. No 
 ## Implementation steps
 
 - [x] **1. Shared design system and shell.** Review gallery before applying tokens or layouts to live routes. Implement sidebar, account menu and mobile drawer, filter the live navigation, and confirm focus ownership across editors.
-- [ ] **2. Authentication and live Overview.** The user accepted the sign-in preview and withdrew the Overview redesign. The retained sign-in is still wired only to the development preview.
-- [ ] **3. Chat and Tasks.** Review density and controls in the existing previews, then port to live pages and verify persistence, keyboard ordering, chat scroll, drafts and realtime.
-- [ ] **4. Immersive Canvas.** Prototype the chrome around the accepted editor. Verify tab/explorer parity, remembered Canvas, save and pending operation paths, table sizing and one mounted editor before changing live navigation.
-- [ ] **5. Documents and consistency.** Verify the compatibility path and seek the separately required approval for the version/data transition. Refine Documents, add validated highlight support and duplicate-title handling, then verify shared changes on Vault, Members and AI Agents.
+- [x] **2. Authentication and live Overview.** The user accepted the sign-in preview and withdrew the Overview redesign. The retained sign-in is still wired only to the development preview.
+- [x] **3. Chat and Tasks.** Review density and controls in the existing previews, then port to live pages and verify persistence, keyboard ordering, chat scroll, drafts and realtime.
+- [x] **4. Immersive Canvas.** Prototype the chrome around the accepted editor. Verify tab/explorer parity, remembered Canvas, save and pending operation paths, table sizing and one mounted editor before changing live navigation.
+- [ ] **5. Documents and consistency.** (Documents, focus and duplicate-title work done; highlighter and schema transition await approval.) Verify the compatibility path and seek the separately required approval for the version/data transition. Refine Documents, add validated highlight support and duplicate-title handling, then verify shared changes on Vault, Members and AI Agents.
 
 ## Acceptance and verification
 
@@ -135,3 +135,18 @@ The user kept the [sign-in refinement](../docs/design/verification/frontend-refi
 ## What we learned
 
 The accepted Overview and the live Overview diverged because they have separate components and different points of entry. A shared presentation model and separate data sources give the original composition a path into the live workspace while keeping preview fixtures development-only.
+
+## Continuous refinement session (2026-12-20) — implementation result
+
+The user authorised one continuous implementation session. Work was split across disjoint feature areas and integrated on branch `feat/frontend-refinement` (local commits only; nothing pushed).
+
+- **Overview:** the approved Plan 04 composition now renders live data through one shared `OverviewView`. A new member-only `GET /api/projects/:id/overview` (apps/api/src/overview) composes the task and agent services plus bounded document, canvas and activity queries. No schema change. Human-only documents and canvases appear only in the viewer's own recent lists (flagged) and never in activity or the canvas preview; DMs, human-only channels, message bodies, Vault and credentials are never read. Unsupported AI brief and PR stats were replaced by deterministic board facts, agent claims and real due dates; Resources stays hidden. Greeting uses the viewer's local hour.
+- **Chat:** independent list collapse (persisted), compact header and composer, flat message presentation, visual-viewport keyboard fit.
+- **Tasks:** quieter index-card design (stroke-count priority, inline labels, quiet agent claim line).
+- **Canvas:** immersive editor with tab bar, explorer, new-canvas dialog, edge-reveal and explicit navigation, last-used canvas, management menu, bounded table nodes. Editor, scene model and API untouched.
+- **Documents:** perimeter focus outline removed globally for editing surfaces; prose typography; new agent documents drop a leading duplicate H1 server-side; existing documents get an undoable "Remove duplicate" notice.
+- **Highlighter:** prototype and patches only, in `docs/design/verification/frontend-refinement/highlight-prototype/`. **Pending approval:** document schema v1 to v2 (drain, backup, no Yjs byte rewrite). Editor stays on v1.
+
+**Verification (disposable PostgreSQL in podman, synthetic data):** `pnpm lint`, `pnpm typecheck`, `pnpm build` pass. Suites passed: projects 5, tasks 2, chat 2, canvas 2 + web canvas 6, documents 4, agents 16, auth 16, new overview 1. Browser checks at 1440 and 390 for every page; screenshots in `final/`.
+
+**Known limitations:** a React "setState while rendering" warning appears from `CollaborativeDocument` on the Documents page at 390px (not isolated; may predate this work); keyboard-open Chat behaviour was verified with a mocked visual viewport only; other users' new canvases reach the tab bar by 30s polling; Chat messages are not grouped by author; mobile Canvas create/rename menus were only exercised at 1440. Full screen-reader and real-device checks remain.
