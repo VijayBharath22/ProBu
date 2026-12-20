@@ -1,4 +1,3 @@
-import { AgentBadge } from "../agents/agent-badge";
 import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
@@ -29,6 +28,7 @@ import {
   type TaskStatus,
 } from "./task-model";
 import {
+  AgentMark,
   StatusBadge,
   statusIcons,
   statusLabels,
@@ -128,6 +128,7 @@ function Note({
       edge="cut"
       tilt={false}
       className="task-note"
+      data-tone={task.priority}
       data-done={task.complete ?? task.status === "done"}
     >
       <div className="task-note-head">
@@ -142,12 +143,6 @@ function Note({
           </Link>
         ) : (
           task.title
-        )}
-        {(task.reporterKind === "agent" || task.updaterKind === "agent") && (
-          <>
-            {" "}
-            <AgentBadge />
-          </>
         )}
       </h3>
       <TaskLabels labels={task.labels} />
@@ -169,10 +164,10 @@ function Note({
             </span>
           )}
           {task.blocked && (
-            <Badge tone="peach">
-              <Icon name="ban" />
+            <span className="task-blocked">
+              <Icon name="ban" size={13} />
               Blocked
-            </Badge>
+            </span>
           )}
           {task.resources.length > 0 && !task.subtasks.length && (
             <span>
@@ -184,6 +179,27 @@ function Note({
         </div>
         <TaskAvatar data={data} id={task.assignee} />
       </div>
+      {(task.activeClaim ||
+        task.reporterKind === "agent" ||
+        task.updaterKind === "agent") && (
+        <p className="task-note-agent">
+          <AgentMark
+            name={
+              task.activeClaim?.name ??
+              (task.reporterKind === "agent"
+                ? task.reporterName
+                : task.updaterName)
+            }
+            label={
+              task.activeClaim
+                ? "Claimed by AI agent"
+                : task.reporterKind === "agent"
+                  ? "Created by AI agent"
+                  : "Updated by AI agent"
+            }
+          />
+        </p>
+      )}
     </Paper>
   );
 }
@@ -470,14 +486,22 @@ export function TaskList({ tasks, data, href, move }: ViewProps) {
             <div>
               <span className="task-key">{task.key ?? task.id}</span>
               <Link to={href(task.id)}>{task.title}</Link>
-              {(task.reporterKind === "agent" ||
-                task.updaterKind === "agent") && <AgentBadge />}
+              {(task.activeClaim ||
+                task.reporterKind === "agent" ||
+                task.updaterKind === "agent") && (
+                <AgentMark name={task.activeClaim?.name} />
+              )}
               <TaskLabels labels={task.labels} />
             </div>
             <div className="task-list-meta">
               <StatusBadge status={task.status} />
-              {task.blocked && <Badge tone="peach">Blocked</Badge>}
-              <TaskPriority priority={task.priority} />
+              {task.blocked && (
+                <span className="task-blocked">
+                  <Icon name="ban" size={13} />
+                  Blocked
+                </span>
+              )}
+              <TaskPriority priority={task.priority} showLabel />
               <TaskDue task={task} data={data} />
               <TaskAvatar data={data} id={task.assignee} named />
             </div>

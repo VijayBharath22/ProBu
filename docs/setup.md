@@ -405,3 +405,7 @@ ProBu. Keep the test activity in a dedicated ProBu project.
 See [Tailscale Funnel requirements](https://tailscale.com/docs/features/tailscale-funnel),
 [Google OAuth client configuration](https://support.google.com/cloud/answer/15549257),
 and [Google audience settings](https://support.google.com/cloud/answer/15549945).
+
+### Overview test
+
+Create a disposable loopback database named `probu_overview_test`, apply the migrations, set `PROBU_OVERVIEW_TEST_DATABASE_URL` to it and run `pnpm test:overview`.

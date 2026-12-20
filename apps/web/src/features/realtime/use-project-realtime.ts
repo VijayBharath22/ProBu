@@ -5,6 +5,7 @@ import { io, type Socket } from "socket.io-client";
 import { projectKey, projectListKey, sessionInvalid } from "../projects/api";
 import { chatOverviewKey } from "../chat/api";
 import { taskQueryKey } from "../tasks/api";
+import { overviewKey } from "../overview/overview-api";
 
 export const ProjectSocketContext = createContext<Socket | null>(null);
 
@@ -60,6 +61,10 @@ export function useProjectRealtime(projectId: string, authorized: boolean) {
     socket.on("project:changed", (value: unknown) => {
       const parsed = projectInvalidationSchema.safeParse(value);
       if (!parsed.success || parsed.data.projectId !== projectId) return;
+      void query.invalidateQueries(
+        { queryKey: overviewKey(projectId) },
+        { cancelRefetch: false },
+      );
       if (parsed.data.domain === "chat") {
         void query.invalidateQueries(
           { queryKey: chatOverviewKey(projectId) },

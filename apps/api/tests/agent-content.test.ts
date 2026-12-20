@@ -175,3 +175,37 @@ it("lays out a large affected graph deterministically and keeps manually arrange
   ).scene;
   expect(next.elements.manual).not.toMatchObject({ x: 1001, y: 300 });
 });
+
+it("drops only a leading plain H1 that repeats the new document's title", () => {
+  const blocks = (source: string, title: string) => {
+    const document = new Y.Doc();
+    try {
+      Y.applyUpdate(document, initialDocument(source, title));
+      return readDocumentBlocks(document, 0, 20).blocks.map(
+        ({ type, markdown }) => [type, markdown],
+      );
+    } finally {
+      document.destroy();
+    }
+  };
+  expect(blocks("# Sync notes\n\nBody text", "  sync   NOTES ")).toEqual([
+    ["paragraph", "Body text"],
+  ]);
+  expect(blocks("Sync notes\n===\n\nBody", "Sync notes")).toEqual([
+    ["paragraph", "Body"],
+  ]);
+  // Different heading, deeper heading, formatted heading and later repeats stay.
+  expect(blocks("# Other\n\nBody", "Sync notes")[0]).toEqual([
+    "heading",
+    "# Other",
+  ]);
+  expect(blocks("## Sync notes\n\nBody", "Sync notes")[0]![0]).toBe("heading");
+  expect(blocks("# **Sync notes**\n\nBody", "Sync notes")[0]![0]).toBe(
+    "heading",
+  );
+  expect(
+    blocks("Intro\n\n# Sync notes", "Sync notes").map(([type]) => type),
+  ).toEqual(["paragraph", "heading"]);
+  // Direct calls without a title (existing callers) keep the content intact.
+  expect(blocks("# Sync notes", "")[0]![0]).toBe("heading");
+});

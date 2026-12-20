@@ -1,0 +1,53 @@
+import * as Y from "yjs";
+import { getSchema } from "@tiptap/core";
+import { MarkdownManager } from "@tiptap/markdown";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
+import { toggleMark } from "@tiptap/pm/commands";
+import { prosemirrorJSONToYXmlFragment, yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap";
+import { documentExtensions, documentFileNode } from "./new/src/index.ts";
+import * as oldMd from "@probu/document-schema/markdown";
+import { extractDocument } from "/home/vijay/Projects/ProBu/apps/api/src/documents/projection.ts";
+import { readDocumentBlocks } from "/home/vijay/Projects/ProBu/apps/api/src/documents/agent-blocks.ts";
+
+const ext = [...documentExtensions(), documentFileNode("image"), documentFileNode("documentAttachment")];
+const schema = getSchema(ext);
+const md = new MarkdownManager({ extensions: ext, markedOptions: { gfm: true } });
+const log = (k: string, v: unknown) => console.log(`${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
+
+const source = "Ship ==the offline sync== by **Friday ==no matter what==**.\n\nA lone == sign, a == b, and 1 === 2 stay literal.\n\n`==code==` stays code.";
+const json = md.parse(source);
+const marks = (n: any): string[] => [...(n.marks ?? []).map((m: any) => m.type), ...(n.content ?? []).flatMap(marks)];
+log("1 parse: highlight marks found", marks(json).filter((m) => m === "highlight").length);
+const out = md.serialize(json);
+log("1 serialize", out);
+log("1 markdown round-trip stable", md.serialize(md.parse(out)) === out);
+
+// 2 Yjs round trip
+const a = new Y.Doc();
+prosemirrorJSONToYXmlFragment(schema, schema.nodeFromJSON(json).toJSON(), a.getXmlFragment("body"));
+const snap = Y.encodeStateAsUpdate(a);
+const b = new Y.Doc(); Y.applyUpdate(b, snap);
+const back = yXmlFragmentToProseMirrorRootNode(b.getXmlFragment("body"), schema);
+log("2 yjs round trip equal", md.serialize(back.toJSON()) === out);
+log("2 delta attrs", b.getXmlFragment("body").toArray()[0] && (b.getXmlFragment("body").toArray()[0] as Y.XmlElement).toArray().map((t: any) => t.toDelta?.()));
+
+// 3 server projection (unchanged code)
+log("3 server projection text", extractDocument(snap).text);
+
+// 4 old schema reading new snapshot
+try { const r = yXmlFragmentToProseMirrorRootNode(b.getXmlFragment("body"), oldMd.schema); r.check(); log("4a old schema reads new doc", "OK: " + oldMd.markdown.serialize(r.toJSON()).slice(0, 80)); }
+catch (e: any) { log("4a old schema reads new doc THROWS", e.message.slice(0, 160)); }
+try { const blocks = readDocumentBlocks(b, 0, 10).blocks; log("4b old agent-blocks read", blocks.map((x: any) => [x.type, x.supported, x.markdown.slice(0, 40)])); }
+catch (e: any) { log("4b old agent-blocks read THROWS", e.message.slice(0, 160)); }
+log("4c old markdown.parse(\"a ==b== c\")", oldMd.markdown.parse("a ==b== c").content);
+
+// 5 toggle semantics (what the toolbar button / Mod-Shift-H does)
+const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "plain " }, { type: "text", text: "marked", marks: [{ type: "highlight" }] }, { type: "text", text: " plain" }] }] });
+const hl = schema.marks.highlight!;
+let state = EditorState.create({ doc, schema });
+const run = (from: number, to: number) => { state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to))); toggleMark(hl)(state, (tr) => (state = state.apply(tr))); return md.serialize(state.doc.toJSON()); };
+log("5 apply on 'plain'", run(1, 6));
+log("5 toggle again removes", run(1, 6));
+log("5 partially marked range -> applies to all", run(1, 19));
+log("5 fully marked range -> removes", run(1, 19));
+log("5 attribute-free (no attrs on mark)", Object.keys(hl.spec.attrs ?? {}).length === 0);

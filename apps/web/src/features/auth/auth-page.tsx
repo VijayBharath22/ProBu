@@ -1,6 +1,6 @@
 import googleLogo from "./assets/google.png";
 import githubLogo from "./assets/github.svg";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
@@ -100,6 +100,7 @@ export function AuthPage({
   initial,
   preview = false,
   previewBusy = false,
+  illustration,
   emailEnabled,
   googleOnly,
   publicDemo,
@@ -112,6 +113,7 @@ export function AuthPage({
   initial?: Outcome;
   preview?: boolean;
   previewBusy?: boolean;
+  illustration?: ReactNode;
   emailEnabled: boolean;
   googleOnly?: boolean;
   publicDemo?: boolean;
@@ -147,7 +149,7 @@ export function AuthPage({
   const busy = isSubmitting || previewBusy || socialBusy;
   const [note, title, description, action, pending] = pages[mode];
   return (
-    <AuthLayout>
+    <AuthLayout illustration={illustration}>
       <em>{note}</em>
       <h1>{title}</h1>
       <p>
@@ -280,7 +282,10 @@ export function AuthPage({
       )}
       <footer>
         {login ? "New to ProBu? " : signup ? "Already have an account? " : ""}
-        <Link to={login ? "../sign-up" : "../sign-in"}>
+        <Link
+          className={login && illustration ? "auth-account-link" : undefined}
+          to={login ? "../sign-up" : "../sign-in"}
+        >
           {login
             ? "Create an account →"
             : signup

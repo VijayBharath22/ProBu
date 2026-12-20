@@ -1,5 +1,6 @@
 import { AgentGallery } from "../agents/agent-gallery";
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarGroup } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -452,6 +453,9 @@ export default function Gallery() {
               </div>
             </div>
             <nav aria-label="Gallery sections">
+              <Link to="/dev/design-system/refinement">
+                Looseleaf refinement
+              </Link>
               <a href="#foundations">Foundations</a>
               <a href="#components">Components</a>
               <a href="#paper">Paper & patterns</a>

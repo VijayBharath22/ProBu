@@ -27,7 +27,7 @@ export async function highlightCode(code: string, language: string) {
   const name = aliases[language] ?? language;
   if (!Object.hasOwn(languages, name)) return;
   const engine = await (highlighter ??= createHighlighterCore({
-    themes: [import("shiki/themes/github-light.mjs")],
+    themes: [import("shiki/themes/github-dark.mjs")],
     langs: [],
     engine: createOnigurumaEngine(import("shiki/wasm")),
   }));
@@ -42,5 +42,5 @@ export async function highlightCode(code: string, language: string) {
     loaded.set(name, grammar);
   }
   await grammar;
-  return engine.codeToTokensBase(code, { lang: name, theme: "github-light" });
+  return engine.codeToTokensBase(code, { lang: name, theme: "github-dark" });
 }

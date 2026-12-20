@@ -139,15 +139,22 @@ export function TaskWorkspace({
       return false;
     }
   }
-  const [editor, setEditor] = useState<{
+  const [localEditor, setEditor] = useState<{
     status: TaskStatus;
     task?: Task;
     path: string;
   }>();
+  const fromOverview = !taskId && query.get("new") === "1";
+  const editor =
+    localEditor ??
+    (fromOverview
+      ? { status: "to do" as const, path: location.pathname }
+      : undefined);
   const [filterOpen, setFilterOpen] = useState(false);
   const [created, setCreated] = useState<string>();
   const trigger = useRef<HTMLElement | null>(null);
   const search = useRef<HTMLInputElement>(null);
+  const newTaskButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (taskId) return;
@@ -196,6 +203,10 @@ export function TaskWorkspace({
       preventScrollReset: true,
       flushSync: true,
     });
+  };
+  const closeEditor = () => {
+    setEditor(undefined);
+    if (fromOverview) setControl("new", "");
   };
   const task = tasks.find(({ id }) => id === taskId);
   const list = query.get("view") === "list";
@@ -366,6 +377,7 @@ export function TaskWorkspace({
                 />
               </div>
               <Button
+                ref={newTaskButton}
                 size="sm"
                 onClick={(event) => open("to do", event.currentTarget)}
               >
@@ -483,8 +495,10 @@ export function TaskWorkspace({
           task={editor.task}
           status={editor.status}
           data={source}
-          close={() => setEditor(undefined)}
-          restoreFocus={() => trigger.current?.focus()}
+          close={closeEditor}
+          restoreFocus={() =>
+            (trigger.current ?? newTaskButton.current)?.focus()
+          }
           save={async (fields) => {
             if (editor.task) {
               const initial = editor.task;
@@ -520,7 +534,7 @@ export function TaskWorkspace({
                 throw error;
               }
             } else setCreated(await commit({ type: "create", fields }));
-            setEditor(undefined);
+            closeEditor();
           }}
         />
       )}

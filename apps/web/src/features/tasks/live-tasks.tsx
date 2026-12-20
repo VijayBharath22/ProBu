@@ -6,6 +6,7 @@ import {
   type TaskBoardData,
   type TaskCard,
 } from "@probu/contracts";
+import { overviewKey } from "../overview/overview-api";
 import { projectApi, projectError, projectKey } from "../projects/api";
 import type { ProjectWorkspaceData } from "../workspace/workspace-model";
 import { liveTaskApi, taskError, taskQueryKey } from "./api";
@@ -150,7 +151,10 @@ export function LiveTasks() {
       retry.current = undefined;
       if (change.type === "remove")
         void navigate(taskPath(project), { replace: true });
-      await query.invalidateQueries({ queryKey: prefix });
+      await Promise.all([
+        query.invalidateQueries({ queryKey: prefix }),
+        query.invalidateQueries({ queryKey: overviewKey(id) }),
+      ]);
       return result.id;
     } catch (error) {
       const code = projectError(error);

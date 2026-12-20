@@ -20,6 +20,7 @@ import { chatPath, labels, searchMessages, type Channel } from "./chat-model";
 import type { ChatPreview } from "./chat-preview";
 import { Conversation, Face } from "./conversation";
 import { ConversationInfo } from "./conversation-info";
+import { useKeyboardFit, useListCollapsed } from "./list-collapse";
 import "./chat.css";
 
 export function ChatLoading() {
@@ -53,6 +54,8 @@ function Chat({ preview }: { preview: ChatPreview }) {
     (item) => item.id === (conversationId ?? data.start),
   );
   const hit = c?.messages.find((m) => m.id === messageId);
+  const fit = useKeyboardFit<HTMLDivElement>();
+  const [collapsed, toggleList] = useListCollapsed("preview:" + project.slug);
   const [panel, setPanel] = useState<"nav" | "new" | "search" | "info" | null>(
     null,
   );
@@ -129,8 +132,19 @@ function Chat({ preview }: { preview: ChatPreview }) {
     </div>
   );
   return (
-    <div className="chat-grid">
-      <Paper tilt={false} rules="ruled" tape="top" className="chat-side">
+    <div
+      ref={fit}
+      className="chat-grid"
+      data-list={collapsed ? "collapsed" : "open"}
+    >
+      <Paper
+        tilt={false}
+        rules="ruled"
+        tape="top"
+        className="chat-side"
+        aria-hidden={collapsed || undefined}
+        inert={collapsed || undefined}
+      >
         {nav}
       </Paper>
       <div className="chat-main">
@@ -142,6 +156,23 @@ function Chat({ preview }: { preview: ChatPreview }) {
         >
           <button aria-label="Open conversations" onClick={() => show("nav")}>
             <Icon name="menu" />
+          </button>
+          <button
+            type="button"
+            className="chat-list-toggle"
+            aria-label={
+              collapsed ? "Show conversation list" : "Hide conversation list"
+            }
+            aria-expanded={!collapsed}
+            title={
+              collapsed ? "Show conversation list" : "Hide conversation list"
+            }
+            onClick={toggleList}
+          >
+            <Icon
+              name={collapsed ? "panel-left-open" : "panel-left-close"}
+              size={19}
+            />
           </button>
           <button
             className="chat-info-trigger"

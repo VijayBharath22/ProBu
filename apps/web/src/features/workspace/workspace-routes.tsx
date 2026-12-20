@@ -16,6 +16,9 @@ import type { OverviewSource } from "../overview/overview-model";
 import { ProjectTasks, TasksError, TasksLoading } from "../tasks/project-tasks";
 import { createTaskPreview } from "../tasks/task-preview";
 import type { TaskSource } from "../tasks/task-model";
+import { useState } from "react";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Icon } from "@/components/ui/icon";
 import { WorkspaceLayout } from "./workspace-layout";
 import {
   projectPath,
@@ -99,12 +102,37 @@ function EntryNotice({
   );
 }
 
+function PreviewLogout() {
+  const [selected, setSelected] = useState(false);
+
+  return (
+    <>
+      <DropdownMenuItem
+        variant="destructive"
+        onSelect={(event) => {
+          event.preventDefault();
+          setSelected(true);
+        }}
+      >
+        <Icon name="log-out" />
+        Log out
+      </DropdownMenuItem>
+      {selected && (
+        <p className="workspace-account-feedback" role="status">
+          The preview has no active session.
+        </p>
+      )}
+    </>
+  );
+}
+
 function ProjectRoute() {
   const data = useLoaderData() as ProjectWorkspaceData | null;
 
   return data ? (
     <WorkspaceLayout
       data={data}
+      accountAction={<PreviewLogout />}
       previewLoading={{ chat: <ChatLoading />, tasks: <TasksLoading /> }}
     />
   ) : (

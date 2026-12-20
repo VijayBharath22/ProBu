@@ -1,3 +1,4 @@
+import { useTappedMessage } from "./list-collapse";
 import { AgentBadge } from "../agents/agent-badge";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
@@ -157,6 +158,12 @@ export function Composer({
       el.setSelectionRange(caret, caret + selected.length),
     );
   }
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 168) + "px";
+  }, [body]);
   function submit() {
     const current = field.current?.value ?? body;
     if (!canSend || !send(current)) return;
@@ -187,20 +194,6 @@ export function Composer({
           </button>
         </div>
       )}
-      <div className="chat-line chat-format">
-        {formats.map(([name, start, end, label]) => (
-          <button
-            key={name}
-            type="button"
-            aria-label={label}
-            title={label}
-            onClick={() => insert(start, end, true)}
-          >
-            {name}
-          </button>
-        ))}
-        <small>Shift + Enter for new line</small>
-      </div>
       <textarea
         ref={field}
         rows={1}
@@ -286,6 +279,20 @@ export function Composer({
         </div>
       )}
       <div className="chat-line chat-compose-foot">
+        <div className="chat-format" role="group" aria-label="Formatting">
+          {formats.map(([name, start, end, label]) => (
+            <button
+              key={name}
+              type="button"
+              aria-label={label}
+              title={label}
+              onClick={() => insert(start, end, true)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <span className="chat-tool-sep" aria-hidden />
         <EmojiPickerDialog
           open={picker}
           setOpen={setPicker}
@@ -345,6 +352,7 @@ export function Composer({
             <span>Uploads unavailable</span>
           </>
         )}
+        <small className="chat-hint">Shift + Enter for new line</small>
         <Button size="sm" disabled={!canSend} onClick={submit}>
           Send <span aria-hidden>➤</span>
         </Button>
@@ -575,6 +583,7 @@ export function Conversation(props: Props) {
   const { preview, c, root, target } = props;
   const id = c.id + "/" + (root ?? "");
   const list = useRef<HTMLDivElement>(null);
+  const onHistoryClick = useTappedMessage(list);
   const field = useRef<HTMLTextAreaElement>(null);
   const [quoteId, setQuoteId] = useState(preview.quotes.get(id));
   const quote = c.messages.find((m) => m.id === quoteId);
@@ -623,6 +632,7 @@ export function Conversation(props: Props) {
       <Paper tilt={false} stock="graph" className="chat-paper">
         <div
           className="chat-history"
+          onClick={onHistoryClick}
           ref={list}
           tabIndex={0}
           role="region"

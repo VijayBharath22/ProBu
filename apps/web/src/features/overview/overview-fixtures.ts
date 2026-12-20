@@ -1,9 +1,60 @@
-import type { OverviewData, OverviewSource } from "./overview-model";
+import type { WorkspaceModule } from "../workspace/workspace-model";
+import type { OverviewMember } from "./overview-model";
+
+type OverviewModule = Exclude<WorkspaceModule["slug"], "overview">;
+
+type OverviewTask = {
+  id: string;
+  title: string;
+  status: "done" | "in progress" | "to do";
+  due?: string;
+};
+
+type OverviewFixture = {
+  date: string;
+  target: { date: string; label: string };
+  totals: {
+    completed: number;
+    planned: number;
+    completedThisWeek: number;
+    merged: number;
+  };
+  pulse: { shipped: string; inFlight: string; blocker: string; next: string };
+  tasks: readonly OverviewTask[];
+  members: readonly OverviewMember[];
+  activity: readonly {
+    id: string;
+    actor: OverviewMember["id"];
+    action: string;
+    subject: string;
+    module?: OverviewModule;
+    detail?: string;
+    time: string;
+  }[];
+  conversations: readonly {
+    channel: string;
+    author: string;
+    message: string;
+    time: string;
+    unread?: number;
+  }[];
+  canvas: {
+    title: string;
+    updated: string;
+    nodes: readonly [string, string, string, string, string];
+  };
+  documents: readonly { title: string; detail: string; updated: string }[];
+  resources: readonly {
+    title: string;
+    detail: string;
+    kind: "repository" | "archive" | "map" | "reference";
+  }[];
+};
 
 const date = "2026-12-16";
 const maya = { id: "maya", name: "Maya Raman", tone: "teal" } as const;
 
-const fixtures = new Map<string, OverviewData>([
+const fixtures = new Map<string, OverviewFixture>([
   [
     "hackstellar",
     {
@@ -279,5 +330,7 @@ const fixtures = new Map<string, OverviewData>([
   ],
 ]);
 
-export const loadFixtureOverview: OverviewSource = (slug) =>
-  fixtures.get(slug) ?? null;
+export const loadFixtureOverview: (
+  project: string,
+  request: Request,
+) => OverviewFixture | null = (slug) => fixtures.get(slug) ?? null;

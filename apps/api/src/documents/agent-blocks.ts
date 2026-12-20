@@ -133,9 +133,36 @@ function insertBlocks(target: Y.XmlFragment, index: number, source: string) {
   }
 }
 
-export function initialDocument(source: string) {
+const normalizeTitle = (value: string) =>
+  value.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * Drops a leading plain H1 that only repeats the document title, because the
+ * title is already shown by the editor. Any other content is left untouched.
+ */
+export function withoutDuplicateTitle(source: string, title: string) {
+  const wanted = normalizeTitle(title);
+  if (!wanted) return source;
+  const atx = /^[ \t]{0,3}#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*(?:\r?\n|$)/.exec(
+    source.replace(/^(?:[ \t]*\r?\n)+/, ""),
+  );
+  const setext =
+    /^[ \t]{0,3}(.+?)[ \t]*\r?\n[ \t]{0,3}=+[ \t]*(?:\r?\n|$)/.exec(
+      source.replace(/^(?:[ \t]*\r?\n)+/, ""),
+    );
+  const match = atx ?? setext;
+  if (!match || normalizeTitle(match[1]!) !== wanted) return source;
+  if (/[*_`[\]<>\\]/.test(match[1]!)) return source;
+  return source
+    .replace(/^(?:[ \t]*\r?\n)+/, "")
+    .slice(match[0].length)
+    .replace(/^(?:[ \t]*\r?\n)+/, "");
+}
+
+export function initialDocument(source: string, title = "") {
   const doc = new Y.Doc();
   try {
+    source = withoutDuplicateTitle(source, title);
     if (source.trim()) insertBlocks(body(doc), 0, source);
     return Y.encodeStateAsUpdate(doc);
   } finally {

@@ -82,9 +82,21 @@ function Activity() {
     </section>
   );
 }
-export function AuthLayout({ children }: { children: ReactNode }) {
+export function AuthLayout({
+  children,
+  illustration,
+}: {
+  children: ReactNode;
+  illustration?: ReactNode;
+}) {
   return (
-    <main className="entry auth-layout">
+    <main
+      className={
+        illustration
+          ? "entry auth-layout auth-layout-refinement"
+          : "entry auth-layout"
+      }
+    >
       <section className="entry-card">
         <Brand />
         {children}
@@ -99,8 +111,15 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           One workspace for your chats, tasks, documents, diagrams and AI coding
           agents.
         </p>
-        <Activity />
+        {illustration ? (
+          <div className="auth-illustration-wide">{illustration}</div>
+        ) : (
+          <Activity />
+        )}
       </aside>
+      {illustration && (
+        <div className="auth-illustration-mobile">{illustration}</div>
+      )}
     </main>
   );
 }

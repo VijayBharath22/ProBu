@@ -1,6 +1,5 @@
-import type { WorkspaceModule } from "../workspace/workspace-model";
-
-type OverviewModule = Exclude<WorkspaceModule["slug"], "overview">;
+import type { ProjectOverview } from "@probu/contracts";
+import type { TaskStatus } from "../tasks/task-model";
 
 export type OverviewMember = {
   id: string;
@@ -10,50 +9,57 @@ export type OverviewMember = {
 
 export type OverviewTask = {
   id: string;
+  key: string;
   title: string;
-  status: "done" | "in progress" | "to do";
+  status: TaskStatus;
+  complete?: boolean;
   due?: string;
+  blocked?: boolean;
+  version?: number;
+};
+
+export type OverviewCard = {
+  id: string;
+  title: string;
+  updated: string;
+  href?: string;
+  locked?: boolean;
+  scene?: NonNullable<ProjectOverview["canvases"]["preview"]>["scene"];
 };
 
 export type OverviewData = {
   date: string;
-  target: { date: string; label: string };
-  totals: {
-    completed: number;
-    planned: number;
-    completedThisWeek: number;
-    merged: number;
-  };
-  pulse: { shipped: string; inFlight: string; blocker: string; next: string };
+  hour: number;
+  totals: { completed: number; planned: number };
+  statusCounts: ProjectOverview["tasks"]["statusCounts"];
   tasks: readonly OverviewTask[];
-  members: readonly OverviewMember[];
-  activity: readonly {
+  chats: readonly {
     id: string;
-    actor: OverviewMember["id"];
-    action: string;
-    subject: string;
-    module?: OverviewModule;
-    detail?: string;
+    title: string;
+    excerpt: string;
     time: string;
-  }[];
-  conversations: readonly {
-    channel: string;
-    author: string;
-    message: string;
-    time: string;
+    href?: string;
     unread?: number;
   }[];
-  canvas: {
-    title: string;
-    updated: string;
-    nodes: readonly [string, string, string, string, string];
-  };
-  documents: readonly { title: string; detail: string; updated: string }[];
-  resources: readonly {
-    title: string;
-    detail: string;
-    kind: "repository" | "archive" | "map" | "reference";
+  agents: readonly {
+    id: string;
+    name: string;
+    note: string;
+    time?: string;
+    href?: string;
   }[];
+  activity: readonly {
+    id: string;
+    actor: string;
+    agent?: boolean;
+    action: string;
+    subject: string;
+    detail?: string;
+    time: string;
+    href?: string;
+  }[];
+  documents: readonly OverviewCard[];
+  canvases: readonly OverviewCard[];
 };
 
 export type OverviewSource = (
