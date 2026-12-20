@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { actorKindSchema } from "./agents.js";
 import { attachment, maxAttachments } from "./files.js";
 
 const id = z.uuid();
@@ -77,7 +78,11 @@ export const chatLinksPage = z.object({
   before: chatSequence.optional(),
   limit: pageSize,
 });
-export const chatPerson = z.object({ id: humanId, name: z.string() });
+export const chatPerson = z.object({
+  id: humanId,
+  name: z.string(),
+  kind: actorKindSchema.optional(),
+});
 export const chatReceipt = z.object({ id });
 export const chatConversation = z.object({
   id,

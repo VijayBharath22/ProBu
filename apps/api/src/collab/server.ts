@@ -1,3 +1,12 @@
+import { createHash } from "node:crypto";
+import type { AgentActor } from "../agents/guard.js";
+import {
+  editDocumentBlocks,
+  readDocumentBlocks,
+  type AgentDocumentOps,
+} from "../documents/agent-blocks.js";
+import { documentUnavailable } from "../documents/policy.js";
+import { ProjectError } from "../http/project-error.js";
 import type { IncomingMessage as UpgradeRequest, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import {
@@ -38,6 +47,8 @@ import {
 } from "./auth.js";
 import {
   loadDocumentSnapshot,
+  loadAgentDocument,
+  saveAgentDocument,
   mergeCheckedSnapshot,
   snapshotDigest,
   storeDocumentSnapshot,
@@ -58,7 +69,15 @@ type SocketState = {
   release?: () => void;
   authDeadline?: ReturnType<typeof setTimeout>;
 };
-type Context = { socket: SocketState };
+type Context =
+  | { socket: SocketState }
+  | { direct: { projectId: string; documentId: string } };
+
+function socketContext(context: Context) {
+  if (!("socket" in context)) throw denied();
+  return context.socket;
+}
+const durableOrigin = { source: "local", skipStoreHooks: true } as const;
 type Snapshot = {
   document: Document;
   digest: string;
@@ -137,7 +156,7 @@ export function collaborationServer(
     const doc =
       socket.identity && snapshots.get(socket.identity.documentId)?.document;
     for (const connection of doc?.getConnections() ?? []) {
-      if ((connection.context as Context).socket === socket)
+      if (socketContext(connection.context as Context) === socket)
         connection.readOnly = true;
     }
     socket.raw.close(code, reason);
@@ -269,7 +288,7 @@ export function collaborationServer(
 
   async function persist(snapshot: Snapshot) {
     const editor = snapshot.editor;
-    if (!editor) return;
+    if (!editor || !snapshot.dirtySince) return;
     for (let attempt = 0; attempt < 3; attempt++) {
       const state = Y.encodeStateAsUpdate(snapshot.document);
       const digest = snapshotDigest(snapshot.document);
@@ -300,27 +319,71 @@ export function collaborationServer(
         snapshot.document.broadcastStateless(status(snapshot, "saved"));
         return;
       }
-      if (result.state) {
-        const { previous, release } = queueDocument(snapshot.document.name);
-        await previous;
-        try {
-          const current = Y.encodeStateAsUpdate(snapshot.document);
-          const merged = mergeCheckedSnapshot(
-            current,
-            result.state,
-            availableBytes(snapshot.document.name),
-          );
-          if (!merged)
-            throw new Error("Merged document exceeded its resource limits");
-          Y.applyUpdate(snapshot.document, result.state);
-          snapshot.bytes = merged.byteLength;
-        } finally {
-          release();
-        }
-      }
+      if (result.state) mergeDurableState(snapshot, result.state);
       snapshot.revision = result.revision;
     }
     throw new Error("Document snapshot write conflicted");
+  }
+
+  function mergeDurableState(snapshot: Snapshot, state: Uint8Array) {
+    const current = Y.encodeStateAsUpdate(snapshot.document);
+    const merged = mergeCheckedSnapshot(
+      current,
+      state,
+      availableBytes(snapshot.document.name),
+    );
+    if (!merged) throw new ProjectError(413, "DOCUMENT_SIZE");
+    Y.applyUpdate(snapshot.document, state, durableOrigin);
+    snapshot.bytes = merged.byteLength;
+  }
+
+  async function openAgentDocument<T>(
+    actor: AgentActor,
+    documentId: string,
+    work: (
+      snapshot: Snapshot,
+      row: NonNullable<Awaited<ReturnType<typeof loadAgentDocument>>>,
+    ) => Promise<T>,
+  ) {
+    if (
+      stopping ||
+      cleaning.has(documentId) ||
+      !(await loadAgentDocument(db, actor.projectId, documentId))
+    )
+      throw documentUnavailable();
+    const direct = await hocus.openDirectConnection(documentId, {
+      direct: { projectId: actor.projectId, documentId },
+    });
+    const queued = queueDocument(documentId);
+    await queued.previous;
+    try {
+      const snapshot = snapshots.get(documentId);
+      const row = await loadAgentDocument(db, actor.projectId, documentId);
+      if (!snapshot || !row || row.schemaVersion !== documentSchemaVersion)
+        throw documentUnavailable();
+      reconcile(snapshot, row);
+      return await work(snapshot, row);
+    } finally {
+      queued.release();
+      await direct.disconnect();
+    }
+  }
+
+  function reconcile(
+    snapshot: Snapshot,
+    row: NonNullable<Awaited<ReturnType<typeof loadAgentDocument>>>,
+  ) {
+    if (row.revision <= snapshot.revision) return;
+    if (row.state) {
+      mergeDurableState(snapshot, row.state);
+      if (!snapshot.dirtySince) {
+        snapshot.digest = snapshotDigest(snapshot.document);
+        snapshot.references = extractDocument(row.state).fileIds;
+      }
+    }
+    snapshot.revision = row.revision;
+    if (!snapshot.dirtySince)
+      snapshot.document.broadcastStateless(status(snapshot, "saved"));
   }
 
   const hocus = new Hocuspocus<Context>({
@@ -334,7 +397,7 @@ export function collaborationServer(
     unloadImmediately: true,
 
     async onAuthenticate({ documentName, requestParameters, context }) {
-      const { socket } = context;
+      const socket = socketContext(context);
       if (cleaning.has(documentName)) throw new Error("busy");
       let version: number;
       while (true) {
@@ -379,8 +442,17 @@ export function collaborationServer(
     },
 
     async onLoadDocument({ document, context }) {
-      const row = await loadDocumentSnapshot(db, context.socket.identity!);
-      await admitted(context.socket);
+      if (!snapshots.has(document.name) && snapshots.size >= 50)
+        throw new Error("busy");
+      const row =
+        "direct" in context
+          ? await loadAgentDocument(
+              db,
+              context.direct.projectId,
+              context.direct.documentId,
+            )
+          : await loadDocumentSnapshot(db, context.socket.identity!);
+      if ("socket" in context) await admitted(socketContext(context));
       if (!row || row.schemaVersion !== documentSchemaVersion) throw denied();
       const state = row.state;
       if (state && state.byteLength > availableBytes(document.name))
@@ -400,8 +472,9 @@ export function collaborationServer(
     },
 
     async connected({ connection, context, documentName }) {
-      await admitted(context.socket);
-      clearTimeout(context.socket.authDeadline);
+      const socket = socketContext(context);
+      await admitted(socket);
+      clearTimeout(socket.authDeadline);
       const snapshot = snapshots.get(documentName)!;
       connection.sendStateless(
         status(
@@ -417,15 +490,15 @@ export function collaborationServer(
 
     async beforeHandleMessage({ context, update }) {
       try {
-        await admitted(context.socket);
+        await admitted(socketContext(context));
       } catch (error) {
-        releaseFrame(context.socket, update.byteLength);
+        releaseFrame(socketContext(context), update.byteLength);
         throw error;
       }
     },
 
     async beforeSync({ context, connection, document, type, payload }) {
-      const { socket } = context;
+      const socket = socketContext(context);
       if (type === messageYjsSyncStep1) {
         await admitted(socket);
         return;
@@ -475,13 +548,13 @@ export function collaborationServer(
     },
 
     async afterHandleMessage({ context, update }) {
-      releaseFrame(context.socket, update.byteLength);
-      context.socket.release?.();
+      releaseFrame(socketContext(context), update.byteLength);
+      socketContext(context).release?.();
     },
 
     async beforeHandleAwareness({ states, removedClients, context, document }) {
       if (!context) return;
-      const { socket } = context;
+      const socket = socketContext(context);
       await admitted(socket);
       if (socket.awarenessId === undefined && states.size === 1) {
         const [id] = states.keys();
@@ -515,7 +588,7 @@ export function collaborationServer(
     async onChange({ document, connection }) {
       const snapshot = snapshots.get(document.name);
       if (!snapshot || !connection) return;
-      snapshot.editor = (connection.context as Context).socket.identity!;
+      snapshot.editor = socketContext(connection.context as Context).identity!;
       snapshot.bytes = Y.encodeStateAsUpdate(document).byteLength;
       if (!snapshot.dirtySince) {
         snapshot.dirtySince = Date.now();
@@ -527,7 +600,11 @@ export function collaborationServer(
       const { document } = payload;
       const snapshot = snapshots.get(document.name);
       if (!snapshot || snapshot.document !== document) return;
-      await persist(snapshot).catch(() => {
+      const queued = queueDocument(document.name);
+      await queued.previous;
+      try {
+        await persist(snapshot);
+      } catch {
         snapshot.failedSince ??= Date.now();
         document.broadcastStateless(status(snapshot, "failed"));
         if (!stopping && !snapshot.retry) {
@@ -543,7 +620,9 @@ export function collaborationServer(
           snapshot.retryDelay = Math.min(30_000, snapshot.retryDelay * 2);
         }
         throw new Error("Could not persist document snapshot");
-      });
+      } finally {
+        queued.release();
+      }
     },
 
     async afterUnloadDocument({ documentName }) {
@@ -764,6 +843,92 @@ export function collaborationServer(
   }
 
   return {
+    async readAgentDocument(
+      actor: AgentActor,
+      documentId: string,
+      from: number,
+      limit: number,
+    ) {
+      return openAgentDocument(actor, documentId, async (snapshot) => ({
+        revision: snapshot.revision.toString(),
+        ...readDocumentBlocks(snapshot.document, from, limit),
+      }));
+    },
+    async applyAgentEdit(
+      actor: AgentActor,
+      documentId: string,
+      operationId: string,
+      ops: AgentDocumentOps,
+    ) {
+      const fingerprint = createHash("sha256")
+        .update(JSON.stringify(["edit", documentId, ops]))
+        .digest("hex");
+      return openAgentDocument(actor, documentId, async (snapshot, row) => {
+        const check = {
+          operationId,
+          fingerprint,
+          epoch: row.epoch,
+          schemaVersion: documentSchemaVersion,
+        };
+        const prior = await saveAgentDocument(db, actor, documentId, {
+          ...check,
+          revision: row.revision,
+        });
+        if (prior.outcome === "replayed")
+          return { revision: prior.revision.toString(), changed: false };
+        if (snapshot.dirtySince) await persist(snapshot);
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const clone = new Y.Doc();
+          try {
+            const live = snapshot.document;
+            const original = Y.encodeStateAsUpdate(live);
+            Y.applyUpdate(clone, original);
+            editDocumentBlocks(clone, ops);
+            const update = Y.encodeStateAsUpdate(
+              clone,
+              Y.encodeStateVector(live),
+            );
+            const checked = mergeCheckedSnapshot(
+              original,
+              update,
+              availableBytes(documentId),
+            );
+            if (!checked) throw new ProjectError(413, "DOCUMENT_SIZE");
+            const saved = await saveAgentDocument(db, actor, documentId, {
+              ...check,
+              revision: snapshot.revision,
+              state: checked,
+            });
+            if (saved.outcome === "saved") {
+              Y.applyUpdate(live, update, durableOrigin);
+              snapshot.revision = saved.revision;
+              snapshot.bytes = checked.byteLength;
+              snapshot.digest = snapshotDigest(live);
+              live.broadcastStateless(status(snapshot, "saved"));
+              projection?.queue(documentId, true);
+              return { revision: saved.revision.toString(), changed: true };
+            }
+            const latest = await loadAgentDocument(
+              db,
+              actor.projectId,
+              documentId,
+            );
+            if (
+              !latest ||
+              latest.epoch !== row.epoch ||
+              latest.schemaVersion !== documentSchemaVersion
+            )
+              throw documentUnavailable();
+            reconcile(snapshot, latest);
+            if (saved.outcome === "replayed")
+              return { revision: saved.revision.toString(), changed: false };
+          } finally {
+            clone.destroy();
+          }
+        }
+        throw new ProjectError(409, "DOCUMENT_STATE_CONFLICT");
+      });
+    },
     maxDocumentBytes: snapshotMax,
     attach(server: Server) {
       server.on("upgrade", upgrade);

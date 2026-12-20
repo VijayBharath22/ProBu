@@ -1,4 +1,5 @@
 import {
+  agentReleaseTaskSchema,
   commentTaskSchema,
   createTaskSchema,
   deleteTaskSchema,
@@ -99,6 +100,12 @@ export function taskRoutes(service: ReturnType<typeof taskService>) {
       ),
     ),
   );
+  router.post("/:taskId/release", async (req, res) => {
+    body(req, agentReleaseTaskSchema.omit({ claimToken: true }));
+    return res.json(
+      await service.release(actor(res), project(req), task(req), {}),
+    );
+  });
   router.post("/:taskId/comments", async (req, res) =>
     res
       .status(201)

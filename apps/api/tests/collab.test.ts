@@ -1,3 +1,10 @@
+import { agentService } from "../src/agents/service.js";
+import { admitAgent } from "../src/agents/guard.js";
+import { loadAgentDocument, saveAgentDocument } from "../src/collab/store.js";
+import {
+  editDocumentBlocks,
+  type AgentDocumentOps,
+} from "../src/documents/agent-blocks.js";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -225,6 +232,139 @@ describe.skipIf(!configured)(
       text.insert(0, content);
       return text;
     }
+
+    it("recovers committed agent edits into live state without duplicating them or losing human edits", async () => {
+      const { projectId, id } = await create();
+      const registered = await agentService(database.db).register(
+        { kind: "human", id: alice.id },
+        projectId,
+        {
+          name: "Document test agent",
+          client: "codex",
+          expiresInDays: 30,
+          preset: "contributor",
+        },
+      );
+      const actor = (await admitAgent(
+        database.db,
+        registered.credential.token,
+      ))!;
+      const human = connect(bob, id);
+      try {
+        await expect.poll(() => human.provider.synced).toBe(true);
+        await collaboration.applyAgentEdit(actor, id, randomUUID(), [
+          { op: "append", markdown: "First agent block" },
+        ]);
+        await expect
+          .poll(() => body(human.document).toString())
+          .toContain("First agent block");
+        const current = (await loadAgentDocument(database.db, projectId, id))!;
+        const operationId = randomUUID();
+        const ops: AgentDocumentOps = [
+          { op: "append", markdown: "Committed and not yet broadcast" },
+        ];
+        const fingerprint = createHash("sha256")
+          .update(JSON.stringify(["edit", id, ops]))
+          .digest("hex");
+        const scratch = new Y.Doc();
+        Y.applyUpdate(scratch, current.state!);
+        editDocumentBlocks(scratch, ops);
+        const lostAcknowledgement = await saveAgentDocument(
+          database.db,
+          actor,
+          id,
+          {
+            operationId,
+            fingerprint,
+            epoch: current.epoch,
+            revision: current.revision,
+            schemaVersion: current.schemaVersion,
+            state: Y.encodeStateAsUpdate(scratch),
+          },
+        );
+        scratch.destroy();
+        expect(lostAcknowledgement.outcome).toBe("saved");
+        expect(body(human.document).toString()).not.toContain(
+          "Committed and not yet broadcast",
+        );
+        append(human.document, "Ongoing human input");
+        const replay = await collaboration.applyAgentEdit(
+          actor,
+          id,
+          operationId,
+          ops,
+        );
+        expect(replay.changed).toBe(false);
+        await expect
+          .poll(
+            () =>
+              body(human.document)
+                .toString()
+                .match(/Committed and not yet broadcast/g)?.length,
+          )
+          .toBe(1);
+        await expect
+          .poll(() => body(human.document).toString())
+          .toContain("Ongoing human input");
+        await expect
+          .poll(async () => {
+            const stored = await loadAgentDocument(database.db, projectId, id);
+            const archive = new Y.Doc();
+            try {
+              Y.applyUpdate(archive, stored!.state!);
+              return body(archive).toString();
+            } finally {
+              archive.destroy();
+            }
+          })
+          .toContain("Ongoing human input");
+        const retryId = randomUUID();
+        const retryOps: AgentDocumentOps = [
+          { op: "append", markdown: "Retry after failed commit" },
+        ];
+        await database.db.execute(
+          sql`alter table document_states add constraint plan19_test_reject_snapshot check (revision < 0) not valid`,
+        );
+        try {
+          await expect(
+            collaboration.applyAgentEdit(actor, id, retryId, retryOps),
+          ).rejects.toMatchObject({
+            cause: { code: "23514" },
+          });
+          expect(body(human.document).toString()).not.toContain(
+            "Retry after failed commit",
+          );
+        } finally {
+          await database.db.execute(
+            sql`alter table document_states drop constraint plan19_test_reject_snapshot`,
+          );
+        }
+        await collaboration.applyAgentEdit(actor, id, retryId, retryOps);
+        await expect
+          .poll(
+            () =>
+              body(human.document)
+                .toString()
+                .match(/Retry after failed commit/g)?.length,
+          )
+          .toBe(1);
+
+        await api
+          .put(`/api/projects/${projectId}/documents/${id}/visibility`)
+          .set({ Origin: origin, Cookie: alice.cookie })
+          .send({
+            visibility: "human_only",
+            version: 1,
+            operationId: randomUUID(),
+          })
+          .expect(200);
+        await expect(
+          collaboration.applyAgentEdit(actor, id, retryId, retryOps),
+        ).rejects.toMatchObject({ status: 404 });
+      } finally {
+        human.close();
+      }
+    });
 
     it("rejects missing cookies, foreign members and incompatible schema", async () => {
       const { id } = await create(false);

@@ -1,3 +1,4 @@
+import { AgentBadge } from "../agents/agent-badge";
 import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
@@ -141,6 +142,12 @@ function Note({
           </Link>
         ) : (
           task.title
+        )}
+        {(task.reporterKind === "agent" || task.updaterKind === "agent") && (
+          <>
+            {" "}
+            <AgentBadge />
+          </>
         )}
       </h3>
       <TaskLabels labels={task.labels} />
@@ -463,6 +470,8 @@ export function TaskList({ tasks, data, href, move }: ViewProps) {
             <div>
               <span className="task-key">{task.key ?? task.id}</span>
               <Link to={href(task.id)}>{task.title}</Link>
+              {(task.reporterKind === "agent" ||
+                task.updaterKind === "agent") && <AgentBadge />}
               <TaskLabels labels={task.labels} />
             </div>
             <div className="task-list-meta">

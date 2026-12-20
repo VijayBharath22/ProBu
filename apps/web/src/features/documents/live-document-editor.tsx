@@ -2,12 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Extension, type Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { StarterKit } from "@tiptap/starter-kit";
+import { documentExtensions } from "@probu/document-schema";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Placeholder } from "@tiptap/extensions";
-import { TableKit } from "@tiptap/extension-table";
-import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { FileHandler } from "@tiptap/extension-file-handler";
 import {
   Suggestion,
@@ -302,17 +300,7 @@ function ConnectedEditor({
         session.provider.configuration.websocketProvider.disconnect();
       },
       extensions: [
-        StarterKit.configure({
-          undoRedo: false,
-          link: {
-            openOnClick: false,
-            isAllowedUri: (url, ctx) =>
-              /^(https?:|mailto:)/i.test(url) && ctx.defaultValidate(url),
-          },
-        }),
-        TableKit.configure({ table: { renderWrapper: true } }),
-        TaskList,
-        TaskItem.configure({ nested: true }),
+        ...documentExtensions(),
         Placeholder.configure({
           placeholder: "Start writing, or type / to insert a block",
         }),

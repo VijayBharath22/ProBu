@@ -14,6 +14,7 @@ export type DocumentRow = {
   visibility: DocumentVisibility;
   content?: string;
   editedBy?: string;
+  editedByAgent?: boolean;
   version?: number;
   editedAgo?: string;
 };

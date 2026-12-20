@@ -1,3 +1,4 @@
+import { AgentBadge } from "../agents/agent-badge";
 import {
   useEffect,
   useLayoutEffect,
@@ -34,6 +35,8 @@ type Metadata = {
   title: string;
   visibility: "ai_enabled" | "human_only";
   version: number;
+  editorName?: string;
+  editorKind?: "human" | "agent";
 };
 type Detail = { canvas: Metadata; scene: Scene };
 const failure = (error: unknown) =>
@@ -157,6 +160,12 @@ function CanvasList({
             <li key={c.id}>
               <Link to={root + "/" + c.id}>{c.title}</Link>
               {c.visibility === "human_only" ? " · Human-only" : ""}
+              {c.editorKind === "agent" && (
+                <>
+                  {" "}
+                  <AgentBadge /> {c.editorName}
+                </>
+              )}
             </li>
           ))}
         </ul>
@@ -422,6 +431,11 @@ function MountedCanvas({
       <div className="live-canvas-controls">
         <Link to={root}>All canvases</Link>
         <h1>{detail.canvas.title}</h1>
+        {detail.canvas.editorKind === "agent" && (
+          <span>
+            <AgentBadge /> Edited by {detail.canvas.editorName}
+          </span>
+        )}
         <span role="status">
           {uploading
             ? "Uploading image…"

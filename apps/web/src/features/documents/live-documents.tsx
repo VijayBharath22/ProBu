@@ -246,7 +246,10 @@ export function LiveDocuments({
     .map(({ id }) => id);
   const docs: DocumentRow[] = (tree.data?.documents ?? []).map((doc) => ({
     ...doc,
-    editedBy: members.data?.find(({ id }) => id === doc.editedBy)?.name,
+    editedBy:
+      doc.editorName ??
+      members.data?.find(({ id }) => id === doc.editedBy)?.name,
+    editedByAgent: doc.editorKind === "agent",
     editedAgo: timeAgo(doc.editedAt),
   }));
   // Recent is ordered by activity while the folder tree retains alphabetical ordering.

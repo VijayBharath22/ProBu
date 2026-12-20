@@ -1,3 +1,4 @@
+import type { AgentActor } from "../agents/guard.js";
 import { and, eq, exists, ne, or, sql, type SQL } from "drizzle-orm";
 import {
   chatConversations as conversations,
@@ -7,6 +8,7 @@ import { ProjectError, type HumanActor } from "../projects/service.js";
 import type { Database, Transaction } from "../tasks/provision.js";
 
 type Reader = Database | Transaction;
+export type ChatActor = HumanActor | AgentActor;
 export const chatUnavailable = () => new ProjectError(404, "CHAT_UNAVAILABLE");
 
 export function chatMembership(
@@ -22,10 +24,16 @@ export function chatMembership(
 
 export function chatScope(
   db: Reader,
-  actor: HumanActor,
+  actor: ChatActor,
   projectId: string,
 ): SQL {
-  if (actor.kind !== "human") return sql`false`;
+  if (actor.kind === "agent")
+    return actor.projectId === projectId
+      ? and(
+          eq(conversations.projectId, projectId),
+          eq(conversations.kind, "shared"),
+        )!
+      : sql`false`;
   const participantCurrent = (
     column: typeof conversations.firstUser | typeof conversations.secondUser,
   ) =>
@@ -59,7 +67,7 @@ export function chatScope(
 
 export async function visibleConversation(
   db: Reader,
-  actor: HumanActor,
+  actor: ChatActor,
   projectId: string,
   id: string,
 ) {

@@ -1,3 +1,4 @@
+import { AgentBadge } from "../agents/agent-badge";
 import {
   lazy,
   Suspense,
@@ -266,6 +267,16 @@ function ProjectOverview({ project }: { project: Project }) {
                     <Link to={taskPath(workspaceProject(project), task.id)}>
                       {task.key} · {task.title}
                     </Link>
+                    {(task.updaterKind === "agent" ||
+                      task.reporterKind === "agent") && (
+                      <>
+                        {" "}
+                        <AgentBadge />{" "}
+                        {task.updaterKind === "agent"
+                          ? task.updaterName
+                          : task.reporterName}
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -307,6 +318,12 @@ function ProjectOverview({ project }: { project: Project }) {
                   >
                     #{message.name} · {message.author.name}
                   </Link>
+                  {message.author.kind === "agent" && (
+                    <>
+                      {" "}
+                      <AgentBadge />
+                    </>
+                  )}
                   {message.excerpt && <p>{message.excerpt}</p>}
                 </li>
               ))}

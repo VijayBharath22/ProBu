@@ -1,3 +1,4 @@
+import { AgentBadge } from "../agents/agent-badge";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -425,7 +426,7 @@ export function MessageRow({
       <div className="chat-copy">
         <div className="chat-meta">
           <strong>{person.name.split(" ")[0]}</strong>
-          {person.agent && <b>AI agent</b>}
+          {person.agent && <AgentBadge />}
           {m.deleted || m.pending ? (
             <time dateTime={m.date}>{time(m)}</time>
           ) : (

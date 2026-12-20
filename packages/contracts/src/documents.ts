@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { actorKindSchema } from "./agents.js";
 
 export const documentSchemaVersion = 1;
 export const documentLimits = {
@@ -77,6 +78,8 @@ export const documentMetadataSchema = z.strictObject({
   version,
   editedAt: z.iso.datetime().nullable(),
   editedBy: z.string().min(1).nullable(),
+  editorName: z.string().nullable(),
+  editorKind: actorKindSchema.nullable(),
   createdBy: z.string().min(1),
 });
 const folderPath = z

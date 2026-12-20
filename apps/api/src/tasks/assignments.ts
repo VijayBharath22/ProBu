@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { tasks, taskActivity, taskAssignees } from "../db/schema/index.js";
 import type { HumanActor } from "../projects/service.js";
 import type { Transaction } from "./provision.js";
@@ -16,7 +16,8 @@ export async function clearDepartingAssignments(
         eq(taskAssignees.projectId, projectId),
         eq(taskAssignees.userId, actor.id),
       ),
-    );
+    )
+    .orderBy(asc(taskAssignees.taskId));
   for (const { taskId } of assignments) {
     const [changed] = await tx
       .update(tasks)

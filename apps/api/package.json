@@ -18,14 +18,20 @@
     "test:documents": "vitest run tests/documents.test.ts",
     "test:collab": "vitest run tests/collab.test.ts",
     "test:vault": "vitest run tests/vault.test.ts",
-    "test:canvas": "vitest run tests/canvas.test.ts"
+    "test:canvas": "vitest run tests/canvas.test.ts",
+    "test:agents": "vitest run tests/agents.test.ts tests/mcp.test.ts tests/mcp-boundary.test.ts tests/agent-content.test.ts"
   },
   "dependencies": {
     "@hocuspocus/server": "4.11.0",
+    "@modelcontextprotocol/node": "2.1.3",
+    "@modelcontextprotocol/server": "2.6.0",
     "@probu/contracts": "workspace:*",
+    "@probu/document-schema": "workspace:*",
+    "@tiptap/y-tiptap": "3.3.2",
     "better-auth": "1.7.30",
     "crossws": "0.4.16",
     "drizzle-orm": "0.45.4",
+    "elkjs": "0.12.2",
     "express": "5.3.0",
     "express-rate-limit": "8.7.6",
     "nodemailer": "10.6.7",
@@ -38,6 +44,8 @@
   },
   "devDependencies": {
     "@hocuspocus/provider": "4.11.0",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/express": "5.0.6",
     "@types/node": "26.6.12",
     "@types/nodemailer": "8.0.2",

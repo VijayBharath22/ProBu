@@ -113,7 +113,7 @@ Keep optional ideas in [Improvements](improvements.md).
 |---|---|---|
 | Part 1 · Visual foundation | Dev shell, light tokens/gallery, representative fixture previews and Chat refinement verified. | Complete. Further mobile and visual refinements deferred. |
 | PostgreSQL database foundation | Verified Neon readiness and TLS, local migration workflow and shutdown. | Complete |
-| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | In progress. Human authentication, membership, and Tasks/realtime are complete. First MCP integration is pending. |
+| First usable slice | Real users/projects/tasks, live attributed updates and an external MCP agent; verified access controls. | In progress. Human authentication, membership, and Tasks/realtime are complete. Plan 19 passed the local Claude Code and Codex workflow. Remote transport and hosted migration verification are pending. |
 | Hackathon-ready MVP | All core modules in requirements work without a ProBu AI provider, including archive round trip and actual backup restore. | In progress. Human Chat, Chat attachments and collaborative Documents are implemented and verified locally. Funnel deployment verification and remaining modules are pending. |
 | Project Intelligence | Optional AI, editable canvas actions, cited retrieval and documented evaluation with strict privacy. | Not started |
 | Distribution | Independent installation and recovery documented; public release only when ready. | Not started |

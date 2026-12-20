@@ -156,6 +156,20 @@ brand artwork terms and outbound license compatibility.
 
 ### Identity and authorization
 
+Plan 19 adds a stateless `/api/mcp` route inside Express. Both protocol
+eras run through the same ProBu bearer admission, request limits and
+domain authorization. The approved MCP TypeScript v2 server and Node
+adapter dispatch modern requests to the JSON handler and legacy clients
+to the stateless Streamable HTTP JSON transport. Both dispatch paths
+share one tool catalogue. Credentials are scoped to one project and
+stored as secret digests.
+
+Task-local writes use the same task lock and version predicate for both
+principal types. Project-level serialization remains for numbering and
+board ordering. Registrar loss and revocation linearize against guarded
+writes. The database stores historical registration separately from live
+membership and clears the live reference when the registrar leaves.
+
 All human members have equal shared project access. There is no owner/admin/member hierarchy within a project. Creator metadata is attribution, not extra privilege. Private direct messages are visible only to their human participants. Agents are distinct actors, never human sessions in disguise. Each external agent credential is scoped to one project and independently revocable. Generate high-entropy tokens, store secure hashes, avoid logging or exposing tokens, and check validity and current access on requests. Use HTTPS for network deployments. Human authentication uses 30-day renewable PostgreSQL sessions. Invitation flow and agent token expiration and rotation remain separate decisions.
 
 [Plan 10](../../prompts/10-real-authentication-and-navigation.md) mounts Better Auth

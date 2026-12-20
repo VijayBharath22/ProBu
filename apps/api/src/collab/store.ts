@@ -1,9 +1,15 @@
+import { guardAgentWrite, type AgentActor } from "../agents/guard.js";
+import { ProjectError } from "../http/project-error.js";
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import * as Y from "yjs";
-import { documents, documentStates } from "../db/schema/index.js";
+import {
+  documentActivity,
+  documents,
+  documentStates,
+} from "../db/schema/index.js";
 import { syncDocumentFileReferences } from "../files/document-bindings.js";
-import { liveDocument } from "../documents/policy.js";
+import { documentUnavailable, liveDocument } from "../documents/policy.js";
 import type { DocumentTransaction } from "../documents/policy.js";
 import type { Database, DocumentIdentity } from "./auth.js";
 
@@ -141,4 +147,116 @@ export function mergeCheckedSnapshot(
   } finally {
     scratch.destroy();
   }
+}
+
+export async function loadAgentDocument(
+  db: Database,
+  projectId: string,
+  documentId: string,
+) {
+  const [row] = await db
+    .select({
+      state: documentStates.state,
+      revision: documentStates.revision,
+      schemaVersion: documentStates.schemaVersion,
+      epoch: documents.visibilityEpoch,
+    })
+    .from(documents)
+    .innerJoin(
+      documentStates,
+      and(
+        eq(documentStates.projectId, documents.projectId),
+        eq(documentStates.documentId, documents.id),
+      ),
+    )
+    .where(
+      and(
+        liveDocument(projectId, documentId),
+        eq(documents.visibility, "ai_enabled"),
+      ),
+    );
+  return row;
+}
+
+export async function saveAgentDocument(
+  db: Database,
+  actor: AgentActor,
+  documentId: string,
+  input: {
+    operationId: string;
+    fingerprint: string;
+    epoch: number;
+    revision: bigint;
+    schemaVersion: number;
+    state?: Uint8Array;
+  },
+) {
+  const { projectId, id: actorId } = actor;
+  return db.transaction(async (tx) => {
+    await guardAgentWrite(tx, actor);
+    const key = `doc-op:${projectId}:${actorId}:${input.operationId}`;
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
+    );
+    const [visible] = await tx
+      .select({ id: documents.id })
+      .from(documents)
+      .where(
+        and(
+          liveDocument(projectId, documentId),
+          eq(documents.visibility, "ai_enabled"),
+          eq(documents.visibilityEpoch, input.epoch),
+        ),
+      )
+      .for("no key update");
+    if (!visible) throw documentUnavailable();
+    const [prior] = await tx
+      .select({
+        fingerprint: documentActivity.fingerprint,
+        revision: sql<string | null>`${documentActivity.details}->>'revision'`,
+      })
+      .from(documentActivity)
+      .where(
+        and(
+          eq(documentActivity.projectId, projectId),
+          eq(documentActivity.actorId, actorId),
+          eq(documentActivity.operationId, input.operationId),
+        ),
+      );
+    if (prior) {
+      if (prior.fingerprint !== input.fingerprint || prior.revision === null)
+        throw new ProjectError(409, "DOCUMENT_OPERATION_CONFLICT");
+      return { outcome: "replayed", revision: BigInt(prior.revision) } as const;
+    }
+    if (!input.state) return { outcome: "new" } as const;
+    const [written] = await tx
+      .update(documentStates)
+      .set({
+        state: Buffer.from(input.state),
+        revision: sql`${documentStates.revision} + 1`,
+        lastEditorId: actorId,
+        updatedAt: sql`clock_timestamp()`,
+      })
+      .where(
+        and(
+          eq(documentStates.documentId, documentId),
+          eq(documentStates.projectId, projectId),
+          eq(documentStates.revision, input.revision),
+          eq(documentStates.schemaVersion, input.schemaVersion),
+        ),
+      )
+      .returning({ revision: documentStates.revision });
+    if (!written) return { outcome: "conflict" } as const;
+    await tx.insert(documentActivity).values({
+      projectId,
+      actorId,
+      subjectKind: "document",
+      subjectId: documentId,
+      action: "document_edited",
+      operationId: input.operationId,
+      fingerprint: input.fingerprint,
+      details: { revision: written.revision.toString() },
+    });
+    return { outcome: "saved", revision: written.revision } as const;
+  });
 }

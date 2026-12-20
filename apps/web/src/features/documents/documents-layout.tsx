@@ -1,3 +1,4 @@
+import { AgentBadge } from "../agents/agent-badge";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -349,6 +350,12 @@ export function DocumentEditorFrame({
             {path.at(-1)?.name ?? "Documents"}
             {doc.editedAgo &&
               ` · Last edited ${doc.editedAgo} ago by ${doc.editedBy}`}
+            {doc.editedByAgent && (
+              <>
+                {" "}
+                <AgentBadge />
+              </>
+            )}
           </span>
           <DocumentVisibilityLabel visibility={doc.visibility} />
         </div>

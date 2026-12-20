@@ -1,4 +1,8 @@
-import { defaultTaskColumns, taskPriorities } from "@probu/contracts";
+import {
+  defaultTaskColumns,
+  taskPriorities,
+  type TaskCard,
+} from "@probu/contracts";
 import {
   projectPath,
   type WorkspaceProject,
@@ -26,6 +30,7 @@ export type TaskEntry = {
   id: string;
   actor: string;
   name?: string;
+  kind?: "human" | "agent";
   text: string;
   date: string;
 };
@@ -57,7 +62,7 @@ export type TaskChange =
     }
   | { type: "comment" | "subtask"; id: string; text: string }
   | { type: "toggle"; id: string; subtask: string; done: boolean }
-  | { type: "remove"; id: string };
+  | { type: "remove" | "release"; id: string };
 
 export type Task = TaskFields & {
   key?: string;
@@ -65,6 +70,10 @@ export type Task = TaskFields & {
   complete?: boolean;
   commentCount?: number;
   reporterName?: string;
+  reporterKind?: "human" | "agent";
+  updaterName?: string;
+  updaterKind?: "human" | "agent";
+  activeClaim?: TaskCard["activeClaim"];
   id: string;
   reporter: string;
   created: string;

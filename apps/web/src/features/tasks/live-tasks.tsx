@@ -123,6 +123,8 @@ export function LiveTasks() {
             operationId,
           });
       }
+      case "release":
+        return () => liveTaskApi.release(id, change.id);
       case "remove":
         return () =>
           liveTaskApi.remove(id, change.id, { version, operationId });

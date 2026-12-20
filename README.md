@@ -296,6 +296,15 @@ See the [Looseleaf notice](apps/web/LOOSELEAF-LICENSE.txt) and the
 [Canvas third-party notices](apps/web/public/licenses/canvas-notices.txt)
 cover the Canvas dependencies, font and icon artwork.
 
+## Connect an AI agent
+
+Open **Members → AI Agents → Connect agent**. Choose Reader for context and search, or Contributor for tasks, shared messages, documents and canvases. Copy the one-time credential and follow the client guide. Network deployments should use HTTPS.
+
+- [Claude Code](docs/agents/connect-claude-code.md)
+- [Codex](docs/agents/connect-codex.md)
+- [Antigravity](docs/agents/connect-antigravity.md)
+- [Cursor](docs/agents/connect-cursor.md)
+
 ## Commands
 
 | Command                          | Purpose                                                        |
@@ -304,10 +313,11 @@ cover the Canvas dependencies, font and icon artwork.
 | `pnpm lint`                      | Lint source and configuration                                  |
 | `pnpm format`                    | Format source and root project files                           |
 | `pnpm format:check`              | Check formatting                                               |
-| `pnpm typecheck`                 | Check all three TypeScript workspaces                          |
-| `pnpm build`                     | Build web, API and contracts                                   |
+| `pnpm typecheck`                 | Check all TypeScript workspaces                                |
+| `pnpm build`                     | Build the apps and shared packages                             |
 | `pnpm test:auth`                 | Run focused auth tests on isolated PostgreSQL                  |
 | `pnpm test:projects`             | Run focused project authorization tests on isolated PostgreSQL |
+| `pnpm test:agents`               | Check agent identity, Tasks and MCP on isolated PostgreSQL     |
 | `pnpm test:tasks`                | Run focused task integration tests on isolated PostgreSQL      |
 | `pnpm test:chat`                 | Run focused Chat integration tests on isolated PostgreSQL      |
 | `pnpm test:documents`            | Check Documents metadata and search on isolated PostgreSQL     |
@@ -317,6 +327,10 @@ cover the Canvas dependencies, font and icon artwork.
 | `pnpm db:migrate`                | Apply reviewed migrations explicitly                           |
 | `pnpm db:studio`                 | Start Drizzle Studio on loopback                               |
 | `pnpm --filter @probu/api start` | Run the compiled API after building                            |
+
+For `pnpm test:agents`, set `PROBU_AGENT_TEST_DATABASE_URL` to a
+disposable loopback PostgreSQL database named `probu_plan19_test`.
+Apply the migrations using its local direct connection before running the tests.
 
 Build output lives in each workspace’s `dist/` directory.
 

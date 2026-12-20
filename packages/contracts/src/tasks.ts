@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { actorKindSchema } from "./agents.js";
 
 export const defaultTaskColumns = [
   { key: "backlog", label: "Backlog", complete: false },
@@ -58,8 +59,15 @@ const entry = z.object({
   id,
   actor: z.string(),
   name: z.string(),
+  kind: actorKindSchema,
   date: z.iso.datetime(),
   text: z.string(),
+});
+export const taskClaimSchema = z.object({
+  agentId: z.string(),
+  name: z.string(),
+  expiresAt: z.iso.datetime(),
+  note: z.string().nullable(),
 });
 export const taskCardSchema = taskFieldsSchema.extend({
   id,
@@ -68,6 +76,10 @@ export const taskCardSchema = taskFieldsSchema.extend({
   complete: z.boolean(),
   reporter: z.string(),
   reporterName: z.string(),
+  reporterKind: actorKindSchema,
+  updaterName: z.string(),
+  updaterKind: actorKindSchema,
+  activeClaim: taskClaimSchema.nullable(),
   created: z.iso.datetime(),
   updated: z.iso.datetime(),
   subtasks: checklist,
@@ -94,10 +106,52 @@ export const projectSubscriptionSchema = z.object({ projectId: id }).strict();
 export const projectInvalidationSchema = projectSubscriptionSchema.extend({
   canvasId: id.optional(),
   revision: z.int().nonnegative().optional(),
-  domain: z.enum(["tasks", "members", "chat", "documents", "canvas", "vault"]),
+  domain: z.enum([
+    "tasks",
+    "members",
+    "chat",
+    "documents",
+    "canvas",
+    "vault",
+    "agents",
+  ]),
 });
 export type TaskFieldsInput = z.infer<typeof taskFieldsSchema>;
 export type TaskCard = z.infer<typeof taskCardSchema>;
 export type TaskDetailData = z.infer<typeof taskDetailSchema>;
 export type TaskBoardData = z.infer<typeof taskBoardSchema>;
 export type ProjectInvalidation = z.infer<typeof projectInvalidationSchema>;
+
+export const agentClaimTokenSchema = z
+  .string()
+  .regex(/^[1-9][0-9]{0,18}$/)
+  .refine((value) => value.length < 19 || value <= "9223372036854775807");
+export const agentCreateTaskSchema = createTaskSchema
+  .omit({ assignee: true })
+  .partial({
+    description: true,
+    status: true,
+    priority: true,
+    due: true,
+    labels: true,
+    blocked: true,
+    blocker: true,
+  });
+export const agentUpdateTaskSchema = editTaskSchema
+  .omit({ assignee: true, subtasks: true })
+  .extend({
+    claimToken: agentClaimTokenSchema.optional(),
+    checklist: z
+      .strictObject({
+        add: checklist.optional(),
+        set: checklist.optional(),
+        remove: z.array(id).max(50).optional(),
+      })
+      .optional(),
+  });
+export const agentClaimTaskSchema = z.strictObject({
+  note: z.string().trim().max(200).optional(),
+});
+export const agentReleaseTaskSchema = z.strictObject({
+  claimToken: agentClaimTokenSchema.optional(),
+});

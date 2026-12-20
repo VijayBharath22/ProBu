@@ -1,3 +1,4 @@
+import { AgentGallery } from "../agents/agent-gallery";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarGroup } from "@/components/ui/avatar";
@@ -456,6 +457,7 @@ export default function Gallery() {
               <a href="#paper">Paper & patterns</a>
               <a href="#documents">Documents</a>
               <a href="#vault">Vault</a>
+              <a href="#ai-agents">AI Agents</a>
             </nav>
           </Paper>
           <Foundations />
@@ -463,6 +465,7 @@ export default function Gallery() {
           <PaperPatterns />
           <DocumentsGallery />
           <VaultGallery />
+          <AgentGallery />
         </main>
       </TooltipProvider>
     </InkProvider>

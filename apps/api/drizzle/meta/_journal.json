@@ -57,6 +57,13 @@
       "when": 1797617669502,
       "tag": "0007_hard_fabian_cortez",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797742297825,
+      "tag": "0008_agent_integration",
+      "breakpoints": true
     }
   ]
 }
