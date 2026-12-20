@@ -16,6 +16,7 @@ import {
 } from "@probu/contracts";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
 import { Paper } from "@/components/ui/paper";
 import { useHumanSession } from "../auth/session-context";
@@ -87,6 +88,7 @@ function LiveWorkspace({
   profile: { name: string };
 }) {
   const query = useQueryClient();
+  const account = useProjectSignOut();
   const list = useProjects();
   const detail = useQuery({
     queryKey: projectKey(id),
@@ -166,7 +168,7 @@ function LiveWorkspace({
     <ProjectContext.Provider value={project}>
       <ProjectSocketContext.Provider value={socket}>
         <WorkspaceLayout
-          headerAction={<WorkspaceSignOut />}
+          accountAction={<WorkspaceSignOut {...account} />}
           data={{
             project: workspaceProject(project),
             projects: list.data.projects.map(workspaceProject),
@@ -186,21 +188,35 @@ function LiveWorkspace({
   );
 }
 
-function WorkspaceSignOut() {
-  const { signOut, busy, failed } = useProjectSignOut();
+function WorkspaceSignOut({
+  signOut,
+  busy,
+  failed,
+}: ReturnType<typeof useProjectSignOut>) {
   return (
-    <div className="project-sign-out">
-      <Button
-        variant="outline"
-        size="sm"
+    <>
+      <DropdownMenuItem
+        variant="destructive"
         disabled={busy}
-        onClick={() => void signOut()}
+        onSelect={(event) => {
+          event.preventDefault();
+          void signOut();
+        }}
       >
-        <Icon name="log-out" size={16} />
-        {busy ? "Logging out…" : "Log out"}
-      </Button>
-      {failed && <p role="alert">Log out failed. Try again.</p>}
-    </div>
+        <Icon name="log-out" />
+        Log out
+      </DropdownMenuItem>
+      {busy && (
+        <p className="workspace-account-feedback" role="status">
+          Logging out…
+        </p>
+      )}
+      {failed && (
+        <p className="workspace-account-feedback" role="alert">
+          Log out failed. Try again.
+        </p>
+      )}
+    </>
   );
 }
 

@@ -1,0 +1,340 @@
+/* Shared Looseleaf treatments for workspace controls and paper surfaces. */
+.looseleaf-refinement {
+  --refined-control: 36px;
+  --refined-text: 15px;
+  --refined-caption: 11px;
+  --refined-radius: 5px;
+  --refined-rule: color-mix(in srgb, var(--ink) 20%, transparent);
+  --refined-field-rule: color-mix(in srgb, var(--ink) 45%, var(--paper-card));
+  --refined-active: color-mix(in srgb, var(--highlight) 56%, var(--paper));
+  --refined-body: 16px;
+  --refined-reading: 64ch;
+  --focus-width: 2px;
+  --focus-color: #235b50;
+  --ll-focus: var(--focus-color);
+  --ll-ink-you: var(--focus-color);
+  --control-edge: 0px;
+  --control-border: 1px;
+  --control-radius: var(--refined-radius);
+  --lifted-shadow:
+    0 3px 7px rgb(36 55 48 / 10%), 0 12px 26px rgb(36 55 48 / 14%);
+}
+
+.looseleaf-refinement [data-probu-button] {
+  min-block-size: var(--refined-control);
+  height: auto;
+  font-size: var(--refined-text);
+  line-height: 1.25;
+}
+
+.looseleaf-refinement
+  [data-probu-button]:is([data-variant="outline"], [data-variant="secondary"]) {
+  --button-edge: var(--refined-field-rule);
+}
+
+.looseleaf-refinement
+  :is([data-slot="input-frame"], [data-slot="textarea-frame"]) {
+  border-color: var(--refined-field-rule);
+  font: var(--refined-text)/1.4 var(--type-ui);
+}
+
+.looseleaf-refinement [data-slot="input-frame"] {
+  block-size: var(--refined-control);
+}
+
+.looseleaf-refinement
+  :is([data-slot="input-frame"], [data-slot="textarea-frame"]):has(
+    [aria-invalid="true"]
+  ) {
+  border-color: var(--danger);
+}
+
+.looseleaf-refinement [data-slot="badge"] {
+  border: 0;
+  border-radius: 3px;
+  padding: 3px 7px;
+  font: 600 12px/1.2 var(--type-ui);
+}
+
+.looseleaf-refinement [data-slot="dialog-title"] {
+  font: 650 23px/1.14 var(--type-ui);
+  letter-spacing: -0.025em;
+}
+
+.looseleaf-menu[data-slot="dropdown-menu-content"] {
+  min-inline-size: 194px;
+  border: 1px solid var(--refined-rule);
+  border-radius: var(--refined-radius);
+}
+
+.looseleaf-menu [data-slot="dropdown-menu-viewport"] {
+  padding: 4px;
+  background: var(--paper-card);
+}
+
+.looseleaf-menu [data-slot="dropdown-menu-item"] {
+  min-block-size: var(--refined-control);
+  padding: 6px 9px;
+  font: var(--refined-text)/1.25 var(--type-ui);
+}
+
+.looseleaf-menu [data-slot="dropdown-menu-item"][data-highlighted] {
+  background: var(--refined-active);
+}
+
+.looseleaf-menu
+  [data-slot="dropdown-menu-item"][data-variant="destructive"][data-highlighted] {
+  background: var(--danger-wash);
+}
+
+.workspace-shell {
+  --workspace-sidebar-width: 222px;
+  --workspace-rail-width: 64px;
+  display: grid;
+  block-size: 100dvh;
+  grid-template:
+    "sidebar content" minmax(0, 1fr)
+    / var(--workspace-sidebar-width) minmax(0, 1fr);
+}
+
+.workspace-shell[data-rail="true"] {
+  grid-template-columns: var(--workspace-rail-width) minmax(0, 1fr);
+}
+
+.workspace-shell .workspace-sidebar,
+.workspace-drawer[data-slot="dialog-content"] {
+  border-radius: 0;
+  border-inline-end: 1px solid var(--refined-rule);
+}
+
+.workspace-shell .workspace-content {
+  padding: 22px clamp(16px, 2vw, 28px) 20px;
+}
+
+.workspace-shell .workspace-content:focus-visible {
+  outline: none;
+}
+
+.workspace-mobile-bar {
+  grid-area: header;
+}
+
+.looseleaf-refinement .workspace-sidebar-inner {
+  gap: 20px;
+  padding: 18px 14px 12px;
+  font-size: var(--refined-text);
+}
+
+.looseleaf-refinement .workspace-sidebar-inner[data-collapsed="true"] {
+  gap: 16px;
+  padding-inline: 8px;
+}
+
+.workspace-spine {
+  display: flex;
+  min-block-size: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline-start: 8px;
+}
+
+.workspace-spine .workspace-brand,
+.workspace-mobile-bar .workspace-brand {
+  gap: 8px;
+  font-size: 24px;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+.workspace-sidebar-inner[data-collapsed="true"] .workspace-spine {
+  flex-direction: column;
+  padding-inline-start: 0;
+}
+
+.looseleaf-refinement .workspace-rail-toggle[data-size] {
+  inline-size: 34px;
+}
+
+.looseleaf-refinement .workspace-project {
+  padding: 0;
+  border: 0;
+}
+
+.looseleaf-refinement .workspace-sidebar-heading {
+  min-block-size: 0;
+  margin-block-end: 6px;
+  padding-inline: 8px;
+}
+
+.looseleaf-refinement .workspace-caption {
+  font-size: var(--refined-caption);
+  letter-spacing: 0.06em;
+}
+
+.looseleaf-refinement .workspace-project-trigger[data-probu-button] {
+  block-size: 40px;
+  padding-inline: 9px;
+  border: 1px solid var(--refined-rule);
+  background: color-mix(in srgb, var(--paper-card) 58%, var(--paper));
+}
+
+.looseleaf-refinement
+  .workspace-project-trigger[data-probu-button]:is(
+    :hover,
+    [aria-expanded="true"]
+  ) {
+  border-color: var(--refined-field-rule);
+}
+
+.looseleaf-refinement .workspace-row {
+  gap: 10px;
+  min-block-size: var(--refined-control);
+  padding-inline: 9px;
+  font-size: var(--refined-text);
+  line-height: 1.2;
+}
+
+.looseleaf-refinement .workspace-row[aria-current="page"] {
+  background: var(--refined-active);
+  box-shadow: inset 2px 0 var(--warning);
+  font-weight: 650;
+}
+
+.looseleaf-refinement .workspace-nav > .workspace-caption {
+  margin: 0 8px 6px;
+}
+
+.looseleaf-refinement .workspace-nav ul {
+  display: grid;
+  gap: 2px;
+}
+
+.looseleaf-refinement .workspace-nav li + li {
+  border: 0;
+}
+
+.looseleaf-refinement .workspace-nav li[data-section-start] {
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--refined-rule);
+}
+
+.looseleaf-refinement .workspace-sidebar-foot {
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--refined-rule);
+}
+
+.workspace-preview-label {
+  padding: 3px 8px 0;
+}
+
+.looseleaf-refinement .workspace-profile[data-probu-button] {
+  justify-content: flex-start;
+  min-block-size: 44px;
+  padding-inline: 7px;
+}
+
+.looseleaf-refinement .workspace-profile [data-slot="avatar"] {
+  inline-size: 28px;
+  block-size: 28px;
+  font-size: 11px;
+}
+
+.looseleaf-refinement .workspace-profile .workspace-sidebar-text:not(svg) {
+  flex: 1;
+  min-inline-size: 0;
+  text-align: start;
+}
+
+.looseleaf-refinement .workspace-profile strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 620;
+}
+
+.looseleaf-refinement
+  [data-collapsed="true"]
+  :is(.workspace-project-trigger, .workspace-profile)[data-probu-button] {
+  justify-content: center;
+}
+
+.workspace-account-feedback {
+  max-inline-size: 190px;
+  padding: 6px 9px;
+  color: var(--ink-muted);
+  font-size: var(--refined-caption);
+}
+
+@media (width < 48rem) {
+  .workspace-shell,
+  .workspace-shell[data-rail="true"] {
+    grid-template:
+      "header" auto
+      "content" minmax(0, 1fr)
+      / minmax(0, 1fr);
+  }
+
+  .workspace-mobile-bar {
+    display: flex;
+    min-block-size: 50px;
+    align-items: center;
+    gap: 7px;
+    padding-inline: 8px 15px;
+    border-block-end: 1px solid var(--refined-rule);
+  }
+
+  .workspace-mobile-bar .workspace-brand {
+    font-size: 20px;
+  }
+
+  .workspace-mobile-bar .workspace-preview {
+    margin-inline-start: auto;
+    max-inline-size: none;
+    white-space: nowrap;
+  }
+
+  .workspace-mobile-bar [aria-label="Open workspace navigation"] {
+    inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .workspace-shell .workspace-content {
+    padding: 10px 9px 8px;
+  }
+
+  .workspace-drawer[data-slot="dialog-content"] {
+    inline-size: min(300px, 88vw);
+  }
+
+  .workspace-drawer .workspace-sidebar-inner {
+    gap: 16px;
+    padding: 13px 14px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .workspace-drawer .workspace-sidebar-heading {
+    min-block-size: 0;
+  }
+
+  .workspace-drawer .workspace-row {
+    min-block-size: 44px;
+  }
+
+  .looseleaf-menu [data-slot="dropdown-menu-item"] {
+    min-block-size: 44px;
+  }
+
+  .workspace-drawer [data-slot="dialog-close"] {
+    inset-block-start: 11px;
+    inset-inline-end: 9px;
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .looseleaf-refinement .workspace-row[aria-current="page"] {
+    border-inline-start: 2px solid Highlight;
+    color: LinkText;
+  }
+}

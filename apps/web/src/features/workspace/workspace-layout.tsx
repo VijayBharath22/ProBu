@@ -28,6 +28,7 @@ import type { ProjectWorkspaceData } from "./workspace-model";
 import { deskBackground } from "@/lib/ink/textures";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 import "./workspace.css";
+import "./workspace-refinement.css";
 
 const mobileQuery = "(width < 48rem)";
 
@@ -46,10 +47,10 @@ const workspaceDesk = deskBackground({ seed: "workspace" });
 export function WorkspaceLayout({
   data,
   previewLoading,
-  headerAction,
+  accountAction,
 }: {
   data: ProjectWorkspaceData;
-  headerAction?: ReactNode;
+  accountAction?: ReactNode;
   previewLoading?: { chat: ReactNode; tasks: ReactNode };
 }) {
   const { project } = data;
@@ -118,7 +119,7 @@ export function WorkspaceLayout({
   return (
     <TooltipProvider delayDuration={250}>
       <div
-        className="workspace-shell"
+        className="workspace-shell looseleaf-refinement"
         data-rail={collapsed}
         style={workspaceDesk}
       >
@@ -132,71 +133,31 @@ export function WorkspaceLayout({
             setDrawerLocation(open ? key : null);
           }}
         >
-          <Paper
-            as="header"
-            edge="cut"
-            tilt={false}
-            className="workspace-header"
-          >
-            {mobile && (
+          {mobile && (
+            <header className="workspace-mobile-bar">
               <DialogTrigger asChild>
                 <Button
                   ref={mobileTrigger}
                   variant="ghost"
-                  size="icon-lg"
+                  size="icon-sm"
                   aria-label="Open workspace navigation"
                 >
-                  <Icon name="menu" size={22} />
+                  <Icon name="menu" size={20} />
                 </Button>
               </DialogTrigger>
-            )}
-            <Link className="workspace-brand" to={projectPath(project)}>
-              <Icon name="book-open" size={22} />
-              <span>ProBu</span>
-            </Link>
-            {mobile || !preview ? (
-              <span className="workspace-header-project" title={project.name}>
-                {project.name}
-              </span>
-            ) : (
-              <div
-                className="workspace-search"
-                aria-disabled="true"
-                role="search"
-                aria-label="Search unavailable"
-                title="Search is unavailable"
-              >
-                <Icon name="search" size={17} />
-                <span>Search projects, tasks, people…</span>
-              </div>
-            )}
-            <div className="workspace-header-end">
-              {headerAction}
+              <Link className="workspace-brand" to={projectPath(project)}>
+                <Icon name="book-open" size={22} />
+                <span>ProBu</span>
+              </Link>
               {preview && (
                 <span className="workspace-caption workspace-preview">
                   Dev preview
                 </span>
               )}
-              {!mobile && preview && (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Notifications unavailable"
-                    disabled
-                  >
-                    <Icon name="bell" size={18} />
-                  </Button>
-                  <Button size="sm" disabled>
-                    <Icon name="plus" size={16} />
-                    Quick add
-                  </Button>
-                </>
-              )}
-            </div>
-          </Paper>
+            </header>
+          )}
           <DialogContent
-            className="workspace-drawer"
+            className="workspace-drawer looseleaf-refinement"
             edge="cut"
             tilt={false}
             aria-describedby={undefined}
@@ -215,6 +176,7 @@ export function WorkspaceLayout({
             <WorkspaceSidebar
               data={data}
               module={module}
+              accountAction={accountAction}
               onCurrentLink={() => {
                 focusAfterClose.current = true;
                 setDrawerLocation(null);
@@ -229,13 +191,14 @@ export function WorkspaceLayout({
             className="workspace-sidebar"
             edge="cut"
             tilt={false}
-            tape="top"
+            shadow="none"
             id="desktop-workspace-sidebar"
             ref={desktopSidebar}
           >
             <WorkspaceSidebar
               data={data}
               module={module}
+              accountAction={accountAction}
               collapsed={collapsed}
               onToggle={() => setCollapsed((value) => !value)}
             />

@@ -135,20 +135,3 @@
     margin-inline-start: 0;
   }
 }
-
-.project-sign-out {
-  position: relative;
-}
-
-.project-sign-out > p {
-  position: absolute;
-  z-index: 2;
-  inset-block-start: calc(100% + var(--space-2));
-  inset-inline-end: 0;
-  inline-size: 12rem;
-  padding: var(--space-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--paper-radius);
-  background: var(--paper-card);
-  color: var(--danger);
-}

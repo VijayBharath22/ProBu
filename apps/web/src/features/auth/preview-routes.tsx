@@ -3,6 +3,7 @@ import type { Mode, Outcome } from "./forms";
 import { AuthPage } from "./auth-page";
 import { OnboardingPreview } from "../onboarding/preview";
 import "./auth.css";
+import { RefinementActivity } from "./refinement-activity";
 
 function AuthPreview({ mode }: { mode: Mode }) {
   const { search } = useLocation();
@@ -20,6 +21,7 @@ function AuthPreview({ mode }: { mode: Mode }) {
       mode={mode}
       initial={initial}
       preview
+      illustration={<RefinementActivity />}
       previewBusy={state === "busy"}
       submit={async () => "unavailable"}
       emailEnabled

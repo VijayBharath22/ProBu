@@ -52,6 +52,17 @@ async function appRoutes(): Promise<RouteObject[]> {
         ),
       },
       {
+        path: "/dev/design-system/refinement",
+        lazy: async () => ({
+          Component: (
+            await import("./features/design-gallery/refinement-gallery")
+          ).default,
+        }),
+        HydrateFallback: () => (
+          <main aria-busy="true">Loading design preview…</main>
+        ),
+      },
+      {
         path: "/dev/canvas-poc",
         lazy: async () => ({
           Component: (await import("./features/canvas/page")).default,

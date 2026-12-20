@@ -1,7 +1,7 @@
 # ProBu — Living Roadmap
 
 **Destination:** `docs/product/roadmap.md`  
-**Updated:** 2026-12-18\
+**Updated:** 2026-12-20\
 **Status:** Advisory priorities, not an implementation instruction or fixed schedule.  
 **Companion documents:** [Product requirements](requirements.md) · [Technology specification](../architecture/tech-stack.md) · [Agent instructions](../../AGENTS.md)
 
@@ -16,11 +16,18 @@ This is a shared guide for the developer and coding agents to understand what is
 
 Move items between sections when priorities or prerequisites materially change. Split or combine work as useful; update milestone status only with evidence. Record significant sequencing changes and their reason in the short change log below; do not rewrite the roadmap for every small fix. Changes to approved scope, stack or security rules need user approval and corresponding specification updates. For substantial features, use the plan template when appropriate; for small changes, implement and verify directly. AdMuse is inspiration only.
 
-## Now — Establish real application functionality
+## Now — Frontend refinement and portfolio readiness
 
-Human authentication, explicit account linking, PostgreSQL, and the project
-membership foundation are verified. Persistent Tasks and human Chat build on
-the project authorization boundary.
+Refine the live Looseleaf workspace around the accepted previews, with real data
+and the existing collaboration and MCP foundation. [Plan 20](../../prompts/20-frontend-refinement-and-portfolio-readiness.md)
+covers the shared shell, Authentication and Overview, Chat and Tasks, immersive
+Canvas, and Documents. Implementation is approved in slices. Gallery review and desktop and mobile
+evidence precede each live integration. The approved shared shell is integrated.
+The sign-in refinement remains in preview. The user withdrew the Overview redesign and restored the original composition.
+
+Built-in AI, hybrid RAG and Project Intelligence are temporarily deferred while
+this work takes priority. Their approved scope and privacy prerequisites remain
+in Later. Existing MCP collaboration remains part of the working core.
 
 ## Next — Make the first useful collaboration slice
 
@@ -138,6 +145,8 @@ Milestone order is flexible where prerequisites allow. No dates or mandatory pha
 Playwright can be used for screenshots/browser verification without creating an automated E2E suite. React Testing Library, MSW, coverage reports and Testcontainers are optional/deferred. Lefthook, extensive CI, k6, CodeQL, Trivy, Storybook, Turborepo, Redis and advanced observability remain deferred until a real need. Keep Git history and reviewed database migrations from their first use; never reset production data to make tests pass.
 
 ## Significant roadmap changes
+
+- 2026-12-20 — Prioritized the live Looseleaf refinement and portfolio readiness after MCP acceptance. Temporarily postponed built-in AI, RAG and Project Intelligence to bring the existing workspace closer to its accepted previews. [Plan 20](../../prompts/20-frontend-refinement-and-portfolio-readiness.md) is approved for staged implementation.
 
 
 - 2026-12-18 — Manual acceptance of the Canvas POC establishes the editor baseline and moves persistent Canvas into Next. The earlier Canvas mockup is historical.
