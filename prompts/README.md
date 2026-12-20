@@ -25,6 +25,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 16 | [Collaborative Documents](16-collaborative-documents.md) | done | Later · Hackathon-ready core |
 | 17 | [Persistent Collaborative Canvas](17-persistent-collaborative-canvas.md) | done | Completed · Accepted Canvas and Neon post-migration verification |
 | 18 | [Encrypted Project Vault](18-encrypted-project-vault.md) | done | Completed · Accepted human-only Vault; live OAuth and deployment checks pending |
+| 19 | [MCP Server and External Agent Integration](19-mcp-server-and-agent-integration.md) | done | User accepted after manual Claude Code testing · remaining client and hosted checks on the roadmap |
 
 ## Status and workflow
 

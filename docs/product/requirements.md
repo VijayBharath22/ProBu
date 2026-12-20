@@ -226,6 +226,8 @@ The vault is separate from chat and ordinary files. AI provider keys and agent c
 
 Illustrative tool families: project context, task list/create/claim/update, progress/blockers, channel list/read/send, document read/update, canvas read/edit, resource lookup, decision recording, project search and permitted activity. Exact names and schemas are not frozen. Never expose arbitrary SQL, unrestricted server code execution or raw storage access. Proposed additional safety boundaries: no agent membership/credential management, whole-project deletion or unrestricted human exports. These restrictions must be confirmed in the detailed authorization plan, not replaced with prompt-only guidance.
 
+Plan 19 supplies the 22 core tools for project context, Tasks and claims, shared Chat, Documents, Canvas and keyword search. Reader credentials can read eligible content. Contributors can also perform the approved writes and cannot assign humans. Any current human member can disable, revoke or downgrade an agent. Only its registrar can issue or rotate credentials, re-enable it or elevate its permissions. Departure revokes the registrar’s agents and clears their claims while preserving attribution.
+
 Connection UX should make it clear how to connect Codex, Claude Code and compatible clients without leaking credentials into shared docs or logs. Actual transport/auth compatibility must be tested; OAuth may be needed by specific clients.
 
 **Acceptance:** A real compatible client can connect, create a task and read it back without ProBu AI configuration; a second human sees the update and its agent attribution; a revoked credential is refused.

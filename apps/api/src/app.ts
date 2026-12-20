@@ -1,3 +1,5 @@
+import { mcpEndpoint } from "./mcp/endpoint.js";
+import { agentService } from "./agents/service.js";
 import { vaultReauthReturn } from "./auth/service.js";
 import { vaultRoutes } from "./vault/routes.js";
 import { vaultService } from "./vault/service.js";
@@ -152,6 +154,16 @@ export function createApp(options: {
     });
     next();
   });
+  if (database)
+    app.use(
+      "/api/mcp",
+      mcpEndpoint(database.db, {
+        origin: authOrigin,
+        publish: options.realtime?.publish,
+        publishChat: options.realtime?.publishChat,
+        collaboration: options.collaboration,
+      }),
+    );
   app.get("/api/auth-capabilities", (_request, response) => {
     response.json(authCapabilitiesSchema.parse(capabilities));
   });
@@ -402,6 +414,9 @@ export function createApp(options: {
     return options.realtime ? options.realtime.revoke(runFiles) : runFiles();
   };
   const projectApi = projectRoutes({
+    agents: database
+      ? agentService(database.db, options.realtime?.publish)
+      : undefined,
     service: database
       ? projectService(database.db, options.realtime?.publish)
       : undefined,

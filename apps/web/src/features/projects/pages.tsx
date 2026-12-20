@@ -1,3 +1,5 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LiveAgents } from "../agents/agent-live";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
@@ -20,6 +22,32 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const formatDate = (value: string) => date.format(new Date(value));
 
 export function Members({ project }: { project: Project }) {
+  return (
+    <Paper
+      as="section"
+      edge="cut"
+      tilt={false}
+      className="workspace-page agents-page"
+      key={project.id}
+    >
+      <h1>Members</h1>
+      <Tabs defaultValue="people">
+        <TabsList aria-label="Project members" variant="line">
+          <TabsTrigger value="people">People</TabsTrigger>
+          <TabsTrigger value="agents">AI Agents</TabsTrigger>
+        </TabsList>
+        <TabsContent value="people">
+          <People project={project} />
+        </TabsContent>
+        <TabsContent value="agents">
+          <LiveAgents projectId={project.id} />
+        </TabsContent>
+      </Tabs>
+    </Paper>
+  );
+}
+
+function People({ project }: { project: Project }) {
   const { id } = project;
   const query = useQueryClient();
   const memberList = useQuery({
@@ -91,7 +119,7 @@ export function Members({ project }: { project: Project }) {
         tilt={false}
         className="workspace-page project-sheet"
       >
-        <h1>Members</h1>
+        <h2>People</h2>
         {memberList.isPending && <p role="status">Loading members…</p>}
         {memberList.isError && (
           <p role="alert">

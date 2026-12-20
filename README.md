@@ -10,7 +10,7 @@ Tasks, chat, collaborative documents, architecture canvas and an encrypted secre
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle-4169E1?logo=postgresql&logoColor=white)
 ![Yjs](https://img.shields.io/badge/CRDT-Yjs-7C3AED)
-![MCP](https://img.shields.io/badge/MCP-in%20progress-F59E0B)
+![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-16836B)
 
 ![ProBu tour: overview, tasks, chat, documents, canvas and vault](docs/readme/tour.gif)
 
@@ -29,8 +29,8 @@ Tasks, chat, collaborative documents, architecture canvas and an encrypted secre
 | Collaborative documents (Yjs CRDT)                        | Done                                                |
 | Persistent collaborative architecture canvas              | Done                                                |
 | Encrypted project vault (AES-256-GCM)                     | Done                                                |
-| MCP server for coding agents (Streamable HTTP)            | **In progress**                                     |
-| Hybrid RAG: pgvector + full-text + Reciprocal Rank Fusion | **In progress**                                     |
+| MCP server for coding agents (Streamable HTTP)            | Done. Additional client and hosted checks pending. |
+| Hybrid RAG: pgvector + full-text + Reciprocal Rank Fusion | Planned                                             |
 | Portable `.probu` project archives                        | Planned                                             |
 | Hosted demo                                               | Planned (frontend on Netlify, backend host pending) |
 
@@ -107,7 +107,7 @@ flowchart LR
   SVC -.-> VEC
 ```
 
-Solid edges exist today. The MCP server and the pgvector index are in progress.
+Solid edges show the current architecture. The pgvector index is planned.
 
 **One rule matters most:** REST, MCP and (optional) built-in AI tools all call the **same application services**. Authorization and business rules live there, not in controllers or the UI.
 
@@ -175,9 +175,8 @@ Design: the "Looseleaf" paper-notebook visual language with semantic design toke
 
 ## Engineering highlights
 
-- **43 tables, 8 committed Drizzle migrations**, documented in the [data model](docs/architecture/data-model.md).
-- **~59K lines of TypeScript** across web, API and shared contracts.
-- **65 automated tests** across auth, projects, tasks, chat, files, documents, collaboration, canvas and vault. Each suite runs on its own isolated PostgreSQL database and covers allowed and denied access, revocation, tampering and concurrency races.
+- **46 tables and nine committed Drizzle migrations**, documented in the [data model](docs/architecture/data-model.md).
+- Plan 19 verification passed **78 API tests and six web Canvas tests**. PostgreSQL-backed tests use disposable databases. The suites cover access, revocation, retries, concurrent writes and content preservation.
 - Vault tests include ciphertext and tag tampering, forced nonce collision with rollback, and key-file failures.
 - A 94-check HTTP functional run against a real Neon database was recorded in [plan 18](prompts/18-encrypted-project-vault.md).
 - Every feature was planned, reviewed and closed out in a numbered plan under [`prompts/`](prompts/README.md).
@@ -193,6 +192,18 @@ Open <http://127.0.0.1:5173>. The sample workspace preview (no database needed) 
 
 For database setup, authentication providers, the vault key, file storage, tests and remote testing, see the **[setup and operations guide](docs/setup.md)**.
 
+## Connect an AI agent
+
+Open **Members → AI Agents → Connect agent**. Choose Reader for eligible project
+context and search or Contributor to also work with tasks, shared messages,
+documents and canvases. Copy the one-time credential and follow the client
+guide. Use HTTPS for network deployments.
+
+- [Claude Code](docs/agents/connect-claude-code.md)
+- [Codex](docs/agents/connect-codex.md)
+- [Antigravity](docs/agents/connect-antigravity.md)
+- [Cursor](docs/agents/connect-cursor.md)
+
 ## Commands
 
 | Command                                                                                                                                  | Purpose                                                                  |
@@ -201,6 +212,7 @@ For database setup, authentication providers, the vault key, file storage, tests
 | `pnpm lint` / `pnpm typecheck` / `pnpm build`                                                                                            | Lint, type-check and build all workspaces                                |
 | `pnpm format` / `pnpm format:check`                                                                                                      | Format or check formatting                                               |
 | `pnpm test:auth`, `test:projects`, `test:tasks`, `test:chat`, `test:files`, `test:documents`, `test:collab`, `test:canvas`, `test:vault` | Focused suites on isolated PostgreSQL (see [setup guide](docs/setup.md)) |
+| `pnpm test:agents` | Test agent identity, task claims and MCP on disposable PostgreSQL |
 | `pnpm db:generate` / `db:migrate` / `db:studio`                                                                                          | Generate, apply and inspect migrations                                   |
 
 ## Repository layout
@@ -209,6 +221,7 @@ For database setup, authentication providers, the vault key, file storage, tests
 apps/web            React app (feature folders: auth, tasks, chat, documents, canvas, vault…)
 apps/api            Express API (modules: auth, projects, tasks, chat, files, documents, collab, canvas, vault…)
 packages/contracts  Shared Zod schemas and types
+packages/document-schema  Shared document editor schema and Markdown support
 docs/               Product requirements, architecture, data model, roadmap, design references
 prompts/            Numbered implementation plans with verification results
 ```

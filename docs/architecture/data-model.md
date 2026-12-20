@@ -91,6 +91,53 @@ erDiagram
   invitation and lifecycle history. Removing another member and deleting a
   project or human account are outside the current application flows.
 
+### Connected agents
+
+Migration `0008_agent_integration` adds the principal discriminator,
+agent identity, credentials, audit and task claim state. A shadow
+`user` provides stable attribution for existing user foreign keys.
+Its immutable `principal_kind = 'agent'` is enforced in PostgreSQL.
+Database triggers reject shadow users in `session`, `account` and
+`project_memberships`. Better Auth independently checks principal kind
+before issuing a human session. Human membership remains the source
+for assignment and DM selectors.
+
+- `agents` scopes one shadow identity to a project. Immutable
+  `registered_by` refers to the historical human. The nullable
+  `registrar_membership_user_id` has a project-scoped FK to the live
+  membership and must match the historical registrar while present.
+  Only revoked agents can have a null live reference.
+- `agent_credentials` belong to a project-scoped agent. They persist
+  the public identifier, SHA-256 secret hash, expiration, revocation
+  and last-use metadata. The bearer secret is returned at issuance.
+- `agent_events` keep scoped, attributed lifecycle and claim-clear
+  history. Member departure locks the membership, revokes its agents
+  and credentials, clears their claims, records events and nulls the
+  live references before deleting the membership in the same
+  transaction. Rejoining does not restore agents or credentials.
+- For mutations the lock order is project when needed, membership,
+  agent, credential, operation receipt, then domain rows. Agent caps
+  take the stronger agent lock up front. The project order lock uses
+  `FOR NO KEY UPDATE` so FK key checks can proceed. Membership departure
+  and credential administration use the same order as writes.
+- Task-local edits lock the active task row and condition the update
+  on the expected version. Project serialization governs task-number
+  allocation, board ordering and assignment changes. Claims use a
+  separate 30-minute expiry and a monotonically increasing fencing
+  epoch on acquisition. They do not change task version or board
+  revision. All committed changes publish existing scoped invalidations.
+
+Neon ProBu development applied `0008` on 2026-12-20 after an isolated
+restore of the paired database and 17-file private-storage backup. The
+nine-entry ledger matched the committed migrations. The live schema
+matched a clean replay through `0008`, including the six user triggers.
+All pre-existing rows across 43 tables and all 17 private files matched
+after the controlled smoke. The pooled runtime verified that shadow
+agents cannot acquire human auth or membership records, and revocation
+clears claims and denies subsequent MCP access. The
+[Plan 19 migration record](../../prompts/19-mcp-server-and-agent-integration.md#neon-development-migration--2026-12-20)
+records the backup, replay and application verification.
+
 ### Tasks
 
 See the [task schema](../../apps/api/src/db/schema/tasks.ts),
@@ -213,6 +260,15 @@ drills. External Funnel and extended deployment reliability checks are tracked
 as pending deployment-verification work rather than as local implementation
 gaps.
 
+Agent document edits reuse `document_activity` operation fingerprints and
+unique receipt keys. The edit receipt stores the committed Yjs revision
+as a decimal string. The collaboration queue reconciles authoritative
+state with live Yjs before replay, and snapshot CAS, visibility epoch,
+agent/credential authorization and receipt are checked in the durable
+transaction. The agent search view considers only current-revision
+projections of eligible documents. File atoms are excluded from
+projected text.
+
 ### Canvas
 
 Migration `0006_military_penance.sql` adds five tables. The native structured
@@ -224,7 +280,7 @@ remain in the editor.
 | `canvases` | Project, title, visibility and visibility epoch, metadata version, creator/updater and timestamps. A scoped index supports title and ID pagination. Deletion creates a tombstone and schedules content purge after 30 days. |
 | `canvas_states` | One row per project and canvas. Bounded JSONB stores the element map and order. Separate columns store scene format and revision. |
 | `canvas_mutations` | Unique project, actor and operation ID. A canonical request hash and compact receipt allow authorized retries without duplicate writes. |
-| `canvas_activity` | Body-free human attribution for create, edit, rename, visibility and deletion. Edits coalesce per actor and canvas over 30 minutes. |
+| `canvas_activity` | Body-free actor attribution for create, edit, rename, visibility and deletion. Edits coalesce per actor and canvas over 30 minutes. |
 | `canvas_file_bindings` | Composite project/canvas and project/file references. One binding per stored file tracks live scene references and time of last detach. |
 
 The Canvas service locks current membership and session, serializes operation
@@ -249,6 +305,16 @@ The [Plan 17 record](../../prompts/17-persistent-collaborative-canvas.md)
 distinguishes current verification from unavailable original pre-migration
 evidence.
 
+Agent Canvas operations reuse `canvas_mutations` to persist the receipt
+and fingerprint of the semantic input. The native compiled operations
+are revision-checked with current visibility and visibility epoch under
+the scene lock. Layout runs before the transaction in a bounded worker
+or deterministic layered layout. Existing manual positioning is kept
+on additive edits. Agent reads and layout inputs omit image elements and dependent
+edges. Existing containers are fixed anchors during agent relayout. Container
+removal remains in the human editor so an agent cannot use a removal response to
+infer hidden attachments.
+
 ### Vault
 
 Migration `0007` adds human-only project environments, variable metadata, encrypted versions, nonce reservations, per-instance key identity, private audit and mutation receipts. It backfills a Development environment for existing projects. New project transactions seed the same default. The Vault service checks the actor’s live session and membership in PostgreSQL and serializes mutations via the project row. Scope constraints prevent cross-project environment and version references. The deferred current-version foreign key is specified in migration SQL to allow the secret row and its first version to be created atomically.
@@ -261,7 +327,7 @@ Migration `0007` adds human-only project environments, variable metadata, encryp
 
 ### Future persistence
 
-New tables for agent credentials, AI retrieval and its derived data, and archives are future work.
+Tables for AI retrieval, its derived data and archives are future work.
 Each feature plan will define its own tables. The existing board and column
 tables provide the foundation for future management of multiple boards and
 custom columns.

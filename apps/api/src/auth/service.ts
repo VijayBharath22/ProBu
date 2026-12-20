@@ -13,6 +13,7 @@ import {
   getOAuthState,
 } from "better-auth/api";
 import { z } from "zod";
+import { eq } from "drizzle-orm";
 
 import type { createDatabase } from "../db/client.js";
 import * as schema from "../db/schema/auth.js";
@@ -164,6 +165,14 @@ export function createHumanAuth(
       session: {
         create: {
           before: async (session, ctx) => {
+            const [principal] = await db
+              .select({ kind: schema.user.principalKind })
+              .from(schema.user)
+              .where(eq(schema.user.id, session.userId));
+            if (principal?.kind !== "human")
+              throw APIError.fromStatus("FORBIDDEN", {
+                message: "Human account required.",
+              });
             if (!ctx || ctx.path !== "/callback/:id") return;
             const intent = vaultReauthIntent.safeParse(
               (await getOAuthState())?.serverContext,
@@ -199,6 +208,10 @@ export function createHumanAuth(
       user: {
         create: {
           before: async (user, context) => {
+            if (user.email.toLowerCase().endsWith("@agents.probu.invalid"))
+              throw APIError.fromStatus("BAD_REQUEST", {
+                message: "Invalid email address.",
+              });
             if (
               context?.path.startsWith("/callback/") &&
               vaultReauthIntent.safeParse(

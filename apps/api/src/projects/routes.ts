@@ -1,7 +1,10 @@
+import type { agentService } from "../agents/service.js";
 import { canvasRoutes } from "../canvas/routes.js";
 import type { canvasService } from "../canvas/service.js";
 import {
   acceptInvitationSchema,
+  changeAgentSchema,
+  registerAgentSchema,
   createProjectSchema,
   invitationsSchema,
   issuedInvitationSchema,
@@ -42,6 +45,7 @@ export function projectRoutes(options: {
   service?: ReturnType<typeof projectService>;
   origin?: string;
   tasks?: ReturnType<typeof taskService>;
+  agents?: ReturnType<typeof agentService>;
   chat?: ReturnType<typeof chatService>;
   canvas?: ReturnType<typeof canvasService>;
   documents?: ReturnType<typeof documentService>;
@@ -136,6 +140,45 @@ export function projectRoutes(options: {
     if (!request.is("application/json"))
       throw new ProjectError(415, "JSON_REQUIRED");
     return request.body;
+  }
+
+  const agents = options.agents;
+  if (agents) {
+    router.get(
+      "/projects/:projectId/agents",
+      endpoint(async (_projects, actor, request, response) =>
+        response.json(await agents.list(actor, projectId(request))),
+      ),
+    );
+    router.post(
+      "/projects/:projectId/agents",
+      endpoint(async (_projects, actor, request, response) =>
+        response
+          .status(201)
+          .json(
+            await agents.register(
+              actor,
+              projectId(request),
+              parse(registerAgentSchema, body(request)),
+            ),
+          ),
+      ),
+    );
+    router.patch(
+      "/projects/:projectId/agents/:agentId",
+      endpoint(async (_projects, actor, request, response) => {
+        const id = projectIdSchema.safeParse(request.params.agentId);
+        if (!id.success) throw new ProjectError(404, "AGENT_NOT_FOUND");
+        return response.json(
+          await agents.change(
+            actor,
+            projectId(request),
+            id.data,
+            parse(changeAgentSchema, body(request)),
+          ),
+        );
+      }),
+    );
   }
 
   router.get(

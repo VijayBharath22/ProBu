@@ -1,0 +1,9 @@
+export class ProjectError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly current?: number,
+  ) {
+    super(code);
+  }
+}

@@ -92,6 +92,7 @@ export function createTaskPreview() {
           summary = "added a subtask";
           break;
         case "remove":
+        case "release":
           return;
         case "toggle": {
           const subtask = task.subtasks.find(({ id }) => id === change.subtask);

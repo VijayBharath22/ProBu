@@ -59,9 +59,17 @@ export function attachmentToFile(
 export const denied = (error: unknown) =>
   ["CHAT_UNAVAILABLE", "SIGN_IN_REQUIRED"].includes(projectError(error) ?? "");
 const tones: Person["tone"][] = ["teal", "lemon", "tomato", "grape"];
-export function face(value: { id: string; name: string }): Person {
+export function face(value: {
+  id: string;
+  name: string;
+  kind?: "human" | "agent";
+}): Person {
   const sum = [...value.id].reduce((n, char) => n + char.charCodeAt(0), 0);
-  return { ...value, tone: tones[sum % tones.length]! };
+  return {
+    ...value,
+    tone: tones[sum % tones.length]!,
+    agent: value.kind === "agent",
+  };
 }
 
 export function channel(

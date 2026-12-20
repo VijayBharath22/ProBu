@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { Node } from "@tiptap/core";
+import { documentFileNode } from "@probu/document-schema";
 import {
   NodeViewWrapper,
   ReactNodeViewRenderer,
@@ -61,40 +61,11 @@ function DocumentFileNode({ node, selected }: NodeViewProps) {
   );
 }
 
-function fileNode(name: "image" | "documentAttachment") {
-  return Node.create({
-    name,
-    group: "block",
-    atom: true,
-    selectable: true,
-    draggable: true,
-    addAttributes() {
-      return {
-        fileId: {
-          default: null,
-          parseHTML: (element) =>
-            documentIdSchema.safeParse(element.getAttribute("data-file-id"))
-              .data ?? null,
-        },
-      };
-    },
-    parseHTML() {
-      return [{ tag: `figure[data-document-node="${name}"][data-file-id]` }];
-    },
-    renderHTML({ node }) {
-      const parsed = documentIdSchema.safeParse(node.attrs.fileId);
-      return [
-        "figure",
-        {
-          "data-file-id": parsed.success ? parsed.data : "",
-          "data-document-node": name,
-        },
-      ];
-    },
-    addNodeView() {
-      return ReactNodeViewRenderer(DocumentFileNode);
-    },
-  });
-}
-export const DocumentImage = fileNode("image");
-export const DocumentAttachmentNode = fileNode("documentAttachment");
+export const DocumentImage = documentFileNode("image").extend({
+  addNodeView: () => ReactNodeViewRenderer(DocumentFileNode),
+});
+export const DocumentAttachmentNode = documentFileNode(
+  "documentAttachment",
+).extend({
+  addNodeView: () => ReactNodeViewRenderer(DocumentFileNode),
+});

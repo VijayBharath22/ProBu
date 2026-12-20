@@ -21,11 +21,10 @@ export function extractDocument(state: Uint8Array) {
       const node = nodes.pop();
       if (node instanceof Y.XmlElement) {
         const fileId = documentIdSchema.safeParse(node.getAttribute("fileId"));
-        if (
-          fileId.success &&
-          ["image", "documentAttachment"].includes(node.nodeName)
-        )
-          fileIds.add(fileId.data);
+        if (["image", "documentAttachment"].includes(node.nodeName)) {
+          if (fileId.success) fileIds.add(fileId.data);
+          continue;
+        }
         const children = node.toArray();
         for (let i = children.length - 1; i >= 0; i--) nodes.push(children[i]!);
       } else if (node instanceof Y.XmlText && !truncated) {

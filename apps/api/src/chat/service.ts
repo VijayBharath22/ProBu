@@ -1,3 +1,5 @@
+import { agentText } from "../agents/text.js";
+import { guardAgentWrite, type AgentActor } from "../agents/guard.js";
 import { createHash } from "node:crypto";
 import type {
   ChatSubscription,
@@ -48,6 +50,7 @@ import {
   chatScope,
   chatUnavailable,
   visibleConversation,
+  type ChatActor,
 } from "./policy.js";
 
 type Conversation = typeof conversations.$inferSelect;
@@ -62,7 +65,7 @@ const now = sql`clock_timestamp()`;
 const author = alias(user, "chat_author");
 const peer = alias(user, "chat_peer");
 const creator = alias(user, "chat_creator");
-const person = { id: user.id, name: user.name };
+const person = { id: user.id, name: user.name, kind: user.principalKind };
 const messageScope = (conversation: Conversation) =>
   and(
     eq(messages.projectId, conversation.projectId),
@@ -128,13 +131,21 @@ export function chatService(
   }
 
   function write<T>(
-    actor: HumanActor,
+    actor: ChatActor,
     projectId: string,
     work: (tx: Transaction) => Promise<T>,
   ) {
     return db.transaction(async (tx) => {
+      if (actor.kind === "agent") {
+        if (
+          actor.projectId !== projectId ||
+          !(await lockProject(tx, projectId))
+        )
+          throw chatUnavailable();
+        await guardAgentWrite(tx, actor);
+        return work(tx);
+      }
       if (
-        actor.kind !== "human" ||
         !(await chatMembership(tx, actor, projectId))[0] ||
         !(await lockProject(tx, projectId)) ||
         !(await chatMembership(tx, actor, projectId))[0]
@@ -146,7 +157,7 @@ export function chatService(
 
   async function requireConversation(
     tx: Transaction,
-    actor: HumanActor,
+    actor: ChatActor,
     projectId: string,
     id: string,
   ) {
@@ -175,7 +186,7 @@ export function chatService(
   }
 
   function notify(
-    actor: HumanActor,
+    actor: ChatActor,
     row: Conversation,
     change: ChatChange["change"],
   ) {
@@ -190,7 +201,7 @@ export function chatService(
 
   async function record(
     tx: Transaction,
-    actor: HumanActor,
+    actor: ChatActor,
     row: Conversation,
     kind: typeof activity.$inferInsert.kind,
     messageId?: string,
@@ -306,6 +317,92 @@ export function chatService(
   }
 
   return {
+    async listAgentChannels(actor: AgentActor, cursor: number, limit: number) {
+      return db
+        .select({ id: conversations.id, name: conversations.name })
+        .from(conversations)
+        .where(chatScope(db, actor, actor.projectId))
+        .orderBy(asc(conversations.name), asc(conversations.id))
+        .offset(cursor)
+        .limit(limit + 1);
+    },
+    agentHistory(
+      actor: AgentActor,
+      id: string,
+      input: { before?: string; after?: string; limit: number },
+    ) {
+      return db.transaction(
+        async (tx) => {
+          const row = await requireConversation(tx, actor, actor.projectId, id);
+          const quote = alias(messages, "quoted_message");
+          const quotedAuthor = alias(user, "quoted_author");
+          const selected = await tx
+            .select({
+              id: messages.id,
+              sequence: messages.sequence,
+              body: messages.body,
+              author: person,
+              createdAt: messages.createdAt,
+              version: messages.version,
+              omittedAttachments: messages.attachmentCount,
+              quote: {
+                id: quote.id,
+                text: quote.body,
+                authorId: quotedAuthor.id,
+                authorName: quotedAuthor.name,
+                authorKind: quotedAuthor.principalKind,
+              },
+            })
+            .from(messages)
+            .innerJoin(user, eq(user.id, messages.authorId))
+            .leftJoin(
+              quote,
+              and(
+                eq(quote.id, messages.quoteId),
+                eq(quote.projectId, row.projectId),
+                eq(quote.conversationId, row.id),
+                isNull(quote.deletedAt),
+              ),
+            )
+            .leftJoin(quotedAuthor, eq(quotedAuthor.id, quote.authorId))
+            .where(
+              and(
+                messageScope(row),
+                isNull(messages.deletedAt),
+                input.after === undefined
+                  ? undefined
+                  : gt(messages.sequence, BigInt(input.after)),
+                input.before === undefined
+                  ? undefined
+                  : lt(messages.sequence, BigInt(input.before)),
+              ),
+            )
+            .orderBy(
+              input.after === undefined
+                ? desc(messages.sequence)
+                : asc(messages.sequence),
+            )
+            .limit(input.limit + 1);
+          return selected.map((entry) => ({
+            ...entry,
+            sequence: String(entry.sequence),
+            body: agentText(entry.body ?? ""),
+            quote: entry.quote?.id
+              ? {
+                  id: entry.quote.id,
+                  excerpt: snippet(agentText(entry.quote.text ?? "")),
+                  author: {
+                    id: entry.quote.authorId,
+                    name: entry.quote.authorName,
+                    kind: entry.quote.authorKind,
+                  },
+                }
+              : null,
+          }));
+        },
+        { isolationLevel: "repeatable read", accessMode: "read only" },
+      );
+    },
     list(actor: HumanActor, projectId: string) {
       return read(actor, projectId, async (tx) => {
         const rows = await tx
@@ -514,11 +611,16 @@ export function chatService(
       });
     },
     async send(
-      actor: HumanActor,
+      actor: ChatActor,
       projectId: string,
       id: string,
       rawInput: z.input<typeof chatSend>,
     ) {
+      if (
+        actor.kind === "agent" &&
+        (rawInput.attachmentIds?.length || !rawInput.body.trim())
+      )
+        throw new ProjectError(400, "INVALID_CHAT_INPUT");
       const input = {
         ...rawInput,
         attachmentIds: rawInput.attachmentIds ?? [],
@@ -537,6 +639,7 @@ export function chatService(
         const [prior] = await tx
           .select({
             id: messages.id,
+            conversationId: messages.conversationId,
             body: messages.body,
             quoteId: messages.quoteId,
             attachmentFingerprint: messages.attachmentFingerprint,
@@ -544,7 +647,12 @@ export function chatService(
           .from(messages)
           .where(
             and(
-              messageScope(row),
+              actor.kind === "agent"
+                ? and(
+                    eq(messages.projectId, projectId),
+                    isNull(messages.deletedAt),
+                  )
+                : messageScope(row),
               eq(messages.authorId, actor.id),
               eq(messages.submissionId, input.submissionId),
             ),
@@ -556,7 +664,8 @@ export function chatService(
               : prior.body === input.body &&
                 prior.quoteId === (input.quoteId ?? null) &&
                 input.attachmentIds.length === 0;
-          if (!matches) throw new ProjectError(409, "CHAT_SUBMISSION_CONFLICT");
+          if (!matches || prior.conversationId !== row.id)
+            throw new ProjectError(409, "CHAT_SUBMISSION_CONFLICT");
           return { receipt: { id: prior.id }, row, created: false };
         }
         if (input.quoteId) await requireMessage(tx, row, input.quoteId);
@@ -580,29 +689,53 @@ export function chatService(
             createdAt: now,
           })
           .returning({ id: messages.id });
-        await attachFiles(
-          tx,
-          projectId,
-          id,
-          actor.id,
-          receipt!.id,
-          input.attachmentIds,
-          files?.policy,
-        );
+        if (input.attachmentIds.length)
+          await attachFiles(
+            tx,
+            projectId,
+            id,
+            actor.id,
+            receipt!.id,
+            input.attachmentIds,
+            files?.policy,
+          );
         return { receipt: receipt!, row, created: true };
       });
       if (result.created) notify(actor, result.row, "message");
       return result.receipt;
     },
     async changeMessage(
-      actor: HumanActor,
+      actor: ChatActor,
       projectId: string,
-      id: string,
+      id: string | undefined,
       messageId: string,
       input: z.infer<typeof chatEdit> | { version: number },
     ) {
+      if (actor.kind === "agent" && !("body" in input)) throw chatUnavailable();
       const { row, removedIds } = await write(actor, projectId, async (tx) => {
-        const row = await requireConversation(tx, actor, projectId, id);
+        const [target] =
+          id === undefined && actor.kind === "agent"
+            ? await tx
+                .select({ channel: messages.conversationId })
+                .from(messages)
+                .innerJoin(
+                  conversations,
+                  and(
+                    eq(messages.projectId, conversations.projectId),
+                    eq(messages.conversationId, conversations.id),
+                  ),
+                )
+                .where(
+                  and(
+                    chatScope(tx, actor, projectId),
+                    eq(messages.id, messageId),
+                    isNull(messages.deletedAt),
+                  ),
+                )
+            : [];
+        const channelId = id ?? target?.channel;
+        if (!channelId) throw chatUnavailable();
+        const row = await requireConversation(tx, actor, projectId, channelId);
         const message = await requireMessage(tx, row, messageId);
         if (message.authorId !== actor.id) throw chatUnavailable();
         if (message.version !== input.version)
@@ -631,7 +764,7 @@ export function chatService(
           const removed = await removeFiles(
             tx,
             projectId,
-            id,
+            channelId,
             messageId,
             actor.id,
           );
@@ -822,7 +955,11 @@ export function chatService(
             date: messages.createdAt,
             body: messages.body,
             attachmentCount: messages.attachmentCount,
-            author: { id: author.id, name: author.name },
+            author: {
+              id: author.id,
+              name: author.name,
+              kind: author.principalKind,
+            },
           })
           .from(messages)
           .innerJoin(

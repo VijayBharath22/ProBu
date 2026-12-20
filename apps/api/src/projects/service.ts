@@ -1,3 +1,5 @@
+import { ProjectError } from "../http/project-error.js";
+export { ProjectError } from "../http/project-error.js";
 import { createHash, randomBytes } from "node:crypto";
 import type {
   createProjectSchema,
@@ -9,6 +11,7 @@ import type { createDatabase } from "../db/client.js";
 import type { ProjectInvalidation } from "@probu/contracts";
 import { clearDepartingAssignments } from "../tasks/assignments.js";
 import { provisionTaskBoard } from "../tasks/provision.js";
+import { revokeDepartingAgents } from "../agents/service.js";
 import { provisionChat } from "../chat/provision.js";
 import {
   humanProjectPreferences as preferences,
@@ -23,15 +26,6 @@ import {
 type Database = ReturnType<typeof createDatabase>["db"];
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type HumanActor = { kind: "human"; id: string };
-
-export class ProjectError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-  ) {
-    super(code);
-  }
-}
 
 const notFound = () => new ProjectError(404, "PROJECT_NOT_FOUND");
 const unavailableInvitation = () =>
@@ -54,7 +48,7 @@ export async function lockProject(tx: Transaction, projectId: string) {
     .select(selection)
     .from(projects)
     .where(eq(projects.id, projectId))
-    .for("update");
+    .for("no key update");
   return project;
 }
 
@@ -256,17 +250,22 @@ export function projectService(
     },
 
     async leave(actor: HumanActor, id: string) {
-      await mutate(actor, id, async (tx) => {
+      const agentChanges = await mutate(actor, id, async (tx) => {
         const [remaining] = await tx
           .select({ total: count() })
           .from(memberships)
           .where(eq(memberships.projectId, id));
         if (remaining!.total === 1)
           throw new ProjectError(409, "FINAL_PROJECT_MEMBER");
+        const agentChanges = await revokeDepartingAgents(tx, actor, id);
         await clearDepartingAssignments(tx, id, actor);
         await tx.delete(memberships).where(membership(actor, id));
         await record(tx, actor, id, "left");
+        return agentChanges;
       });
+      if (agentChanges.changed) publish?.({ projectId: id, domain: "agents" });
+      if (agentChanges.claimsCleared)
+        publish?.({ projectId: id, domain: "tasks" });
       publish?.({ projectId: id, domain: "members" });
     },
 

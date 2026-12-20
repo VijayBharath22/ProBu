@@ -1,3 +1,4 @@
+import { AgentBadge } from "../agents/agent-badge";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
@@ -99,6 +100,7 @@ type DetailProps = {
   ) => void;
   add: (type: "comment" | "subtask", text: string) => Promise<boolean>;
   remove?: () => Promise<boolean>;
+  release?: () => Promise<boolean>;
   busy?: boolean;
   toggle: (id: string, done: boolean) => void;
 };
@@ -115,6 +117,7 @@ export function TaskDetail({
   add,
   toggle,
   remove,
+  release,
   busy,
 }: DetailProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -217,9 +220,21 @@ export function TaskDetail({
           <p className="workspace-caption">Tasks / {task.key ?? task.id}</p>
           <p className="task-help">
             Created {taskDate(task.created)} by{" "}
-            {(task.reporterName ?? reporter?.name)?.split(" ")[0] ??
-              "Project member"}
+            {task.reporterKind === "agent" ? (
+              <>
+                {task.reporterName} <AgentBadge />
+              </>
+            ) : (
+              ((task.reporterName ?? reporter?.name)?.split(" ")[0] ??
+              "Project member")
+            )}
             {task.updated && " · updated " + taskDate(task.updated)}
+            {task.updaterKind === "agent" && (
+              <>
+                {" "}
+                by {task.updaterName} <AgentBadge />
+              </>
+            )}
           </p>
         </div>
         <div className="task-detail-actions">
@@ -472,12 +487,13 @@ export function TaskDetail({
                     <TaskAvatar data={data} id={comment.actor} />
                     <div>
                       <strong>
-                        {
-                          (comment.name ?? memberName(comment.actor)).split(
-                            " ",
-                          )[0]
-                        }
+                        {comment.kind === "agent"
+                          ? comment.name
+                          : (comment.name ?? memberName(comment.actor)).split(
+                              " ",
+                            )[0]}
                       </strong>{" "}
+                      {comment.kind === "agent" && <AgentBadge />}
                       <time className="task-key" dateTime={comment.date}>
                         {taskDate(comment.date)}
                       </time>
@@ -523,8 +539,15 @@ export function TaskDetail({
                     <Icon name="clock" size={14} />
                     <p>
                       <strong>
-                        {(item.name ?? memberName(item.actor)).split(" ")[0]}
+                        {item.kind === "agent"
+                          ? item.name
+                          : (item.name ?? memberName(item.actor)).split(" ")[0]}
                       </strong>{" "}
+                      {item.kind === "agent" && (
+                        <>
+                          <AgentBadge />{" "}
+                        </>
+                      )}
                       {item.text}
                     </p>
                     <time className="task-key" dateTime={item.date}>
@@ -636,13 +659,39 @@ export function TaskDetail({
                   )}
                 </dd>
               </div>
+              {task.activeClaim && (
+                <div>
+                  <dt>Claim</dt>
+                  <dd>
+                    <AgentBadge /> {task.activeClaim.name}
+                    <p className="task-help">
+                      Until{" "}
+                      {new Date(task.activeClaim.expiresAt).toLocaleString()}
+                    </p>
+                    {task.activeClaim.note && <p>{task.activeClaim.note}</p>}
+                    {release && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void release()}
+                      >
+                        Release claim
+                      </Button>
+                    )}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>Reporter</dt>
                 <dd>
                   {reporter ? (
                     <TaskAvatar data={data} id={task.reporter} named />
                   ) : (
-                    (task.reporterName ?? "Project member")
+                    <>
+                      {task.reporterName ?? "Project member"}{" "}
+                      {task.reporterKind === "agent" && <AgentBadge />}
+                    </>
                   )}
                 </dd>
               </div>

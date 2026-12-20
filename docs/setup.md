@@ -199,6 +199,13 @@ deletion redaction, conversation isolation and DM departure/rejoin.
 The Tasks suite exercises real sessions, board provisioning, task ordering and
 versions, membership cleanup, attributed comments and soft deletion.
 
+## Agent and MCP integration tests
+
+Migrate a disposable loopback PostgreSQL database named `probu_plan19_test`.
+Set `PROBU_AGENT_TEST_DATABASE_URL` to its local connection URL and run
+`pnpm test:agents`. The suite exercises the two MCP protocol eras, scoped
+credentials and revocation, task claims, retries and content access.
+
 ## Collaborative Documents
 
 Apply the checked-in migrations to a disposable PostgreSQL database to exercise

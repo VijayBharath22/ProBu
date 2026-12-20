@@ -267,6 +267,11 @@ export function TaskWorkspace({
               ? () => perform({ type: "remove", id: task.id })
               : undefined
           }
+          release={
+            source.live
+              ? () => perform({ type: "release", id: task.id })
+              : undefined
+          }
           update={(fields) => {
             if (busy) return;
             if (fields.status) move(task.id, fields.status);

@@ -1,3 +1,5 @@
+import { guardAgentWrite, type AgentActor } from "../agents/guard.js";
+import { initialDocument } from "./agent-blocks.js";
 import { createHash } from "node:crypto";
 import {
   documentDetailSchema,
@@ -33,12 +35,13 @@ import {
   type DocumentTransaction,
 } from "./policy.js";
 
-import { searchDocumentContent } from "./projection.js";
+import { extractDocument, searchDocumentContent } from "./projection.js";
 
 type Database = ReturnType<typeof createDatabase>["db"];
 type Folder = typeof documentFolders.$inferSelect;
 type Action = typeof documentActivity.$inferInsert.action;
 type Scope = { actor: HumanActor; projectId: string };
+type CreateScope = { actor: HumanActor | AgentActor; projectId: string };
 type Versioned = z.infer<typeof deleteDocumentSchema>;
 type MutationReceipt = DocumentReceipt & { visibilityEpoch?: number };
 type Change = {
@@ -86,7 +89,8 @@ const metadataJson = sql`jsonb_build_object(
   'visibilityEpoch', d.visibility_epoch, 'version', d.version,
   'editedAt', case when s.last_editor_id is not null
     then to_char(s.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') end,
-  'editedBy', s.last_editor_id, 'createdBy', d.created_by
+  'editedBy', s.last_editor_id, 'createdBy', d.created_by,
+  'editorName', editor.name, 'editorKind', editor.principal_kind
 )`;
 
 export function documentService(
@@ -107,7 +111,7 @@ export function documentService(
   };
 
   async function mutate(
-    { actor, projectId }: Scope,
+    { actor, projectId }: CreateScope,
     kind: "folder" | "document",
     subjectId: string | null,
     intent: string,
@@ -120,12 +124,22 @@ export function documentService(
       .digest("hex");
     return db
       .transaction(async (tx) => {
-        await requireDocumentMembership(
-          tx,
-          actor,
-          projectId,
-          kind === "folder" ? folderUnavailable : documentUnavailable,
-        );
+        if (actor.kind === "agent") {
+          if (
+            actor.projectId !== projectId ||
+            kind !== "document" ||
+            intent !== "create"
+          )
+            throw documentUnavailable();
+          await guardAgentWrite(tx, actor);
+        } else {
+          await requireDocumentMembership(
+            tx,
+            actor,
+            projectId,
+            kind === "folder" ? folderUnavailable : documentUnavailable,
+          );
+        }
         await advisoryLock(
           tx,
           `doc-op:${projectId}:${actor.id}:${input.operationId}`,
@@ -143,6 +157,19 @@ export function documentService(
         if (previous) {
           if (previous.fingerprint !== fingerprint)
             conflict("DOCUMENT_OPERATION_CONFLICT");
+          if (actor.kind === "agent") {
+            const [visible] = await tx
+              .select({ id: documents.id })
+              .from(documents)
+              .where(
+                and(
+                  liveDocument(projectId, previous.subjectId),
+                  eq(documents.visibility, "ai_enabled"),
+                ),
+              )
+              .for("share");
+            if (!visible) throw documentUnavailable();
+          }
           const receipt: MutationReceipt = {
             id: previous.subjectId,
             version: Number(previous.details.version),
@@ -242,6 +269,7 @@ export function documentService(
           select jsonb_agg(${metadataJson} order by lower(d.title), d.id)
           from documents d
           join document_states s on s.project_id = d.project_id and s.document_id = d.id
+          left join "user" editor on editor.id = s.last_editor_id
           where d.project_id = m.project_id and d.deleted_at is null
         ), '[]') as documents
         from project_memberships m where m.project_id = ${projectId} and m.user_id = ${actor.id}
@@ -273,6 +301,7 @@ export function documentService(
         select ${metadataJson} as metadata, s.schema_version,
           coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name) order by depth desc) from parents), '[]') as path
         from selected d join document_states s on s.project_id = d.project_id and s.document_id = d.id
+        left join "user" editor on editor.id = s.last_editor_id
       `);
       if (!row) throw documentUnavailable();
       return documentDetailSchema.parse({
@@ -290,7 +319,23 @@ export function documentService(
       });
     },
 
-    create(scope: Scope, input: z.infer<typeof createDocumentSchema>) {
+    create(
+      scope: CreateScope,
+      input: z.infer<typeof createDocumentSchema> & { markdown?: string },
+    ) {
+      if (scope.actor.kind === "agent" && input.visibility !== "ai_enabled")
+        throw documentUnavailable();
+      const initial =
+        scope.actor.kind === "agent"
+          ? initialDocument(input.markdown ?? "")
+          : undefined;
+      if (
+        initial &&
+        initial.byteLength >
+          (options.maxDocumentBytes ?? documentLimits.snapshotBytes)
+      )
+        throw new ProjectError(413, "DOCUMENT_SIZE");
+      const projection = initial ? extractDocument(initial) : undefined;
       return mutate(
         scope,
         "document",
@@ -299,6 +344,21 @@ export function documentService(
         input,
         true,
         async (tx) => {
+          if (scope.actor.kind === "agent" && input.folderId) {
+            const [sharedFolder] = await tx
+              .select({ id: documents.id })
+              .from(documents)
+              .where(
+                and(
+                  eq(documents.projectId, scope.projectId),
+                  eq(documents.folderId, input.folderId),
+                  isNull(documents.deletedAt),
+                  eq(documents.visibility, "ai_enabled"),
+                ),
+              )
+              .limit(1);
+            if (!sharedFolder) throw folderUnavailable();
+          }
           await requireFolder(tx, scope.projectId, input.folderId);
           const count = await tx.$count(
             documents,
@@ -322,7 +382,20 @@ export function documentService(
             documentId: doc!.id,
             projectId: scope.projectId,
             schemaVersion: documentSchemaVersion,
+            ...(initial && {
+              state: Buffer.from(initial),
+              revision: 1n,
+              lastEditorId: scope.actor.id,
+            }),
           });
+          if (projection)
+            await tx.insert(documentSearchContent).values({
+              projectId: scope.projectId,
+              documentId: doc!.id,
+              sourceRevision: 1n,
+              bodyText: projection.text,
+              truncated: projection.truncated,
+            });
           return {
             receipt: doc!,
             action: "document_created",

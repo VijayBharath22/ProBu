@@ -1,6 +1,7 @@
 import { taskPriorities } from "@probu/contracts";
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -18,6 +19,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { agents } from "./agents.js";
 import { user } from "./auth.js";
 import { projects, projectMemberships } from "./projects.js";
 
@@ -95,6 +97,13 @@ export const tasks = pgTable(
       .references(() => user.id),
     createdAt: time("created_at").defaultNow().notNull(),
     updatedAt: time("updated_at").defaultNow().notNull(),
+    claimedBy: text("claimed_by"),
+    claimedAt: time("claimed_at"),
+    claimExpiresAt: time("claim_expires_at"),
+    claimEpoch: bigint("claim_epoch", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    claimNote: varchar("claim_note", { length: 200 }),
     deletedAt: time("deleted_at"),
     deletedBy: text("deleted_by").references(() => user.id),
   },
@@ -108,6 +117,23 @@ export const tasks = pgTable(
       ],
       name: "tasks_column_scope",
     }),
+    foreignKey({
+      columns: [t.projectId, t.claimedBy],
+      foreignColumns: [agents.projectId, agents.id],
+      name: "tasks_claim_agent_scope",
+    }),
+    index("tasks_claimed_by")
+      .on(t.projectId, t.claimedBy)
+      .where(sql`${t.claimedBy} is not null`),
+    check(
+      "tasks_claim_state",
+      sql`
+      ${t.claimEpoch} >= 0
+      and (${t.claimedBy} is null) = (${t.claimExpiresAt} is null)
+      and (${t.claimedBy} is null) = (${t.claimedAt} is null)
+      and (${t.claimedBy} is not null or ${t.claimNote} is null)
+    `,
+    ),
     unique("tasks_scope").on(t.projectId, t.id),
     unique("tasks_project_number").on(t.projectId, t.number),
     uniqueIndex("tasks_column_active_position")

@@ -175,6 +175,14 @@ export function createWorkspaceRoutes(
                   ? "documents/:documentId?"
                   : module.slug,
           handle: { workspaceModule: module },
+          ...(module.slug === "members"
+            ? {
+                lazy: async () => ({
+                  Component: (await import("../agents/agent-preview"))
+                    .AgentPreview,
+                }),
+              }
+            : {}),
           ...(module.slug === "overview"
             ? {
                 loader: ({ params, request }) =>
@@ -257,7 +265,11 @@ export function createWorkspaceRoutes(
                           />
                         ),
                       }
-                    : { element: <Destination module={module} /> }),
+                    : {
+                        ...(module.slug === "members"
+                          ? {}
+                          : { element: <Destination module={module} /> }),
+                      }),
         })),
         { path: "account", element: <Destination /> },
         { path: "*", Component: MissingModule },

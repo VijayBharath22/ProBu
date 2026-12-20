@@ -1,3 +1,10 @@
+import { agentService } from "../src/agents/service.js";
+import { admitAgent } from "../src/agents/guard.js";
+import { loadAgentDocument, saveAgentDocument } from "../src/collab/store.js";
+import {
+  editDocumentBlocks,
+  type AgentDocumentOps,
+} from "../src/documents/agent-blocks.js";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -225,6 +232,205 @@ describe.skipIf(!configured)(
       text.insert(0, content);
       return text;
     }
+
+    it("recovers committed agent edits into live state without duplicating them or losing human edits", async () => {
+      const { projectId, id } = await create();
+      const registered = await agentService(database.db).register(
+        { kind: "human", id: alice.id },
+        projectId,
+        {
+          name: "Document test agent",
+          client: "codex",
+          expiresInDays: 30,
+          preset: "contributor",
+        },
+      );
+      const actor = (await admitAgent(
+        database.db,
+        registered.credential.token,
+      ))!;
+      const human = connect(bob, id);
+      try {
+        await expect.poll(() => human.provider.synced).toBe(true);
+        await collaboration.applyAgentEdit(actor, id, randomUUID(), [
+          { op: "append", markdown: "First agent block" },
+        ]);
+        await expect
+          .poll(() => body(human.document).toString())
+          .toContain("First agent block");
+        const current = (await loadAgentDocument(database.db, projectId, id))!;
+        const operationId = randomUUID();
+        const ops: AgentDocumentOps = [
+          { op: "append", markdown: "Committed and not yet broadcast" },
+        ];
+        const fingerprint = createHash("sha256")
+          .update(JSON.stringify(["edit", id, ops]))
+          .digest("hex");
+        const scratch = new Y.Doc();
+        Y.applyUpdate(scratch, current.state!);
+        editDocumentBlocks(scratch, ops);
+        const state = Y.encodeStateAsUpdate(scratch);
+        scratch.destroy();
+        let replay!: ReturnType<typeof collaboration.applyAgentEdit>;
+        await database.db.transaction(async (tx) => {
+          const key = `doc-op:${projectId}:${actor.id}:${operationId}`;
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
+          );
+          const {
+            rows: [holder],
+          } = await tx.execute<{ pid: number }>(
+            sql`select pg_backend_pid() as pid`,
+          );
+          replay = collaboration.applyAgentEdit(actor, id, operationId, ops);
+          void replay.catch(() => {});
+          // The request has loaded the earlier snapshot when it reaches
+          // this lock. Commit a receipt before letting it read the receipt.
+          await expect
+            .poll(async () => {
+              const { rows } = await database.db.execute<{
+                waiting: boolean;
+              }>(sql`
+              select exists (
+                select 1 from pg_locks
+                where locktype = 'advisory' and not granted
+                  and ${holder!.pid} = any(pg_blocking_pids(pid))
+              ) as waiting
+            `);
+              return rows[0]?.waiting;
+            })
+            .toBe(true);
+          const committed = await saveAgentDocument(tx, actor, id, {
+            operationId,
+            fingerprint,
+            epoch: current.epoch,
+            revision: current.revision,
+            schemaVersion: current.schemaVersion,
+            state,
+          });
+          expect(committed.outcome).toBe("saved");
+          expect(body(human.document).toString()).not.toContain(
+            "Committed and not yet broadcast",
+          );
+          append(human.document, "Ongoing human input");
+        });
+        expect((await replay).changed).toBe(false);
+        await expect
+          .poll(
+            () =>
+              body(human.document)
+                .toString()
+                .match(/Committed and not yet broadcast/g)?.length,
+          )
+          .toBe(1);
+        await expect
+          .poll(() => body(human.document).toString())
+          .toContain("Ongoing human input");
+        await expect
+          .poll(async () => {
+            const stored = await loadAgentDocument(database.db, projectId, id);
+            const archive = new Y.Doc();
+            try {
+              Y.applyUpdate(archive, stored!.state!);
+              return body(archive).toString();
+            } finally {
+              archive.destroy();
+            }
+          })
+          .toContain("Ongoing human input");
+        const retryId = randomUUID();
+        const retryOps: AgentDocumentOps = [
+          { op: "append", markdown: "Retry after failed commit" },
+        ];
+        await database.db.execute(
+          sql`alter table document_states add constraint plan19_test_reject_snapshot check (revision < 0) not valid`,
+        );
+        try {
+          await expect(
+            collaboration.applyAgentEdit(actor, id, retryId, retryOps),
+          ).rejects.toMatchObject({
+            cause: { code: "23514" },
+          });
+          expect(body(human.document).toString()).not.toContain(
+            "Retry after failed commit",
+          );
+        } finally {
+          await database.db.execute(
+            sql`alter table document_states drop constraint plan19_test_reject_snapshot`,
+          );
+        }
+        await collaboration.applyAgentEdit(actor, id, retryId, retryOps);
+        await expect
+          .poll(
+            () =>
+              body(human.document)
+                .toString()
+                .match(/Retry after failed commit/g)?.length,
+          )
+          .toBe(1);
+
+        await api
+          .put(`/api/projects/${projectId}/documents/${id}/visibility`)
+          .set({ Origin: origin, Cookie: alice.cookie })
+          .send({
+            visibility: "human_only",
+            version: 1,
+            operationId: randomUUID(),
+          })
+          .expect(200);
+        await expect(
+          collaboration.applyAgentEdit(actor, id, retryId, retryOps),
+        ).rejects.toMatchObject({ status: 404 });
+        await api
+          .delete(`/api/projects/${projectId}/documents/${id}`)
+          .set({ Origin: origin, Cookie: alice.cookie })
+          .send({ version: 2, operationId: randomUUID() })
+          .expect(200);
+        await expect(
+          collaboration.applyAgentEdit(actor, id, retryId, retryOps),
+        ).rejects.toMatchObject({ status: 404 });
+      } finally {
+        human.close();
+      }
+    });
+
+    it("refuses oversized agent updates without storing a revision", async () => {
+      const { projectId, id } = await create();
+      const { credential } = await agentService(database.db).register(
+        { kind: "human", id: alice.id },
+        projectId,
+        {
+          name: "Size limit agent",
+          client: "codex",
+          expiresInDays: 30,
+          preset: "contributor",
+        },
+      );
+      const actor = (await admitAgent(database.db, credential.token))!;
+      const auth = createHumanAuth(database.db, {
+        origin,
+        secret: "disposable-collaboration-size-limit-secret",
+      });
+      const limited = collaborationServer(database.db, auth, {
+        debounce: 150,
+        maxDebounce: 800,
+        revocationInterval: 200,
+        maxDocumentBytes: 1024,
+      });
+      const baseline = await loadAgentDocument(database.db, projectId, id);
+      try {
+        await expect(
+          limited.applyAgentEdit(actor, id, randomUUID(), [
+            { op: "append", markdown: "Synthetic ".repeat(300) },
+          ]),
+        ).rejects.toMatchObject({ status: 413, code: "DOCUMENT_SIZE" });
+        expect(await loadAgentDocument(database.db, projectId, id)).toEqual(
+          baseline,
+        );
+      } finally {
+        await limited.close();
+      }
+    });
 
     it("rejects missing cookies, foreign members and incompatible schema", async () => {
       const { id } = await create(false);

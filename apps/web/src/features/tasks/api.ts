@@ -71,6 +71,10 @@ export const liveTaskApi = {
         .data,
     );
   },
+  async release(project: string, task: string) {
+    await projectClient.post(path(project, task) + "/release", {});
+    return { id: task };
+  },
   async remove(
     project: string,
     task: string,
