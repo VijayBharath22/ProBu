@@ -1,54 +1,188 @@
+import { useRef, type ReactNode } from "react";
 import { Link, useLoaderData, useOutletContext } from "react-router";
+import { defaultTaskColumns } from "@probu/contracts";
 import { Icon } from "@/components/ui/icon";
-import { Paper } from "@/components/ui/paper";
+import { taskPath } from "../tasks/task-model";
 import {
   projectPath,
   type ProjectWorkspaceData,
   type WorkspaceProject,
 } from "../workspace/workspace-model";
-import { previewView } from "./overview-adapters";
-import type { OverviewData, OverviewFixture } from "./overview-model";
-import {
-  AgentsPanel,
-  CanvasPreview,
-  formatDate,
-  MemberAvatar,
-  ProjectCalendar,
-  QuickActions,
-  TaskSheet,
-} from "./overview-sections";
+import type {
+  OverviewCard,
+  OverviewData,
+  OverviewTask,
+} from "./overview-model";
+import { SceneSketch } from "./overview-sections";
 import "./overview.css";
-import "./overview-live.css";
 
-import { taskPath } from "../tasks/task-model";
+const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en", { ...options, timeZone: "UTC" }).format(
+    new Date(date),
+  );
 
-const resourceIcons = {
-  repository: "code",
-  archive: "archive",
-  map: "map",
-  reference: "file-text",
-} as const;
+function Notebook({ children, busy }: { children: ReactNode; busy?: boolean }) {
+  return (
+    <div className="notebook-scroll" aria-busy={busy}>
+      <article className="notebook" aria-labelledby="overview-title">
+        {children}
+      </article>
+    </div>
+  );
+}
 
-const greeting = (hour: number) =>
-  hour < 5
-    ? "Good evening,"
-    : hour < 12
-      ? "Good morning,"
-      : hour < 18
-        ? "Good afternoon,"
-        : "Good evening,";
+function NotebookPage({
+  second,
+  children,
+}: {
+  second?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="notebook-page" data-second={second || undefined}>
+      <span className="notebook-grain" aria-hidden="true" />
+      <span className="notebook-holes" aria-hidden="true" />
+      {second && <span className="notebook-ribbon" aria-hidden="true" />}
+      {children}
+    </div>
+  );
+}
 
-/** Development preview route: fixture data through the shared composition. */
+function NotebookProgress({ data }: { data: OverviewData }) {
+  const { completed, planned } = data.totals;
+  const percent = planned ? Math.round((completed / planned) * 100) : 0;
+  return (
+    <section className="notebook-progress" aria-label="Project progress">
+      <div className="notebook-ring" aria-hidden="true">
+        <svg viewBox="0 0 144 144" fill="none">
+          <circle cx="72" cy="72" r="65" />
+          <circle cx="72" cy="72" r="51" />
+          {percent > 0 && (
+            <circle
+              cx="72"
+              cy="72"
+              r="65"
+              pathLength="100"
+              strokeDasharray={`${percent} 100`}
+              transform="rotate(-90 72 72)"
+            />
+          )}
+        </svg>
+        <strong>{percent}%</strong>
+      </div>
+      <div>
+        <p className="notebook-progress-label">
+          {completed} of {planned} tasks done
+        </p>
+        <div className="notebook-segments" aria-hidden="true">
+          {defaultTaskColumns
+            .filter(({ key }) => data.statusCounts[key] > 0)
+            .map(({ key }) => (
+              <span
+                key={key}
+                data-status={key}
+                style={{ flexGrow: data.statusCounts[key] }}
+              />
+            ))}
+        </div>
+        <ul className="notebook-legend">
+          {defaultTaskColumns.map(({ key, label }) => (
+            <li key={key} data-status={key}>
+              {label} <small>{data.statusCounts[key]}</small>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function StatusMark({ task }: { task: OverviewTask }) {
+  return (
+    <span
+      className="notebook-task-status"
+      data-status={task.blocked ? "blocked" : task.status}
+    >
+      {task.blocked
+        ? "Blocked"
+        : defaultTaskColumns.find(({ key }) => key === task.status)?.label}
+    </span>
+  );
+}
+
+function RecentCards({
+  cards,
+  kind,
+  path,
+}: {
+  cards: readonly OverviewCard[];
+  kind: "documents" | "canvases";
+  path: string;
+}) {
+  return (
+    <section
+      className="notebook-recent-section"
+      aria-labelledby={`overview-${kind}`}
+    >
+      <header className="notebook-heading">
+        <h2 id={`overview-${kind}`}>Recent {kind}</h2>
+        <Link to={path} aria-label={`View all ${kind}`}>
+          View all →
+        </Link>
+      </header>
+      {cards.length ? (
+        <ul className="notebook-card-stack" data-kind={kind}>
+          {cards.map((card) => (
+            <li key={card.id}>
+              <Link
+                className="notebook-card"
+                to={card.href ?? path}
+                aria-label={`${card.title}${card.locked ? ", human only" : ""}`}
+              >
+                <span className="notebook-card-title">
+                  {card.locked && <Icon name="lock" size={13} />}
+                  {card.title}
+                </span>
+                {kind === "documents" ? (
+                  <span className="notebook-card-lines" aria-hidden="true" />
+                ) : (
+                  <span className="notebook-card-diagram">
+                    {card.scene?.nodes.length ? (
+                      <SceneSketch scene={card.scene} />
+                    ) : (
+                      <Icon
+                        name={card.locked ? "lock" : "git-branch"}
+                        size={26}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                )}
+                <span className="notebook-card-time">{card.updated}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="notebook-empty">No {kind} yet.</p>
+      )}
+    </section>
+  );
+}
+
 export function ProjectOverview() {
   const { project, profile } = useOutletContext<ProjectWorkspaceData>();
-  const fixture = useLoaderData() as OverviewFixture | null;
-  if (!fixture) return <OverviewNotice />;
-  return (
+  const data = useLoaderData() as OverviewData | null;
+  return data ? (
     <OverviewView
-      data={previewView(fixture)}
+      key={project.slug}
+      data={data}
       project={project}
       viewerName={profile.name}
+      preview
     />
+  ) : (
+    <OverviewNotice />
   );
 }
 
@@ -56,455 +190,287 @@ export function OverviewView({
   data,
   project,
   viewerName,
+  preview,
+  completeTask,
+  pendingTask,
+  completionMessage,
+  completionError,
+  chatPending,
+  chatFailure,
 }: {
   data: OverviewData;
   project: WorkspaceProject;
   viewerName: string;
+  preview?: boolean;
+  completeTask?: (task: OverviewTask) => void;
+  pendingTask?: string;
+  completionMessage?: string;
+  completionError?: string;
+  chatPending?: boolean;
+  chatFailure?: { retry: () => void };
 }) {
-  const completion = data.totals.planned
-    ? Math.round((data.totals.completed / data.totals.planned) * 100)
-    : 0;
-  const members = new Map(data.members.map((member) => [member.id, member]));
+  const taskListLink = useRef<HTMLAnchorElement>(null);
   const tasks = projectPath(project, "tasks");
   const chat = projectPath(project, "chat");
-  const documents = projectPath(project, "documents");
-  const live = data.mode === "live";
+  const greeting =
+    data.hour < 5 || data.hour >= 18
+      ? "Evening"
+      : data.hour < 12
+        ? "Morning"
+        : "Afternoon";
+  const firstName = viewerName.trim().split(/\s+/)[0] || "there";
 
   return (
-    <div className="overview-scroll" data-mode={data.mode}>
-      <article className="overview-layout" aria-labelledby="overview-title">
-        <div className="overview-columns">
-          <div className="overview-column">
-            <header className="overview-intro">
-              <p className="overview-meta overview-dateline">
-                <time dateTime={data.date}>
-                  {formatDate(data.date, { weekday: "short" })} ·{" "}
-                  {formatDate(data.date, { month: "short", day: "numeric" })} ·{" "}
-                  {data.date.slice(0, 4)}
-                </time>
-              </p>
-              <h1 id="overview-title">
-                {greeting(data.hour)}
-                <br />
-                {viewerName.split(" ")[0]}.
-              </h1>
-              <p className="overview-project-status">
-                <strong>{project.name}</strong>
-                {data.totals.planned > 0 ? (
-                  <>
-                    {" "}
-                    is <mark>{completion}% done</mark>
-                    {data.status ? <> · {data.status}</> : null}.
-                  </>
-                ) : (
-                  <> has no tasks yet.</>
-                )}
-              </p>
-              {project.description && (
-                <p className="overview-description">{project.description}</p>
-              )}
-              <dl className="overview-stats">
-                {data.stats.map(({ value, label }) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{String(value).padStart(2, "0")}</dd>
-                  </div>
-                ))}
-              </dl>
-            </header>
-
-            <TaskSheet data={data} project={project} />
-          </div>
-
-          <div className="overview-column">
-            <Paper
-              as="section"
-              aria-labelledby="overview-pulse"
-              stock="slip"
-              className="overview-panel overview-pulse"
-              tape="top"
-              tilt={0.25}
-            >
-              <header className="overview-heading">
-                <h2 id="overview-pulse">
-                  <Icon
-                    name={data.pulse.sparkle ? "sparkles" : "trending-up"}
-                    size={16}
-                  />{" "}
-                  {data.pulse.title}
-                </h2>
-                <span className="overview-meta">{data.pulse.note}</span>
-              </header>
-              <ul className="overview-pulse-list">
-                {data.pulse.items.map(({ icon, term, text, href }) => (
-                  <li key={term}>
-                    <Icon name={icon} size={15} />
-                    <p>
-                      <strong>{term}</strong> ·{" "}
-                      {href ? (
-                        <Link className="overview-activity-link" to={href}>
-                          {text}
-                        </Link>
-                      ) : (
-                        text
+    <Notebook>
+      <NotebookPage>
+        <header className="notebook-intro">
+          <p>
+            <time dateTime={data.date}>
+              {dateLabel(data.date, {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </time>{" "}
+            · {project.name}
+          </p>
+          <h1 id="overview-title">
+            <span>
+              {greeting}, {firstName}.
+            </span>
+          </h1>
+        </header>
+        <NotebookProgress data={data} />
+        <section className="notebook-tasks" aria-labelledby="overview-tasks">
+          <header className="notebook-heading">
+            <h2 id="overview-tasks">My tasks</h2>
+            <Link className="notebook-new-task" to={`${tasks}?new=1`}>
+              + New task
+            </Link>
+            <Link ref={taskListLink} to={`${tasks}?scope=my`}>
+              View all <span className="sr-only">my tasks</span> →
+            </Link>
+          </header>
+          {data.tasks.length ? (
+            <ul className="notebook-task-list">
+              {data.tasks.map((task) => (
+                <li key={task.id}>
+                  {completeTask && task.version && !task.complete ? (
+                    <button
+                      className="notebook-checkbox"
+                      type="button"
+                      aria-label={`Complete ${task.title}`}
+                      aria-disabled={Boolean(pendingTask)}
+                      onClick={() => {
+                        if (pendingTask) return;
+                        taskListLink.current?.focus();
+                        completeTask(task);
+                      }}
+                    >
+                      {pendingTask === task.id && (
+                        <Icon name="clock" size={15} />
                       )}
-                    </p>
+                    </button>
+                  ) : (
+                    <span className="notebook-checkbox" aria-hidden="true">
+                      {task.complete && <Icon name="check" size={16} />}
+                    </span>
+                  )}
+                  <Link
+                    className="notebook-task-title"
+                    to={taskPath(project, task.id)}
+                  >
+                    {task.title}
+                  </Link>
+                  <span className="notebook-task-key">{task.key}</span>
+                  {task.due && (
+                    <time dateTime={task.due}>
+                      {dateLabel(task.due, { month: "short", day: "numeric" })}
+                    </time>
+                  )}
+                  <StatusMark task={task} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="notebook-empty">
+              You have no open tasks assigned to you.
+            </p>
+          )}
+          <p className="sr-only" role="status">
+            {completionMessage}
+          </p>
+          {completionError && (
+            <p className="notebook-error" role="alert">
+              {completionError}
+            </p>
+          )}
+        </section>
+        <section className="notebook-chats" aria-labelledby="overview-chats">
+          <header className="notebook-heading">
+            <h2 id="overview-chats">My chats</h2>
+            <Link to={chat}>Open chat →</Link>
+          </header>
+          {chatPending ? (
+            <p className="notebook-empty" role="status">
+              Loading chats…
+            </p>
+          ) : chatFailure ? (
+            <p className="notebook-empty">
+              Chat previews are unavailable.{" "}
+              <button type="button" onClick={chatFailure.retry}>
+                Try again
+              </button>
+            </p>
+          ) : data.chats.length ? (
+            <ul className="notebook-chat-list">
+              {data.chats.map((item) => (
+                <li key={item.id}>
+                  <Link to={item.href ?? chat}>
+                    <span className="notebook-channel-icon" aria-hidden="true">
+                      #
+                    </span>
+                    <span className="notebook-chat-copy">
+                      <strong>{item.title}</strong>
+                      <span>{item.excerpt}</span>
+                    </span>
+                    <span className="notebook-chat-meta">
+                      {item.time}
+                      {item.unread && (
+                        <small aria-label={`${item.unread} unread`}>
+                          {item.unread}
+                        </small>
+                      )}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="notebook-empty">No recent shared chats.</p>
+          )}
+        </section>
+        {preview && <p className="notebook-preview-caption">Dev preview</p>}
+      </NotebookPage>
+      <NotebookPage second>
+        <p className="notebook-right-title">What’s happening</p>
+        <section className="notebook-agents" aria-labelledby="overview-agents">
+          <h2 id="overview-agents">Agents at work</h2>
+          {data.agents.length ? (
+            <ul>
+              {data.agents.map((agent) => {
+                const note = (
+                  <>
+                    <strong>
+                      <span className="notebook-agent-icon">
+                        <Icon name="sparkles" size={17} />
+                      </span>
+                      {agent.name}
+                    </strong>
+                    <span className="notebook-agent-note">{agent.note}</span>
+                    {agent.time && <small>{agent.time}</small>}
+                  </>
+                );
+                return (
+                  <li key={agent.id}>
+                    {agent.href ? (
+                      <Link to={agent.href}>{note}</Link>
+                    ) : (
+                      <div>{note}</div>
+                    )}
                   </li>
-                ))}
-              </ul>
-              {data.pulse.callout && (
-                <div className="overview-pulse-callout">
-                  <Icon name="lightbulb" size={15} />
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="notebook-empty">
+              No connected agents with activity to show.
+            </p>
+          )}
+        </section>
+        <section
+          className="notebook-activity"
+          aria-labelledby="overview-activity"
+        >
+          <h2 id="overview-activity">Recent activity</h2>
+          {data.activity.length ? (
+            <ol>
+              {data.activity.map((event) => (
+                <li key={event.id}>
+                  <span
+                    className="notebook-activity-dot"
+                    data-agent={event.agent || undefined}
+                    aria-hidden="true"
+                  >
+                    <Icon
+                      name={event.agent ? "sparkles" : "circle-check"}
+                      size={15}
+                    />
+                  </span>
                   <p>
-                    <strong>{data.pulse.callout.term}</strong> ·{" "}
-                    {data.pulse.callout.href ? (
-                      <Link
-                        className="overview-activity-link"
-                        to={data.pulse.callout.href}
-                      >
-                        {data.pulse.callout.text}
+                    {event.actor} {event.action}{" "}
+                    {event.href ? (
+                      <Link to={event.href} title={event.detail}>
+                        {event.subject}
                       </Link>
                     ) : (
-                      data.pulse.callout.text
+                      <mark>{event.subject}</mark>
                     )}
                   </p>
-                </div>
-              )}
-              <footer className="overview-pulse-footer">
-                <span className="overview-meta">Related modules</span>
-                <div>
-                  <Link className="overview-link" to={chat}>
-                    Chat
-                  </Link>
-                  <Link className="overview-link" to={tasks}>
-                    Tasks
-                  </Link>
-                  <Link className="overview-link" to={documents}>
-                    Documents
-                  </Link>
-                </div>
-              </footer>
-            </Paper>
-
-            <Paper
-              as="section"
-              aria-labelledby="overview-activity"
-              className="overview-panel overview-activity"
-              tape="top"
-              tilt={-0.25}
-            >
-              <header className="overview-heading">
-                <h2 id="overview-activity">Recent activity</h2>
-              </header>
-              {data.activity.length ? (
-                <ol className="overview-rows overview-activity-log">
-                  {data.activity.map(
-                    ({
-                      id,
-                      actor,
-                      action,
-                      subject,
-                      module,
-                      href,
-                      detail,
-                      time,
-                    }) => {
-                      const member = members.get(actor);
-                      const target =
-                        href ??
-                        (module
-                          ? module === "tasks"
-                            ? taskPath(project, subject)
-                            : projectPath(project, module)
-                          : undefined);
-                      return (
-                        <li key={id}>
-                          {member && <MemberAvatar member={member} />}
-                          <div className="overview-row-copy">
-                            <p>
-                              <strong>
-                                {member?.agent
-                                  ? member.name
-                                  : (member?.name.split(" ")[0] ??
-                                    "Project member")}
-                              </strong>
-                              {member?.agent && (
-                                <>
-                                  {" "}
-                                  <Icon
-                                    className="overview-agent-mark"
-                                    name="sparkles"
-                                    size={12}
-                                    aria-label="AI agent"
-                                  />
-                                </>
-                              )}{" "}
-                              {action}{" "}
-                              {target ? (
-                                <Link
-                                  className="overview-activity-link"
-                                  to={target}
-                                >
-                                  {subject}
-                                </Link>
-                              ) : (
-                                <strong>{subject}</strong>
-                              )}
-                            </p>
-                            {detail && (
-                              <p className="overview-secondary">{detail}</p>
-                            )}
-                          </div>
-                          <span className="overview-meta">{time}</span>
-                        </li>
-                      );
-                    },
-                  )}
-                </ol>
-              ) : (
-                <p className="overview-empty">
-                  {live
-                    ? "Nothing has happened yet. Tasks, documents and canvases will show up here as they change."
-                    : "No recent activity."}
-                </p>
-              )}
-            </Paper>
-          </div>
-
-          <div className="overview-column">
-            <ProjectCalendar data={data} />
-
-            <Paper
-              as="section"
-              aria-labelledby="overview-messages"
-              className="overview-panel overview-messages"
-              fastener="clip"
-              tilt={-0.25}
-            >
-              <header className="overview-heading">
-                <h2 id="overview-messages">Recent messages</h2>
-                <Link className="overview-link" to={chat}>
-                  Open chat
-                </Link>
-              </header>
-              {data.conversations.length ? (
-                <ul className="overview-rows">
-                  {data.conversations.map(
-                    ({
-                      id,
-                      channel,
-                      author,
-                      agent,
-                      message,
-                      time,
-                      unread,
-                      href,
-                    }) => (
-                      <li key={id}>
-                        <span className="overview-hash" aria-hidden="true">
-                          #
-                        </span>
-                        <div className="overview-row-copy">
-                          <p>
-                            {href ? (
-                              <Link
-                                className="overview-activity-link"
-                                to={href}
-                              >
-                                {channel}
-                              </Link>
-                            ) : (
-                              <strong>{channel}</strong>
-                            )}{" "}
-                            · {author}
-                            {agent && (
-                              <>
-                                {" "}
-                                <Icon
-                                  className="overview-agent-mark"
-                                  name="sparkles"
-                                  size={12}
-                                  aria-label="AI agent"
-                                />
-                              </>
-                            )}
-                          </p>
-                          <p className="overview-secondary overview-message-preview">
-                            {message}
-                          </p>
-                        </div>
-                        <div className="overview-message-meta">
-                          <span className="overview-meta">{time}</span>
-                          {unread ? (
-                            <span className="overview-unread">
-                              {unread}
-                              <span className="sr-only"> unread messages</span>
-                            </span>
-                          ) : null}
-                        </div>
-                      </li>
-                    ),
-                  )}
-                </ul>
-              ) : (
-                <p className="overview-empty">No recent shared messages.</p>
-              )}
-            </Paper>
-
-            <CanvasPreview canvas={data.canvas} project={project} />
-          </div>
-        </div>
-
-        <div className="overview-bottom">
-          <QuickActions project={project} live={live} />
-
-          <Paper
-            as="section"
-            aria-labelledby="overview-documents"
-            className="overview-panel overview-documents"
-            fastener="clip"
-            tilt={-0.25}
-          >
-            <header className="overview-heading">
-              <h2 id="overview-documents">Recent documents</h2>
-              <Link className="overview-link" to={documents}>
-                View all<span className="sr-only"> documents</span>
-              </Link>
-            </header>
-            {data.documents.length ? (
-              <ul>
-                {data.documents.map(
-                  ({ id, title, detail, updated, href, locked }) => (
-                    <li key={id}>
-                      <Icon name={locked ? "lock" : "file-text"} size={16} />
-                      <div>
-                        <span className="overview-meta">{updated}</span>
-                        {href ? (
-                          <Link className="overview-document-link" to={href}>
-                            <strong>{title}</strong>
-                          </Link>
-                        ) : (
-                          <strong>{title}</strong>
-                        )}
-                        <p className="overview-secondary">{detail}</p>
-                      </div>
-                    </li>
-                  ),
-                )}
-              </ul>
-            ) : (
-              <p className="overview-empty">
-                {live
-                  ? "No documents yet. Start one for notes, specs or meeting minutes."
-                  : "No recent documents."}
-              </p>
-            )}
-          </Paper>
-        </div>
-
-        <div className="overview-project-details">
-          <Paper
-            as="section"
-            aria-labelledby="overview-team"
-            className="overview-panel overview-members-note"
-            tape="top"
-            tilt={-0.25}
-          >
-            <header className="overview-heading">
-              <h2 id="overview-team">Team members</h2>
-              <Link
-                className="overview-link"
-                to={projectPath(project, "members")}
-                aria-label={live ? "Open Members" : "Open Members preview"}
-              >
-                View team <Icon name="arrow-right" />
-              </Link>
-            </header>
-            {data.members.some((member) => !member.agent) ? (
-              <ul className="overview-team">
-                {data.members
-                  .filter((member) => !member.agent)
-                  .slice(0, 6)
-                  .map((member) => (
-                    <li key={member.id}>
-                      <MemberAvatar member={member} size="default" />
-                      <strong>{member.name}</strong>
-                    </li>
-                  ))}
-              </ul>
-            ) : (
-              <p className="overview-empty">No team members to show.</p>
-            )}
-          </Paper>
-
-          {data.side.kind === "resources" ? (
-            <Paper
-              as="section"
-              aria-labelledby="overview-resources"
-              className="overview-panel overview-resources-note"
-              fastener="clip"
-              tilt={0.25}
-            >
-              <header className="overview-heading">
-                <h2 id="overview-resources">Linked resources</h2>
-                <Link
-                  className="overview-link"
-                  to={projectPath(project, "resources")}
-                  aria-label="Open Resources preview"
-                >
-                  View resources <Icon name="arrow-right" />
-                </Link>
-              </header>
-              {data.side.items.length ? (
-                <ul className="overview-resources">
-                  {data.side.items.map(({ title, detail, kind }) => (
-                    <li key={title} data-kind={kind}>
-                      <Icon name={resourceIcons[kind]} />
-                      <div>
-                        <strong>{title}</strong>
-                        <p className="overview-secondary">{detail}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="overview-empty">No linked resources yet.</p>
-              )}
-            </Paper>
+                  <small>{event.time}</small>
+                </li>
+              ))}
+            </ol>
           ) : (
-            <AgentsPanel project={project} agents={data.side.items} />
+            <p className="notebook-empty">No recent activity.</p>
           )}
+        </section>
+        <div className="notebook-recent">
+          <p className="notebook-work-title">Recent work</p>
+          <RecentCards
+            cards={data.documents}
+            kind="documents"
+            path={projectPath(project, "documents")}
+          />
+          <RecentCards
+            cards={data.canvases}
+            kind="canvases"
+            path={projectPath(project, "canvas")}
+          />
         </div>
-      </article>
-    </div>
+      </NotebookPage>
+    </Notebook>
   );
 }
 
 export function OverviewNotice({
   unavailable = false,
+  busy = false,
+  retry,
 }: {
   unavailable?: boolean;
+  busy?: boolean;
+  retry?: () => void;
 }) {
-  const { project } = useOutletContext<ProjectWorkspaceData>();
-
   return (
-    <Paper as="section" className="workspace-page" edge="cut" tilt={false}>
-      <p className="workspace-caption">{project.name}</p>
-      <h1>{unavailable ? "Overview unavailable" : "No overview data yet"}</h1>
-      <p>
-        {unavailable
-          ? "The overview could not be loaded. Refresh to try again."
-          : project.description}
-      </p>
-      <p className="workspace-page-note">
-        <Link className="underline" to={projectPath(project, "tasks")}>
-          Open Tasks
-        </Link>
-        {" · "}
-        <Link className="underline" to={projectPath(project, "documents")}>
-          Open Documents
-        </Link>
-      </p>
-    </Paper>
+    <Notebook busy={busy}>
+      <NotebookPage>
+        <h1 id="overview-title">
+          {busy
+            ? "Loading overview…"
+            : unavailable
+              ? "Overview unavailable"
+              : "No overview data yet"}
+        </h1>
+        {retry && (
+          <button className="notebook-retry" type="button" onClick={retry}>
+            Try again
+          </button>
+        )}
+      </NotebookPage>
+      <NotebookPage second>
+        <span aria-hidden="true" />
+      </NotebookPage>
+    </Notebook>
   );
 }

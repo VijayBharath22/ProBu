@@ -20,6 +20,7 @@ export const overviewTaskSchema = z.object({
   title: z.string(),
   status: taskStatusSchema,
   complete: z.boolean(),
+  version: z.int().positive(),
   priority: z.string(),
   due: z.iso.date().nullable(),
   blocked: z.boolean(),
@@ -75,6 +76,8 @@ export const overviewCanvasPreviewSchema = z.object({
 export const projectOverviewSchema = z.object({
   generatedAt: z.iso.datetime(),
   tasks: z.object({
+    revision: z.int().positive(),
+    statusCounts: z.record(taskStatusSchema, z.int().nonnegative()),
     total: z.int().nonnegative(),
     done: z.int().nonnegative(),
     open: z.int().nonnegative(),

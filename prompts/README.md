@@ -27,6 +27,8 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 18 | [Encrypted Project Vault](18-encrypted-project-vault.md) | done | Completed · Accepted human-only Vault; live OAuth and deployment checks pending |
 | 19 | [MCP Server and External Agent Integration](19-mcp-server-and-agent-integration.md) | done | User accepted after manual Claude Code testing · remaining client and hosted checks on the roadmap |
 | 20 | [Frontend refinement and portfolio readiness](20-frontend-refinement-and-portfolio-readiness.md) | approved | Now · Looseleaf visual refinement and portfolio readiness |
+| 21 | [Notebook Overview](21-notebook-overview.md) | done | Now · Accepted and verified on the signed-in Overview |
+| 22 | [Live project visual rollout](22-live-project-visual-rollout.md) | done | Now · Verified signed-in project visual refinements |
 
 ## Status and workflow
 

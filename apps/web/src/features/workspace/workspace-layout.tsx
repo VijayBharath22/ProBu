@@ -25,11 +25,15 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { Paper } from "@/components/ui/paper";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { projectPath, type WorkspaceModule } from "./workspace-model";
+import {
+  projectPath,
+  workspaceModules,
+  type WorkspaceModule,
+} from "./workspace-model";
 import type { ProjectWorkspaceData } from "./workspace-model";
 import { deskBackground } from "@/lib/ink/textures";
 import { ImmersiveNavigationContext } from "./immersive-nav";
-import { WorkspaceSidebar } from "./workspace-sidebar";
+import { WorkspaceAccount, WorkspaceSidebar } from "./workspace-sidebar";
 import "./workspace.css";
 import "./workspace-refinement.css";
 
@@ -94,12 +98,14 @@ export function WorkspaceLayout({
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef(pathname);
   const focusAfterClose = useRef(false);
+  const notebookTrigger = useRef<HTMLButtonElement>(null);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const desktopSidebar = useRef<HTMLElement>(null);
   const overlay = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   // Immersive modules (Canvas) give the page the whole viewport. The normal
   // navigation becomes a temporary overlay (desktop) or the drawer (mobile).
+  const notebook = module?.slug === "overview";
   const immersive = module?.slug === "canvas" && !data.preview;
   // Chat on small screens gives the conversation the full height: the ProBu
   // bar is dropped and the chat header carries the workspace-navigation button.
@@ -220,7 +226,8 @@ export function WorkspaceLayout({
       <ImmersiveNavigationContext.Provider value={immersiveNavigation}>
         <div
           className="workspace-shell looseleaf-refinement"
-          data-rail={collapsed}
+          data-rail={notebook || collapsed}
+          data-notebook={notebook || undefined}
           data-immersive={immersive || undefined}
           data-compact={compactMobile || undefined}
           style={workspaceDesk}
@@ -231,11 +238,33 @@ export function WorkspaceLayout({
           <Dialog
             open={drawerOpen}
             onOpenChange={(open) => {
-              if (open) focusAfterClose.current = false;
+              if (open) {
+                focusAfterClose.current = false;
+                if (notebook) opener.current = notebookTrigger.current;
+              }
               setDrawerLocation(open ? key : null);
             }}
           >
-            {mobile && !immersive && !compactMobile && (
+            {mobile && notebook && (
+              <header className="workspace-notebook-header">
+                <DialogTrigger asChild>
+                  <button
+                    ref={notebookTrigger}
+                    type="button"
+                    className="workspace-notebook-project"
+                    aria-label={`Workspace navigation for ${project.name}`}
+                  >
+                    {project.name}
+                  </button>
+                </DialogTrigger>
+                <WorkspaceAccount
+                  data={data}
+                  collapsed
+                  accountAction={accountAction}
+                />
+              </header>
+            )}
+            {mobile && !notebook && !immersive && !compactMobile && (
               <header className="workspace-mobile-bar">
                 <DialogTrigger asChild>
                   <Button
@@ -264,16 +293,20 @@ export function WorkspaceLayout({
               tilt={false}
               aria-describedby={undefined}
               onCloseAutoFocus={(event) => {
-                if (immersive && opener.current?.isConnected) {
+                if (
+                  (immersive || notebook) &&
+                  opener.current?.isConnected &&
+                  !focusAfterClose.current
+                ) {
                   event.preventDefault();
                   opener.current.focus();
                 } else if (!mobile || focusAfterClose.current) {
                   event.preventDefault();
                   if (mobile) mainRef.current?.focus();
                   else desktopSidebar.current?.querySelector("button")?.focus();
-                } else if (mobileTrigger.current) {
+                } else if (notebookTrigger.current || mobileTrigger.current) {
                   event.preventDefault();
-                  mobileTrigger.current.focus();
+                  (notebookTrigger.current ?? mobileTrigger.current)?.focus();
                 }
               }}
             >
@@ -343,8 +376,10 @@ export function WorkspaceLayout({
                 data={data}
                 module={module}
                 accountAction={accountAction}
-                collapsed={collapsed}
-                onToggle={() => setCollapsed((value) => !value)}
+                collapsed={notebook || collapsed}
+                onToggle={
+                  notebook ? undefined : () => setCollapsed((value) => !value)
+                }
               />
             </Paper>
           )}
@@ -364,6 +399,44 @@ export function WorkspaceLayout({
               <Outlet context={{ ...data, navigationCollapsed: collapsed }} />
             )}
           </main>
+          {mobile && notebook && (
+            <nav
+              className="workspace-notebook-navigation"
+              aria-label="Workspace shortcuts"
+            >
+              {workspaceModules
+                .filter(({ slug }) =>
+                  ["overview", "chat", "tasks", "documents"].includes(slug),
+                )
+                .map((item) => (
+                  <Link
+                    key={item.slug}
+                    to={projectPath(project, item.slug)}
+                    aria-current={item.slug === "overview" ? "page" : undefined}
+                  >
+                    <Icon name={item.icon} size={18} />
+                    {item.slug === "overview"
+                      ? "Home"
+                      : item.slug === "documents"
+                        ? "Docs"
+                        : item.label}
+                  </Link>
+                ))}
+              <button
+                type="button"
+                ref={mobileTrigger}
+                aria-haspopup="dialog"
+                aria-expanded={drawerOpen}
+                onClick={(event) => {
+                  opener.current = event.currentTarget;
+                  focusAfterClose.current = false;
+                  setDrawerLocation(key);
+                }}
+              >
+                <Icon name="ellipsis" size={18} /> More
+              </button>
+            </nav>
+          )}
         </div>
       </ImmersiveNavigationContext.Provider>
     </TooltipProvider>

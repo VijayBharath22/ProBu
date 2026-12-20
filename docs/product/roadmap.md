@@ -23,7 +23,7 @@ and the existing collaboration and MCP foundation. [Plan 20](../../prompts/20-fr
 covers the shared shell, Authentication and Overview, Chat and Tasks, immersive
 Canvas, and Documents. Implementation is approved in slices. Gallery review and desktop and mobile
 evidence precede each live integration. The approved shared shell is integrated.
-The sign-in refinement remains in preview. The user withdrew the Overview redesign and restored the original composition.
+The sign-in refinement remains in preview. [Plan 21](../../prompts/21-notebook-overview.md) records the approved notebook Overview, using a single-screen desktop spread and a continuous mobile page. [Plan 22](../../prompts/22-live-project-visual-rollout.md) verifies the approved project visuals together on signed-in desktop and mobile routes.
 
 Built-in AI, hybrid RAG and Project Intelligence are temporarily deferred while
 this work takes priority. Their approved scope and privacy prerequisites remain

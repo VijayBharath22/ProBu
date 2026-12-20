@@ -28,7 +28,7 @@ async function appRoutes(): Promise<RouteObject[]> {
     ] = await Promise.all([
       import("./features/workspace/workspace-routes"),
       import("./features/workspace/workspace-fixtures"),
-      import("./features/overview/overview-fixtures"),
+      import("./features/overview/notebook-fixtures"),
       import("./features/tasks/task-fixtures"),
       import("./features/chat/chat-fixtures"),
       import("./features/documents/documents-fixtures"),

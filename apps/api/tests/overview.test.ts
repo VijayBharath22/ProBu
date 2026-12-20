@@ -259,6 +259,13 @@ describe.skipIf(!configured)(
         total: summary.open + summary.done,
       });
       expect(parsed.tasks.overdue).toBe(1);
+      expect(parsed.tasks.statusCounts).toEqual({
+        backlog: 0,
+        "to do": 2,
+        "in progress": 1,
+        "in review": 0,
+        done: 1,
+      });
       expect(parsed.tasks.mine.map((item) => item.title)).toEqual([
         "Mine open",
       ]);
@@ -295,6 +302,51 @@ describe.skipIf(!configured)(
       expect(parsed.canvases.recent.length).toBeLessThanOrEqual(4);
       expect(parsed.tasks.mine.length).toBeLessThanOrEqual(5);
       expect(aliceView.activity).toEqual(bobView.activity);
+
+      const mine = parsed.tasks.mine[0]!;
+      const position = path + "/tasks/" + mine.id + "/position";
+      await api
+        .patch(position)
+        .set(bob.headers)
+        .send({
+          revision: parsed.tasks.revision,
+          version: mine.version,
+          status: "in review",
+          anchor: null,
+          operationId: randomUUID(),
+        })
+        .expect(200);
+      const snapshot = projectOverviewSchema.parse(await read(alice));
+      const move = {
+        revision: snapshot.tasks.revision,
+        version: snapshot.tasks.mine[0]!.version,
+        status: "done",
+        anchor: null,
+        operationId: randomUUID(),
+      };
+      await api.patch(position).set(eve.headers).send(move).expect(404);
+      await api.patch(position).set(alice.headers).send(move).expect(200);
+      await api.patch(position).set(alice.headers).send(move).expect(200);
+      const completed = projectOverviewSchema.parse(await read(alice));
+      expect(completed.tasks.mine).toEqual([]);
+      expect(completed.tasks.statusCounts).toMatchObject({
+        "to do": 1,
+        done: 2,
+      });
+      expect(completed.activity).toContainEqual(
+        expect.objectContaining({
+          action: "task_completed",
+          actor: expect.objectContaining({ id: alice.id }),
+          subject: expect.objectContaining({ id: mine.id }),
+        }),
+      );
+      expect(completed.activity).toContainEqual(
+        expect.objectContaining({
+          action: "task_moved",
+          actor: expect.objectContaining({ id: bob.id }),
+          subject: expect.objectContaining({ id: mine.id }),
+        }),
+      );
 
       // Leaving no trace after access is lost is covered by project tests; a
       // removed or never-member session cannot read the endpoint at all.

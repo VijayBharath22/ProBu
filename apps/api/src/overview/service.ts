@@ -1,4 +1,5 @@
 import {
+  defaultTaskColumns,
   projectOverviewSchema,
   type ProjectOverview,
   type TaskCard,
@@ -51,6 +52,7 @@ function brief(task: TaskCard) {
     title: task.title,
     status: task.status,
     complete: task.complete,
+    version: task.version,
     priority: task.priority,
     due: task.due,
     blocked: task.blocked,
@@ -88,6 +90,10 @@ export function overviewService(
       const now = Date.now();
       const open = board.tasks.filter((task) => !task.complete);
       const done = board.tasks.filter((task) => task.complete);
+      const statusCounts = Object.fromEntries(
+        defaultTaskColumns.map(({ key }) => [key, 0]),
+      ) as ProjectOverview["tasks"]["statusCounts"];
+      for (const { status } of board.tasks) statusCounts[status]++;
       const today = new Date(now).toISOString().slice(0, 10);
       const horizonStart = new Date(now - 30 * day).toISOString().slice(0, 10);
       const horizonEnd = new Date(now + 60 * day).toISOString().slice(0, 10);
@@ -195,12 +201,20 @@ export function overviewService(
             id: string;
             at: Date;
             action: string;
+            completed: boolean;
             task_id: string;
             actor_id: string;
             actor_name: string;
             actor_kind: "human" | "agent";
           }>(sql`
             select a.id, a.at, a.action, a.task_id, u.id as actor_id, u.name as actor_name,
+                   (a.action = 'moved' and
+                    (a.details->>'fromColumn') is distinct from (a.details->>'toColumn') and
+                    exists (
+                      select 1 from task_columns c
+                      where c.project_id = t.project_id and c.board_id = t.board_id
+                        and c.id::text = a.details->>'toColumn' and c.complete
+                    )) as completed,
                    u.principal_kind as actor_kind
             from task_activity a join "user" u on u.id = a.actor_id
             join tasks t on t.project_id = a.project_id and t.id = a.task_id
@@ -323,7 +337,7 @@ export function overviewService(
               ? "task_claimed"
               : row.action === "commented"
                 ? "task_commented"
-                : task.complete
+                : row.completed
                   ? "task_completed"
                   : "task_moved";
         events.push({
@@ -414,6 +428,8 @@ export function overviewService(
       const overview = {
         generatedAt: new Date(now).toISOString(),
         tasks: {
+          revision: board.revision,
+          statusCounts,
           total: board.tasks.length,
           done: done.length,
           open: open.length,
