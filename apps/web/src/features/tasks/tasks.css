@@ -1030,59 +1030,69 @@
   outline-offset: 2px;
 }
 
-/* Card refinement: soft layered lift, rounded corners, priority accent edge. */
+/* Cards are little notes torn from a pad: pastel by priority, a strip of tape. */
 .task-note {
-  --card-accent: color-mix(in srgb, var(--ink) 22%, transparent);
+  --card-tint: var(--note-mint);
   position: relative;
-  overflow: hidden;
-  padding-inline-start: 0.72rem;
-  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
-  border-radius: 10px;
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, #fff 55%, transparent),
-    transparent 55%
-  );
-  box-shadow:
-    0 1px 0 color-mix(in srgb, #fff 70%, transparent) inset,
-    0 1px 2px color-mix(in srgb, var(--ink) 14%, transparent),
-    0 6px 14px -8px color-mix(in srgb, var(--ink) 30%, transparent);
+  overflow: visible;
+  background: color-mix(in srgb, var(--card-tint) 62%, var(--paper-card));
+  border: 1.5px solid color-mix(in srgb, var(--ink) 70%, transparent);
+  border-radius: 6px 14px 7px 12px / 12px 6px 13px 7px;
+  box-shadow: 2px 3px 0 color-mix(in srgb, var(--ink) 22%, transparent);
+  rotate: -0.5deg;
+}
+.task-board-item:nth-child(even) .task-note {
+  rotate: 0.5deg;
 }
 .task-note::before {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: 4px;
-  background: var(--card-accent);
+  inset-block-start: -7px;
+  inset-inline-start: 50%;
+  inline-size: 46px;
+  block-size: 13px;
+  translate: -50% 0;
+  rotate: -3deg;
+  background: color-mix(in srgb, #fff 55%, var(--note-yellow));
+  opacity: 0.85;
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 18%, transparent);
+  clip-path: polygon(
+    0 12%,
+    6% 0,
+    12% 14%,
+    100% 0,
+    94% 50%,
+    100% 100%,
+    8% 86%,
+    0 100%,
+    4% 50%
+  );
   content: "";
+  pointer-events: none;
 }
-.task-note[data-priority="urgent"] {
-  --card-accent: #c4452f;
+.task-note[data-tone="urgent"] {
+  --card-tint: var(--note-peach);
 }
-.task-note[data-priority="high"] {
-  --card-accent: var(--action);
+.task-note[data-tone="high"] {
+  --card-tint: var(--note-yellow);
 }
-.task-note[data-priority="medium"] {
-  --card-accent: #d8a516;
+.task-note[data-tone="medium"] {
+  --card-tint: var(--note-blue);
 }
-.task-note[data-priority="low"] {
-  --card-accent: #5aa58f;
+.task-note[data-tone="low"] {
+  --card-tint: var(--note-mint);
 }
 .task-note[data-done="true"] {
-  --card-accent: color-mix(in srgb, var(--ink) 18%, transparent);
+  --card-tint: var(--paper-card);
 }
 .task-note:hover {
-  border-color: color-mix(in srgb, var(--ink) 38%, transparent);
-  box-shadow:
-    0 1px 0 color-mix(in srgb, #fff 70%, transparent) inset,
-    0 2px 4px color-mix(in srgb, var(--ink) 16%, transparent),
-    0 12px 22px -10px color-mix(in srgb, var(--ink) 38%, transparent);
+  border-color: var(--ink);
+  box-shadow: 3px 5px 0 color-mix(in srgb, var(--ink) 28%, transparent);
   translate: 0 -2px;
+  rotate: 0deg;
 }
-.task-note .task-key {
-  font-size: 0.6rem;
-  letter-spacing: 0.06em;
-}
-.task-note h3 {
-  letter-spacing: -0.005em;
+@media (prefers-reduced-motion: reduce) {
+  .task-note,
+  .task-note:hover {
+    translate: none;
+  }
 }
