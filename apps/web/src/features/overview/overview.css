@@ -772,6 +772,22 @@
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   }
 
+  /* Balance the side-by-side columns: equal height, last block absorbs the slack,
+     and the activity log is capped so it cannot dwarf its neighbours. */
+  .overview-columns {
+    align-items: stretch;
+  }
+  .overview-column:not(:last-child) {
+    display: flex;
+    flex-direction: column;
+  }
+  .overview-column:not(:last-child) > :last-child {
+    flex: 1 1 auto;
+  }
+  .overview-activity-log > li:nth-child(n + 6) {
+    display: none;
+  }
+
   .overview-bottom,
   .overview-project-details {
     grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
