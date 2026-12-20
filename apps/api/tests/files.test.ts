@@ -334,11 +334,12 @@ describe.skipIf(!configured)(
       cookie: string,
       id: string,
       submissionId = randomUUID(),
+      threadRootId?: string,
     ) {
       return api
         .post(room + "/messages")
         .set({ Origin: origin, Cookie: cookie })
-        .send({ body: "", attachmentIds: [id], submissionId });
+        .send({ body: "", attachmentIds: [id], submissionId, threadRootId });
     }
 
     async function currentState(id: string) {
@@ -386,9 +387,22 @@ describe.skipIf(!configured)(
       await sendFile(sharedRoom, alice.cookie, direct.id).expect(404);
       await sendFile(foreignRoom, alice.cookie, humans.id).expect(404);
 
+      const root = await api
+        .post(dmRoom + "/messages")
+        .set({ Origin: origin, Cookie: alice.cookie })
+        .send({ body: "Private attachment thread", submissionId: randomUUID() })
+        .expect(201);
+      const replyWithFile = () =>
+        sendFile(
+          dmRoom,
+          alice.cookie,
+          direct.id,
+          direct.id,
+          root.body.id,
+        ).expect(201);
       const [one, replay] = await Promise.all([
-        sendFile(dmRoom, alice.cookie, direct.id, direct.id).expect(201),
-        sendFile(dmRoom, alice.cookie, direct.id, direct.id).expect(201),
+        replyWithFile(),
+        replyWithFile(),
       ]);
       expect(one.body).toEqual(replay.body);
       const [binding] = await database.db
@@ -400,9 +414,18 @@ describe.skipIf(!configured)(
         .select()
         .from(chatMessages)
         .where(eq(chatMessages.conversationId, dm.body.id));
-      expect(
-        messages.map(({ id, attachmentCount }) => ({ id, attachmentCount })),
-      ).toEqual([{ id: one.body.id, attachmentCount: 1 }]);
+      expect(messages).toHaveLength(2);
+      expect(messages).toContainEqual(
+        expect.objectContaining({
+          id: one.body.id,
+          attachmentCount: 1,
+          threadRootId: root.body.id,
+        }),
+      );
+      await api
+        .get(dmRoom + "/messages/" + root.body.id + "/thread")
+        .set("Cookie", cara.cookie)
+        .expect(404);
       const two = await sendFile(humanRoom, alice.cookie, humans.id).expect(
         201,
       );

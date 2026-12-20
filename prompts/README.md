@@ -29,6 +29,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 20 | [Frontend refinement and portfolio readiness](20-frontend-refinement-and-portfolio-readiness.md) | approved | Now · Looseleaf visual refinement and portfolio readiness |
 | 21 | [Notebook Overview](21-notebook-overview.md) | done | Now · Accepted and verified on the signed-in Overview |
 | 22 | [Live project visual rollout](22-live-project-visual-rollout.md) | done | Now · Verified signed-in project visual refinements |
+| 23 | [Live Chat threads](23-live-chat-threads.md) | done | Verified in isolation · Migration applied to Neon development |
 
 ## Status and workflow
 

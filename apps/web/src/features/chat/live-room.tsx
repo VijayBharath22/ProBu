@@ -1,6 +1,6 @@
 import { useTappedMessage } from "./list-collapse";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 import {
   useInfiniteQuery,
   useQuery,
@@ -26,7 +26,7 @@ import {
   type Pending,
   type Scratch,
 } from "./live-model";
-import { useAttachments } from "./use-attachments";
+import { abortRoomUploads, useAttachments } from "./use-attachments";
 
 export function LiveRoom({
   project,
@@ -34,25 +34,42 @@ export function LiveRoom({
   row,
   path,
   target,
+  threadRoot,
+  openThread,
   scratch,
   realtime,
 }: ChatProps & {
   row: ChatConversation;
   path: string;
   target?: string;
+  threadRoot?: string;
+  openThread?: (messageId: string) => void;
   scratch: Scratch;
   realtime: ReturnType<typeof useChatRealtime>;
 }) {
   const projectId = project.slug;
   const id = row.id;
   const query = useQueryClient();
-  const location = useLocation();
+  const scopeId = threadRoot ? `${id}/${threadRoot}` : id;
+  const latestPath = threadRoot
+    ? `${path}?thread=${encodeURIComponent(threadRoot)}`
+    : path;
   const key = [...chatKey(projectId, viewer.id), "conversation", id];
   const history = useInfiniteQuery({
-    queryKey: [...key, "history", target ?? "latest"],
+    queryKey: [...key, "history", threadRoot ?? "room", target ?? "latest"],
     initialPageParam: (target ? { around: target } : {}) as HistoryCursor,
-    queryFn: ({ pageParam, signal }) =>
-      liveChatApi.history(projectId, id, pageParam, signal),
+    queryFn: async ({ pageParam, signal }) =>
+      threadRoot
+        ? liveChatApi.thread(projectId, id, threadRoot, pageParam, signal)
+        : {
+            ...(await liveChatApi.history(
+              projectId,
+              id,
+              { ...pageParam, view: "room" },
+              signal,
+            )),
+            root: undefined,
+          },
     getNextPageParam: (page): HistoryCursor | undefined =>
       page.older ? { before: page.older } : undefined,
     getPreviousPageParam: (page): HistoryCursor | undefined =>
@@ -62,7 +79,7 @@ export function LiveRoom({
   });
   const [, redraw] = useState(0);
   const [error, setError] = useState("");
-  const [quoteId, setQuoteId] = useState(scratch.quotes.get(id));
+  const [quoteId, setQuoteId] = useState(scratch.quotes.get(scopeId));
   const field = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const onHistoryClick = useTappedMessage(list);
@@ -80,6 +97,7 @@ export function LiveRoom({
   const reacting = useRef(new Set<string>());
   const options = history.data?.pages ?? [];
   const latest = Boolean(options.length && !options[0]?.newer);
+  const root = options[0]?.root;
   const messages = [
     ...new Map(
       options.flatMap((page) => page.messages).map((m) => [m.id, m]),
@@ -88,7 +106,7 @@ export function LiveRoom({
   const seen = new Set(
     messages.flatMap((m) => (m.submissionId ? [m.submissionId] : [])),
   );
-  const queued = (scratch.sends.get(id) ?? []).filter(
+  const queued = (scratch.sends.get(scopeId) ?? []).filter(
     (item) => !seen.has(item.key),
   );
   const policyQuery = useQuery({
@@ -97,9 +115,10 @@ export function LiveRoom({
     retry: false,
     staleTime: 60_000,
   });
-  const rows = messages.map((m) => toMessage(m, projectId, id));
+  const displayed = root ? [root, ...messages] : messages;
+  const rows = displayed.map((m) => toMessage(m, projectId, id));
   const people = new Map([[viewer.id, viewer]]);
-  for (const m of messages) {
+  for (const m of displayed) {
     people.set(m.author.id, face(m.author));
     if (m.quote?.available) people.set(m.quote.author.id, face(m.quote.author));
     for (const reaction of m.reactions)
@@ -121,7 +140,8 @@ export function LiveRoom({
   const c = channel(row, viewer.id, rows);
   const data = { viewer: viewer.id, people: [...people.values()] };
   const quote = rows.find((m) => m.id === quoteId && !m.deleted && !m.pending);
-  const currentSequence = messages.at(-1)?.sequence;
+  const currentSequence = options[0]?.latestSequence;
+  const lastDisplayed = messages.at(-1)?.sequence;
   const active = useRef(true);
   const needsRefresh = useRef(false);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -148,6 +168,7 @@ export function LiveRoom({
   function syncRead() {
     clearTimeout(readTimer.current);
     if (
+      threadRoot ||
       target ||
       Date.now() - lastReadFailure.current < 7500 ||
       !latest ||
@@ -201,27 +222,29 @@ export function LiveRoom({
   }, [query, projectId, viewer.id, id]);
   useEffect(() => {
     if (!seen.size) return;
-    const old = scratch.sends.get(id);
+    const old = scratch.sends.get(scopeId);
     if (old)
       scratch.sends.set(
-        id,
+        scopeId,
         old.filter((item) => !seen.has(item.key)),
       );
   });
   useEffect(() => {
-    if (target || !denied(history.error)) return;
-    scratch.drafts.delete(id);
-    scratch.quotes.delete(id);
-    scratch.sends.delete(id);
-    scratch.positions.delete(id);
-  }, [history.error, id, scratch, target]);
+    if ((!threadRoot && target) || !denied(history.error)) return;
+    scratch.drafts.delete(scopeId);
+    scratch.quotes.delete(scopeId);
+    scratch.sends.delete(scopeId);
+    scratch.positions.delete(scopeId);
+    abortRoomUploads(scratch, scopeId);
+  }, [history.error, scopeId, scratch, target, threadRoot]);
 
   useLayoutEffect(() => {
     const el = list.current;
     if (!el) return;
     const grew = seenRows.current > 0 && rows.length > seenRows.current;
-    if (initialized.current !== location.key) {
-      initialized.current = location.key;
+    const viewportKey = target ?? scopeId;
+    if (initialized.current !== viewportKey) {
+      initialized.current = viewportKey;
       const hit = target
         ? [...el.querySelectorAll<HTMLElement>("article")].find(
             (node) => node.dataset.message === target,
@@ -231,7 +254,7 @@ export function LiveRoom({
         hit.scrollIntoView({ block: "center" });
         pinned.current = false;
       } else {
-        el.scrollTop = scratch.positions.get(id) ?? el.scrollHeight;
+        el.scrollTop = scratch.positions.get(scopeId) ?? el.scrollHeight;
         pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 20;
       }
     } else if (anchor.current) {
@@ -248,7 +271,7 @@ export function LiveRoom({
       pinned.current = true;
     }
     seenRows.current = rows.length;
-  }, [location.key, id, target, latest, currentSequence, rows.length, scratch]);
+  }, [scopeId, target, latest, lastDisplayed, rows.length, scratch]);
 
   useEffect(() => {
     syncRead();
@@ -263,26 +286,27 @@ export function LiveRoom({
   const uploads = useAttachments({
     projectId,
     roomId: id,
+    scopeId,
     scratch,
     policy: policyQuery.data,
     onAccessLost: refresh,
   });
   function clearQuote() {
-    scratch.quotes.delete(id);
+    scratch.quotes.delete(scopeId);
     setQuoteId(undefined);
   }
   function reply(messageId: string) {
-    scratch.quotes.set(id, messageId);
+    scratch.quotes.set(scopeId, messageId);
     setQuoteId(messageId);
     field.current?.focus({ preventScroll: true });
   }
   function updateQueue(item: Pending) {
-    const previous = scratch.sends.get(id) ?? [];
+    const previous = scratch.sends.get(scopeId) ?? [];
     const existing = previous.findIndex((entry) => entry.key === item.key);
-    if (existing === -1) scratch.sends.set(id, [...previous, item]);
+    if (existing === -1) scratch.sends.set(scopeId, [...previous, item]);
     else
       scratch.sends.set(
-        id,
+        scopeId,
         previous.map((entry) => (entry.key === item.key ? item : entry)),
       );
     if (active.current) redraw((tick) => tick + 1);
@@ -294,13 +318,16 @@ export function LiveRoom({
         body: item.body,
         attachmentIds: item.attachmentIds,
         quoteId: item.quoteId,
+        threadRootId: threadRoot,
         submissionId: item.key,
       });
-      if (scratch.sends.get(id)?.some((entry) => entry.key === item.key))
+      if (scratch.sends.get(scopeId)?.some((entry) => entry.key === item.key))
         updateQueue({ ...item, state: "sent", id: receipt.id });
-      refresh();
+      if (active.current) refresh();
+      else if (scratch.sends.has(scopeId))
+        void query.invalidateQueries({ queryKey: key });
     } catch (failure) {
-      if (scratch.sends.get(id)?.some((entry) => entry.key === item.key))
+      if (scratch.sends.get(scopeId)?.some((entry) => entry.key === item.key))
         updateQueue({ ...item, state: "retry" });
       if (active.current)
         setError(
@@ -358,9 +385,15 @@ export function LiveRoom({
       <Paper className="workspace-page" role="alert">
         {denied(history.error) ? (
           <>
-            {target ? "Message unavailable." : "Conversation unavailable."}{" "}
-            <Link to={target ? path : projectPath(project, "chat")}>
-              {target ? "Back to conversation" : "Back to Chat"}
+            {threadRoot
+              ? "Thread unavailable."
+              : target
+                ? "Message unavailable."
+                : "Conversation unavailable."}{" "}
+            <Link
+              to={target || threadRoot ? path : projectPath(project, "chat")}
+            >
+              {target || threadRoot ? "Back to conversation" : "Back to Chat"}
             </Link>
           </>
         ) : (
@@ -391,15 +424,15 @@ export function LiveRoom({
           ref={list}
           tabIndex={0}
           role="region"
-          aria-label="Message history"
+          aria-label={threadRoot ? "Thread history" : "Message history"}
           onScroll={(event) => {
             const el = event.currentTarget;
             const wasPinned = pinned.current;
             pinned.current =
               el.scrollHeight - el.scrollTop - el.clientHeight < 20;
             if (wasPinned !== pinned.current) redraw((n) => n + 1);
-            if (pinned.current && latest) scratch.positions.delete(id);
-            else scratch.positions.set(id, el.scrollTop);
+            if (pinned.current && latest) scratch.positions.delete(scopeId);
+            else scratch.positions.set(scopeId, el.scrollTop);
             syncRead();
           }}
         >
@@ -439,6 +472,8 @@ export function LiveRoom({
                 c={c}
                 path={path}
                 reply={reply}
+                root={threadRoot}
+                open={openThread}
                 onRetry={() => {
                   const item = queued.find(
                     (entry) => entry.key === m.submissionId,
@@ -490,7 +525,7 @@ export function LiveRoom({
           )}
         </div>
         {!latest ? (
-          <Link className="chat-live-jump" to={path}>
+          <Link className="chat-live-jump" to={latestPath}>
             Jump to latest
           </Link>
         ) : (
@@ -523,52 +558,60 @@ export function LiveRoom({
                   : "")}
         </div>
       </Paper>
-      <Composer
-        drafts={scratch.drafts}
-        people={data.people}
-        id={id}
-        field={field}
-        path={path}
-        quote={quote}
-        clearQuote={clearQuote}
-        live
-        onTyping={typing}
-        attachments={
-          policyQuery.data
-            ? {
-                enabled: policyQuery.data.enabled,
-                accept: policyQuery.data.types.join(","),
-                maxAttachments: policyQuery.data.maxAttachments,
-                maxMessageBytes: policyQuery.data.maxMessageBytes,
-                items: uploads.items,
-                onSelect: uploads.addFiles,
-                onRemove: uploads.removeItem,
-                onRetry: (localId) => void uploads.retryItem(localId),
-              }
-            : undefined
-        }
-        placeholder={
-          "Message " + (row.kind === "dm" ? "" : "#") + row.name + "…"
-        }
-        send={(text) => {
-          if (text.length > 16000) return false;
-          const ready = uploads.consumeReady();
-          if (!text.trim() && ready.length === 0) return false;
-          setError("");
-          void deliver({
-            key: crypto.randomUUID(),
-            body: text,
-            attachmentIds: ready.map((u) => u.fileId!),
-            attachments: ready.flatMap((u) =>
-              u.attachment ? [u.attachment] : [],
-            ),
-            quoteId: quote?.id,
-            date: new Date().toISOString(),
-            state: "sending",
-          });
-          return true;
-        }}
-      />
+      {root?.deleted ? (
+        <p className="chat-thread-closed">
+          The original message was deleted. This thread is closed.
+        </p>
+      ) : (
+        <Composer
+          drafts={scratch.drafts}
+          people={data.people}
+          id={scopeId}
+          field={field}
+          path={path}
+          quote={quote}
+          clearQuote={clearQuote}
+          live
+          onTyping={typing}
+          attachments={
+            policyQuery.data
+              ? {
+                  enabled: policyQuery.data.enabled,
+                  accept: policyQuery.data.types.join(","),
+                  maxAttachments: policyQuery.data.maxAttachments,
+                  maxMessageBytes: policyQuery.data.maxMessageBytes,
+                  items: uploads.items,
+                  onSelect: uploads.addFiles,
+                  onRemove: uploads.removeItem,
+                  onRetry: (localId) => void uploads.retryItem(localId),
+                }
+              : undefined
+          }
+          placeholder={
+            threadRoot
+              ? "Reply in thread…"
+              : "Message " + (row.kind === "dm" ? "" : "#") + row.name + "…"
+          }
+          send={(text) => {
+            if ((threadRoot && !root) || text.length > 16000) return false;
+            const ready = uploads.consumeReady();
+            if (!text.trim() && ready.length === 0) return false;
+            setError("");
+            void deliver({
+              key: crypto.randomUUID(),
+              body: text,
+              attachmentIds: ready.map((u) => u.fileId!),
+              attachments: ready.flatMap((u) =>
+                u.attachment ? [u.attachment] : [],
+              ),
+              quoteId: quote?.id,
+              date: new Date().toISOString(),
+              state: "sending",
+            });
+            return true;
+          }}
+        />
+      )}
     </>
   );
 }

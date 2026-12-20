@@ -409,6 +409,7 @@ export function MessageRow({
   const person = data.people.find((p) => p.id === m.author)!;
   const mine = data.viewer === person.id;
   const replies = open ? c.messages.filter((r) => r.root === m.id) : [];
+  const replyCount = m.threadReplyCount ?? replies.length;
   const [edit, set] = useState<string | null>(null);
   const [editVersion, setEditVersion] = useState<number>();
   const [busy, setBusy] = useState(false);
@@ -523,16 +524,19 @@ export function MessageRow({
             )}
           </>
         )}
-        {open && !root && replies.length > 0 && (
-          <button className="chat-replies" onClick={() => open(m.id)}>
+        {open && !root && replyCount > 0 && (
+          <button
+            className="chat-replies"
+            data-thread-trigger={m.id}
+            onClick={() => open(m.id)}
+          >
             {replies.slice(0, 2).map((r) => (
               <Face
                 key={r.id}
                 person={data.people.find((p) => p.id === r.author)!}
               />
             ))}
-            View thread · {replies.length}{" "}
-            {replies.length === 1 ? "reply" : "replies"}
+            View thread · {replyCount} {replyCount === 1 ? "reply" : "replies"}
           </button>
         )}
       </div>
@@ -545,8 +549,12 @@ export function MessageRow({
           <button type="button" onClick={() => reply(m.id)}>
             ↩ Reply
           </button>
-          {open && !root && !replies.length && (
-            <button type="button" onClick={() => open(m.id)}>
+          {open && !root && !m.root && !replyCount && (
+            <button
+              type="button"
+              data-thread-trigger={m.id}
+              onClick={() => open(m.id)}
+            >
               Start thread
             </button>
           )}

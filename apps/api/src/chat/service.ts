@@ -13,6 +13,7 @@ import type {
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gt,
@@ -170,6 +171,7 @@ export function chatService(
     tx: Transaction,
     conversation: Conversation,
     id: string,
+    includeDeleted = false,
   ) {
     const [row] = await tx
       .select()
@@ -178,7 +180,7 @@ export function chatService(
         and(
           messageScope(conversation),
           eq(messages.id, id),
-          isNull(messages.deletedAt),
+          includeDeleted ? undefined : isNull(messages.deletedAt),
         ),
       );
     if (!row) throw chatUnavailable();
@@ -293,6 +295,7 @@ export function chatService(
         deletedAt: m.deletedAt?.toISOString() ?? null,
         deletedBy: m.deletedBy,
         submissionId: m.authorId === actor.id ? m.submissionId : undefined,
+        threadRootId: m.threadRootId ?? undefined,
         quote: quote
           ? {
               available: true as const,
@@ -314,6 +317,113 @@ export function chatService(
         attachments: m.deletedAt ? [] : (attachmentsByMessage.get(m.id) ?? []),
       };
     });
+  }
+
+  async function messagePage(
+    tx: Transaction,
+    actor: HumanActor,
+    row: Conversation,
+    input: z.infer<typeof chatPage>,
+    root?: Message,
+  ) {
+    const filter = root
+      ? eq(messages.threadRootId, root.id)
+      : input.view === "room"
+        ? isNull(messages.threadRootId)
+        : undefined;
+    const anchor = input.around
+      ? await requireMessage(tx, row, input.around)
+      : undefined;
+    if (
+      anchor &&
+      (root
+        ? anchor.threadRootId !== root.id
+        : input.view === "room" && anchor.threadRootId)
+    )
+      throw chatUnavailable();
+    const take = (
+      direction: "older" | "newer",
+      limit: number,
+      boundary?: bigint,
+    ) => {
+      const older = direction === "older";
+      return tx
+        .select()
+        .from(messages)
+        .where(
+          and(
+            messageScope(row),
+            filter,
+            boundary === undefined
+              ? undefined
+              : older
+                ? lt(messages.sequence, boundary)
+                : gt(messages.sequence, boundary),
+          ),
+        )
+        .orderBy(older ? desc(messages.sequence) : asc(messages.sequence))
+        .limit(limit);
+    };
+    const older = input.after
+      ? []
+      : await take(
+          "older",
+          anchor ? Math.ceil(input.limit / 2) : input.limit,
+          anchor?.sequence ?? (input.before ? BigInt(input.before) : undefined),
+        );
+    const newer =
+      anchor || input.after
+        ? await take(
+            "newer",
+            anchor ? Math.floor(input.limit / 2) : input.limit,
+            anchor?.sequence ?? BigInt(input.after!),
+          )
+        : [];
+    const ordered = [...older.reverse(), ...(anchor ? [anchor] : []), ...newer];
+    const first = ordered[0]?.sequence;
+    const last = ordered.at(-1)?.sequence;
+    const hasOlder =
+      first !== undefined &&
+      (filter ? (await take("older", 1, first)).length > 0 : first > 1n);
+    const hasNewer =
+      last !== undefined &&
+      (filter
+        ? last < row.lastSequence && (await take("newer", 1, last)).length > 0
+        : last < row.lastSequence);
+    const projected = await projectMessages(tx, actor, row, ordered);
+    const counts =
+      input.view === "room" && !root && ordered.length
+        ? await tx
+            .select({ rootId: messages.threadRootId, count: count() })
+            .from(messages)
+            .where(
+              and(
+                messageScope(row),
+                inArray(
+                  messages.threadRootId,
+                  ordered.map(({ id }) => id),
+                ),
+              ),
+            )
+            .groupBy(messages.threadRootId)
+        : [];
+    const byRoot = new Map(counts.map(({ rootId, count }) => [rootId, count]));
+    return {
+      messages:
+        input.view === "room" && !root
+          ? projected.map((message) => ({
+              ...message,
+              threadReplyCount: byRoot.get(message.id) ?? 0,
+            }))
+          : projected,
+      ...(input.view === "room" &&
+        !root && {
+          latestSequence:
+            row.lastSequence > 0n ? String(row.lastSequence) : null,
+        }),
+      older: hasOlder ? String(first) : null,
+      newer: hasNewer ? String(last) : null,
+    };
   }
 
   return {
@@ -555,58 +665,35 @@ export function chatService(
     ) {
       return read(actor, projectId, async (tx) => {
         const row = await requireConversation(tx, actor, projectId, id);
-        const anchor = input.around
-          ? await requireMessage(tx, row, input.around)
-          : undefined;
-        const take = (
-          direction: "older" | "newer",
-          limit: number,
-          boundary?: bigint,
-        ) => {
-          const older = direction === "older";
-          return tx
-            .select()
-            .from(messages)
-            .where(
-              and(
-                messageScope(row),
-                boundary === undefined
-                  ? undefined
-                  : older
-                    ? lt(messages.sequence, boundary)
-                    : gt(messages.sequence, boundary),
-              ),
-            )
-            .orderBy(older ? desc(messages.sequence) : asc(messages.sequence))
-            .limit(limit);
-        };
-        const older = input.after
-          ? []
-          : await take(
-              "older",
-              anchor ? Math.ceil(input.limit / 2) : input.limit,
-              anchor?.sequence ??
-                (input.before ? BigInt(input.before) : undefined),
-            );
-        const newer =
-          anchor || input.after
-            ? await take(
-                "newer",
-                anchor ? Math.floor(input.limit / 2) : input.limit,
-                anchor?.sequence ?? BigInt(input.after!),
-              )
-            : [];
-        const ordered = [
-          ...older.reverse(),
-          ...(anchor ? [anchor] : []),
-          ...newer,
-        ];
-        const first = ordered[0]?.sequence;
-        const last = ordered.at(-1)?.sequence;
+        return messagePage(tx, actor, row, input);
+      });
+    },
+    message(
+      actor: HumanActor,
+      projectId: string,
+      id: string,
+      messageId: string,
+    ) {
+      return read(actor, projectId, async (tx) => {
+        const row = await requireConversation(tx, actor, projectId, id);
+        const message = await requireMessage(tx, row, messageId);
+        return (await projectMessages(tx, actor, row, [message]))[0]!;
+      });
+    },
+    thread(
+      actor: HumanActor,
+      projectId: string,
+      id: string,
+      rootId: string,
+      input: z.infer<typeof chatPage>,
+    ) {
+      return read(actor, projectId, async (tx) => {
+        const row = await requireConversation(tx, actor, projectId, id);
+        const root = await requireMessage(tx, row, rootId, true);
+        if (root.threadRootId) throw chatUnavailable();
         return {
-          messages: await projectMessages(tx, actor, row, ordered),
-          older: first && first > 1n ? String(first) : null,
-          newer: last && last < row.lastSequence ? String(last) : null,
+          ...(await messagePage(tx, actor, row, input, root)),
+          root: (await projectMessages(tx, actor, row, [root]))[0]!,
         };
       });
     },
@@ -618,7 +705,9 @@ export function chatService(
     ) {
       if (
         actor.kind === "agent" &&
-        (rawInput.attachmentIds?.length || !rawInput.body.trim())
+        (rawInput.attachmentIds?.length ||
+          rawInput.threadRootId ||
+          !rawInput.body.trim())
       )
         throw new ProjectError(400, "INVALID_CHAT_INPUT");
       const input = {
@@ -631,6 +720,7 @@ export function chatService(
             body: input.body,
             quoteId: input.quoteId ?? null,
             attachmentIds: input.attachmentIds,
+            ...(input.threadRootId && { threadRootId: input.threadRootId }),
           }),
         )
         .digest("hex");
@@ -642,6 +732,7 @@ export function chatService(
             conversationId: messages.conversationId,
             body: messages.body,
             quoteId: messages.quoteId,
+            threadRootId: messages.threadRootId,
             attachmentFingerprint: messages.attachmentFingerprint,
           })
           .from(messages)
@@ -663,12 +754,17 @@ export function chatService(
               ? prior.attachmentFingerprint === fingerprint
               : prior.body === input.body &&
                 prior.quoteId === (input.quoteId ?? null) &&
+                prior.threadRootId === (input.threadRootId ?? null) &&
                 input.attachmentIds.length === 0;
           if (!matches || prior.conversationId !== row.id)
             throw new ProjectError(409, "CHAT_SUBMISSION_CONFLICT");
           return { receipt: { id: prior.id }, row, created: false };
         }
         if (input.quoteId) await requireMessage(tx, row, input.quoteId);
+        if (input.threadRootId) {
+          const root = await requireMessage(tx, row, input.threadRootId);
+          if (root.threadRootId) throw chatUnavailable();
+        }
         const sequence = row.lastSequence + 1n;
         await tx
           .update(conversations)
@@ -679,6 +775,7 @@ export function chatService(
           .values({
             body: input.body,
             quoteId: input.quoteId,
+            threadRootId: input.threadRootId,
             submissionId: input.submissionId,
             attachmentCount: input.attachmentIds.length,
             attachmentFingerprint: fingerprint,

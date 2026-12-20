@@ -39,6 +39,7 @@ export type Message = {
   body: string;
   date: string;
   root?: string;
+  threadReplyCount?: number;
   replyToMessageId?: string;
   edited?: boolean;
   version?: number;

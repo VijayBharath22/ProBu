@@ -175,7 +175,7 @@ Design: the "Looseleaf" paper-notebook visual language with semantic design toke
 
 ## Engineering highlights
 
-- **46 tables and nine committed Drizzle migrations**, documented in the [data model](docs/architecture/data-model.md).
+- **46 tables and ten committed Drizzle migrations**, documented in the [data model](docs/architecture/data-model.md).
 - Plan 19 verification passed **78 API tests and six web Canvas tests**. PostgreSQL-backed tests use disposable databases. The suites cover access, revocation, retries, concurrent writes and content preservation.
 - Vault tests include ciphertext and tag tampering, forced nonce collision with rollback, and key-file failures.
 - A 94-check HTTP functional run against a real Neon database was recorded in [plan 18](prompts/18-encrypted-project-vault.md).

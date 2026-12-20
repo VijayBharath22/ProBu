@@ -98,6 +98,136 @@ describe.skipIf(!configured)("persistent chat on disposable PostgreSQL", () => {
     };
   }
 
+  it("persists one-level threads separately from room history and quoted replies", async () => {
+    const [alice, bob] = await Promise.all([
+      human("Thread author"),
+      human("Thread reader"),
+    ]);
+    const p = await project(alice);
+    await join(p, bob);
+    const a = { Origin: origin, Cookie: alice.cookie };
+    const b = { Origin: origin, Cookie: bob.cookie };
+    const { body: list } = await api
+      .get(p.chat + "/conversations")
+      .set(a)
+      .expect(200);
+    const route = (id: string) => p.chat + "/conversations/" + id + "/messages";
+    const path = route(list.defaultId);
+    const otherPath = route(
+      list.conversations.find(({ kind }: { kind: string }) => kind === "human")
+        .id,
+    );
+    const send = (body: string, threadRootId?: string) => ({
+      body,
+      threadRootId,
+      submissionId: randomUUID(),
+    });
+    const root = (
+      await api.post(path).set(a).send(send("Root message")).expect(201)
+    ).body.id;
+    const payload = send("First threaded reply", root);
+    const reply = (await api.post(path).set(b).send(payload).expect(201)).body
+      .id;
+    expect(
+      (await api.post(path).set(b).send(payload).expect(201)).body.id,
+    ).toBe(reply);
+    await api
+      .post(path)
+      .set(b)
+      .send({ ...payload, threadRootId: undefined })
+      .expect(409);
+    await api.post(path).set(a).send(send("Nested", reply)).expect(404);
+    await api
+      .post(otherPath)
+      .set(a)
+      .send(send("Wrong conversation", root))
+      .expect(404);
+    const quoted = (
+      await api
+        .post(path)
+        .set(a)
+        .send({ ...send("Inline quote"), quoteId: root })
+        .expect(201)
+    ).body.id;
+    const second = (
+      await api
+        .post(path)
+        .set(a)
+        .send(send("Second threaded reply", root))
+        .expect(201)
+    ).body.id;
+
+    const room = (
+      await api
+        .get(path + "?view=room")
+        .set(b)
+        .expect(200)
+    ).body;
+    expect(room.latestSequence).toBe("4");
+    expect(room.older).toBeNull();
+    expect(room.newer).toBeNull();
+    expect(room.messages.map(({ id }: { id: string }) => id)).toEqual([
+      root,
+      quoted,
+    ]);
+    expect(room.messages[0].threadReplyCount).toBe(2);
+    expect(room.messages[1].quote).toMatchObject({ available: true, id: root });
+    expect((await api.get(path).set(b).expect(200)).body.messages).toHaveLength(
+      4,
+    );
+    expect(
+      (
+        await api
+          .get(path + "/" + reply)
+          .set(a)
+          .expect(200)
+      ).body.threadRootId,
+    ).toBe(root);
+    const threadPath = `${path}/${root}/thread`;
+    const latest = (
+      await api
+        .get(threadPath + "?limit=1")
+        .set(b)
+        .expect(200)
+    ).body;
+    expect(latest.root.id).toBe(root);
+    expect(latest.messages.map(({ id }: { id: string }) => id)).toEqual([
+      second,
+    ]);
+    const earlier = (
+      await api
+        .get(threadPath + "?before=" + latest.older)
+        .set(a)
+        .expect(200)
+    ).body;
+    expect(earlier.messages.map(({ id }: { id: string }) => id)).toEqual([
+      reply,
+    ]);
+    expect(earlier.older).toBeNull();
+    expect(earlier.newer).toBe("2");
+    await api
+      .get(threadPath + "?around=" + quoted)
+      .set(a)
+      .expect(404);
+    await api.get(`${path}/${reply}/thread`).set(a).expect(404);
+
+    const [deleted, raced] = await Promise.all([
+      api
+        .delete(path + "/" + root)
+        .set(a)
+        .send({ version: 1 }),
+      api.post(path).set(b).send(send("Racing reply", root)),
+    ]);
+    expect(deleted.status).toBe(200);
+    expect([201, 404]).toContain(raced.status);
+    await api.post(path).set(b).send(send("After deletion", root)).expect(404);
+    const closed = (await api.get(threadPath).set(b).expect(200)).body;
+    expect(closed.root).toMatchObject({ body: null, deleted: true });
+    expect(closed.messages).toContainEqual(
+      expect.objectContaining({ id: reply }),
+    );
+  }, 20_000);
+
   function join(
     p: Awaited<ReturnType<typeof project>>,
     member: Awaited<ReturnType<typeof human>>,
@@ -321,11 +451,48 @@ describe.skipIf(!configured)("persistent chat on disposable PostgreSQL", () => {
       service.send(actor, p.id, shared, { ...input, quoteId: receipt.id }),
     ).rejects.toMatchObject({ status: 404 });
     expect(eventLog).toHaveLength(1);
-    await api
+    const humanRoot = await api
       .post(humanPath + "/messages")
       .set(c)
       .send({ body: "human-scope unique-marker", submissionId: randomUUID() })
       .expect(201);
+    const humanReply = await api
+      .post(humanPath + "/messages")
+      .set(b)
+      .send({
+        body: "restricted-thread-content",
+        threadRootId: humanRoot.body.id,
+        submissionId: randomUUID(),
+      })
+      .expect(201);
+    const privateReply = await api
+      .post(privatePath + "/messages")
+      .set(b)
+      .send({
+        body: "restricted-thread-content",
+        threadRootId: receipt.id,
+        submissionId: randomUUID(),
+      })
+      .expect(201);
+    const humanThreadPath =
+      humanPath + "/messages/" + humanRoot.body.id + "/thread";
+    const privateThreadPath =
+      privatePath + "/messages/" + receipt.id + "/thread";
+    expect(
+      (await api.get(humanThreadPath).set(c).expect(200)).body.messages[0].id,
+    ).toBe(humanReply.body.id);
+    expect(
+      (await api.get(privateThreadPath).set(a).expect(200)).body.messages[0].id,
+    ).toBe(privateReply.body.id);
+    await api
+      .get(privateThreadPath)
+      .set(c)
+      .expect(404, { code: "CHAT_UNAVAILABLE" });
+    await api
+      .get(privatePath + "/messages/" + privateReply.body.id)
+      .set(c)
+      .expect(404);
+    await api.get(humanThreadPath).expect(401);
     const sharedRoom = p.chat + "/conversations/" + shared;
     await api
       .post(sharedRoom + "/messages")
@@ -417,6 +584,8 @@ describe.skipIf(!configured)("persistent chat on disposable PostgreSQL", () => {
       .delete(p.path + "/members/me")
       .set(b)
       .expect(204);
+    await api.get(privateThreadPath).set(a).expect(404);
+    await api.get(humanThreadPath).set(b).expect(404);
     await api
       .get(privatePath + "/messages")
       .set(a)

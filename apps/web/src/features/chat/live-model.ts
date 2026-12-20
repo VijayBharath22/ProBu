@@ -92,6 +92,8 @@ export function toMessage(
     id: m.id,
     author: m.author.id,
     body: m.body ?? "",
+    root: m.threadRootId ?? undefined,
+    threadReplyCount: m.threadReplyCount,
     date: m.date,
     sequence: m.sequence,
     version: m.version,

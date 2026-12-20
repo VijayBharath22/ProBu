@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   useInfiniteQuery,
   useQuery,
@@ -42,11 +42,13 @@ type Panel = "nav" | "new" | "direct" | "search" | "info";
 export function LiveChat(props: ChatProps) {
   const { project, viewer } = props;
   const fit = useKeyboardFit<HTMLDivElement>();
+  const fitThread = useKeyboardFit<HTMLDivElement>();
   const [collapsed, toggleList] = useListCollapsed(
     viewer.id + ":" + project.slug,
   );
   const projectId = project.slug;
   const { conversationId, segment, messageId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const query = useQueryClient();
   const [panel, setPanel] = useState<Panel>();
@@ -58,6 +60,7 @@ export function LiveChat(props: ChatProps) {
     uploads: new Map(),
   }));
   const focus = useRef<HTMLElement | null>(null);
+  const threadFocus = useRef<HTMLElement | null>(null);
   const shell = useImmersiveNavigation();
   const key = chatKey(projectId, viewer.id);
   const list = useQuery({
@@ -71,15 +74,39 @@ export function LiveChat(props: ChatProps) {
   );
   const realtime = useChatRealtime(projectId, viewer.id, row?.id);
   const restricted = realtime.lost || denied(list.error);
+  const validTarget =
+    segment === "messages" && projectIdSchema.safeParse(messageId).success;
+  const targetMessage = useQuery({
+    queryKey: [...key, "conversation", row?.id, "message", messageId],
+    queryFn: ({ signal }) =>
+      liveChatApi.message(projectId, row!.id, messageId!, signal),
+    enabled: Boolean(row && !restricted && validTarget),
+    retry: false,
+    refetchInterval: realtime.connected ? false : 8000,
+  });
+  const params = new URLSearchParams(location.search);
+  const selectedThread = projectIdSchema.safeParse(params.get("thread"));
+  const linkedThread = targetMessage.isSuccess
+    ? targetMessage.data.threadRootId
+    : undefined;
+  const threadRoot = selectedThread.success
+    ? selectedThread.data
+    : linkedThread;
   useEffect(() => {
     if (!restricted && (!conversationId || row || !list.isSuccess)) return;
     const id = conversationId ?? row?.id;
     if (!id) return;
-    scratch.drafts.delete(id);
-    scratch.quotes.delete(id);
-    scratch.sends.delete(id);
-    scratch.positions.delete(id);
-    abortRoomUploads(scratch, id, restricted ? undefined : projectId);
+    const matchesRoom = (key: string) => key === id || key.startsWith(id + "/");
+    for (const store of [
+      scratch.drafts,
+      scratch.quotes,
+      scratch.sends,
+      scratch.positions,
+    ])
+      for (const key of store.keys()) if (matchesRoom(key)) store.delete(key);
+    for (const key of scratch.uploads.keys())
+      if (matchesRoom(key))
+        abortRoomUploads(scratch, key, restricted ? undefined : projectId);
     query.removeQueries({
       queryKey: [...chatKey(projectId, viewer.id), "conversation", id],
     });
@@ -119,6 +146,27 @@ export function LiveChat(props: ChatProps) {
 
   const rows = list.data?.conversations ?? [];
   const path = row && chatPath(project, row.id);
+  const openThread = (root: string) => {
+    threadFocus.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    params.set("thread", root);
+    void navigate(
+      { pathname: location.pathname, search: params.toString() },
+      { preventScrollReset: true },
+    );
+  };
+  const closeThread = () => {
+    params.delete("thread");
+    void navigate(
+      {
+        pathname: linkedThread ? path : location.pathname,
+        search: params.toString(),
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  };
   const nav = (
     <div className="chat-nav">
       <div className="chat-line">
@@ -270,15 +318,20 @@ export function LiveChat(props: ChatProps) {
         (!segment ||
           (segment === "messages" &&
             projectIdSchema.safeParse(messageId).success)) ? (
-          <LiveRoom
-            key={row.id}
-            {...props}
-            row={row}
-            path={path}
-            target={messageId}
-            scratch={scratch}
-            realtime={realtime}
-          />
+          validTarget && targetMessage.isPending ? (
+            <ChatLoading />
+          ) : (
+            <LiveRoom
+              key={row.id}
+              {...props}
+              row={row}
+              path={path}
+              target={linkedThread ? undefined : messageId}
+              openThread={openThread}
+              scratch={scratch}
+              realtime={realtime}
+            />
+          )
         ) : (
           <Paper tilt={false} className="workspace-page">
             Conversation unavailable.{" "}
@@ -286,6 +339,51 @@ export function LiveChat(props: ChatProps) {
           </Paper>
         )}
       </div>
+      <Dialog
+        open={Boolean(row && !restricted && threadRoot)}
+        onOpenChange={(open) => {
+          if (!open) closeThread();
+        }}
+      >
+        <DialogContent
+          ref={fitThread}
+          className="chat-thread chat-thread-live"
+          tilt={false}
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const openerId =
+              threadFocus.current?.dataset.threadTrigger ?? threadRoot;
+            const replacement =
+              openerId &&
+              document.querySelector<HTMLElement>(
+                `[data-thread-trigger="${CSS.escape(openerId)}"]`,
+              );
+            const target = threadFocus.current?.isConnected
+              ? threadFocus.current
+              : replacement;
+            (
+              target ||
+              document.querySelector<HTMLElement>(".chat-info-trigger")
+            )?.focus({ preventScroll: true });
+            threadFocus.current = null;
+          }}
+        >
+          <DialogTitle>Thread · {row?.name}</DialogTitle>
+          {row && path && threadRoot && !restricted && (
+            <LiveRoom
+              key={row.id + "/" + threadRoot}
+              {...props}
+              row={row}
+              path={path}
+              target={linkedThread === threadRoot ? messageId : undefined}
+              threadRoot={threadRoot}
+              scratch={scratch}
+              realtime={realtime}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={Boolean(panel && (panel !== "info" || (row && !restricted)))}
         onOpenChange={(open) => {

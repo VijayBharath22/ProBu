@@ -200,7 +200,7 @@ See the [Chat schema](../../apps/api/src/db/schema/chat.ts), [service](../../app
 | Table | Responsibility and key relationships |
 | --- | --- |
 | `chat_conversations` | Stable UUID and project. Shared channel names and seed keys are unique per project. An immutable kind distinguishes AI-enabled channels, human-only channels, and DMs. Two ordered user references and a partial unique index represent each fixed project DM pair. A sequence counter orders committed messages. Human-created conversations record their creator. |
-| `chat_messages` | Stable UUID, conversation sequence, author, Markdown body, `attachment_count`, `attachment_fingerprint`, edit version and creation/edit/deletion attribution. Scope keys bind the quote source to the same conversation. A submission UUID is unique per conversation and author. Live messages allow a blank body only when `attachment_count > 0`. Deletion requires a null body, null quote origin and `attachment_count = 0`. |
+| `chat_messages` | Stable UUID, conversation sequence, author, Markdown body, `attachment_count`, `attachment_fingerprint`, edit version and creation/edit/deletion attribution. Scope keys bind the quote source and optional `thread_root_id` to the same project and conversation. Migration `0009` adds the nullable root, rejects self-reference and indexes thread history by scope and sequence. A submission UUID is unique per conversation and author. Live messages allow a blank body only when `attachment_count > 0`. Deletion requires a null body, null quote origin and `attachment_count = 0`, while retaining the thread root reference. |
 | `chat_reactions` | One Unicode reaction per message and human actor. A composite foreign key scopes the reaction to its message, conversation and project. Deletion clears the reactions in the message transaction. |
 | `chat_read_states` | One monotonically increasing cursor per conversation and human. Composite foreign keys bind it to a message sequence and a current project membership. Departure clears the cursor. Unread counts exclude own and deleted messages and start at the current membership's join time. |
 | `chat_shared_activity` | Body-free, attributed AI-enabled channel creation and message edit/deletion events. A composite foreign key and check constraint limit rows to AI-enabled channels. Sends are attributed on their message rows. Restricted attribution stays with the conversation, message or reaction. |
@@ -208,6 +208,7 @@ See the [Chat schema](../../apps/api/src/db/schema/chat.ts), [service](../../app
 - The project creation transaction provisions AI-enabled `#general` and human-only `#team-private`. Migration `0003` provisions the same defaults for existing projects. All current human members have equal shared-channel access. Both DM participants must be current members. Leaving hides the DM from both without discarding the pair or history. A valid rejoin restores access.
 - Chat writes take the project lock and recheck membership before acting. Sending advances the conversation sequence and inserts the message atomically. A replay returns the original receipt without another change or event. Edit and delete verify the author's expected version. The read cursor only advances, and an observed sequence refers to a row in that conversation. The service reads compound results in a repeatable-read snapshot.
 - History uses sequence cursor pagination, including a bounded window around a live direct-link target. Chat keyword search reads authorized live bodies directly. Deletion keeps a minimal attributed timeline tombstone, clears the body and reactions, and removes the source from direct-link lookups, quote excerpts, search, unread counts, shared links and Overview. The application retains no body revisions or restoration mechanism.
+- The signed-in browser uses a top-level history view with bounded reply counts and reads a selected thread by root ID. Existing history clients can still read the chronological stream. Under the existing project write lock the Chat service verifies that the root is a live top-level message in that conversation. Replies use the conversation sequence and inherit its access policy and read cursor. A deleted root stays visible as a tombstone in existing threads, and the service rejects new replies to it.
 - Chat and realtime use the same conversation policy. Restricted conversations, identifiers and derived metadata are excluded from AI/agent eligibility, project-wide events, shared activity and Overview.
 
 ### File storage and attachments
@@ -352,6 +353,11 @@ Migration `0007` was applied to Neon development on 2026-12-19. The ledger row h
 
 Migration groups `0000` through `0007` establish auth, projects, tasks, Chat, file storage, Documents, Canvas and Vault, respectively. Drizzle tracks applied migrations in
 `drizzle.__drizzle_migrations`, separate from the application tables above.
+
+Migration `0009` was applied to Neon development on 2026-12-21. The pooled
+connection verified the ten-entry ledger, the thread root column, both thread
+constraints and the sequence index. See the
+[Plan 23 rollout record](../../prompts/23-live-chat-threads.md#neon-development-rollout).
 
 Generate with `pnpm db:generate`, review the SQL and metadata together, and
 verify on disposable PostgreSQL before applying with `pnpm db:migrate` using

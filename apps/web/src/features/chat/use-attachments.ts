@@ -34,11 +34,12 @@ function isRecoverable(error: unknown) {
 
 export function abortRoomUploads(
   scratch: Scratch,
-  roomId: string,
+  scopeId: string,
   projectId?: string,
 ) {
-  const list = scratch.uploads.get(roomId);
+  const list = scratch.uploads.get(scopeId);
   if (!list) return;
+  const roomId = scopeId.split("/", 1)[0]!;
   for (const item of list) {
     item.controller?.abort();
     if (projectId && item.fileId && item.state !== "error") {
@@ -47,17 +48,18 @@ export function abortRoomUploads(
         .catch(() => {});
     }
   }
-  scratch.uploads.delete(roomId);
+  scratch.uploads.delete(scopeId);
 }
 
 export function useAttachments(options: {
   projectId: string;
   roomId: string;
+  scopeId: string;
   scratch: Scratch;
   policy?: Policy;
   onAccessLost?: () => void;
 }) {
-  const { projectId, roomId, scratch, policy, onAccessLost } = options;
+  const { projectId, roomId, scopeId, scratch, policy, onAccessLost } = options;
   const [, redraw] = useState(0);
   const mounted = useRef(true);
   const running = useRef(0);
@@ -65,14 +67,15 @@ export function useAttachments(options: {
   const scopeRef = useRef({ projectId, roomId });
   scopeRef.current = { projectId, roomId };
 
-  const items = scratch.uploads.get(roomId) ?? [];
+  const items = scratch.uploads.get(scopeId) ?? [];
 
   const patch = useCallback(
     (
       localId: string,
       update: Partial<QueuedUpload> | ((cur: QueuedUpload) => QueuedUpload),
     ) => {
-      const current = scratch.uploads.get(roomId) ?? [];
+      const current = scratch.uploads.get(scopeId) ?? [];
+      if (!current.some((entry) => entry.localId === localId)) return;
       const next = current.map((entry) =>
         entry.localId === localId
           ? typeof update === "function"
@@ -80,17 +83,17 @@ export function useAttachments(options: {
             : { ...entry, ...update }
           : entry,
       );
-      scratch.uploads.set(roomId, next);
+      scratch.uploads.set(scopeId, next);
       if (mounted.current) redraw((n) => n + 1);
     },
-    [roomId, scratch],
+    [scopeId, scratch],
   );
 
   const pump = useCallback(() => {
     if (!policy?.enabled) return;
     while (running.current < maxConcurrent) {
       const next = scratch.uploads
-        .get(roomId)
+        .get(scopeId)
         ?.find((item) => item.state === "queued");
       if (!next) break;
       running.current++;
@@ -222,7 +225,7 @@ export function useAttachments(options: {
         }
       })();
     }
-  }, [onAccessLost, patch, policy, projectId, roomId, scratch]);
+  }, [onAccessLost, patch, policy, projectId, roomId, scopeId, scratch]);
 
   useEffect(() => {
     mounted.current = true;
@@ -235,7 +238,7 @@ export function useAttachments(options: {
   const addFiles = useCallback(
     (fileList: FileList | File[]) => {
       if (!policy?.enabled) return;
-      const existing = scratch.uploads.get(roomId) ?? [];
+      const existing = scratch.uploads.get(scopeId) ?? [];
       const incoming = [...fileList];
       const added: QueuedUpload[] = incoming.map((file) => ({
         localId: crypto.randomUUID(),
@@ -244,16 +247,16 @@ export function useAttachments(options: {
         state: "queued",
         progress: 0,
       }));
-      scratch.uploads.set(roomId, [...existing, ...added]);
+      scratch.uploads.set(scopeId, [...existing, ...added]);
       redraw((n) => n + 1);
       pump();
     },
-    [policy, pump, roomId, scratch],
+    [policy, pump, scopeId, scratch],
   );
 
   const removeItem = useCallback(
     (localId: string) => {
-      const existing = scratch.uploads.get(roomId) ?? [];
+      const existing = scratch.uploads.get(scopeId) ?? [];
       const target = existing.find((entry) => entry.localId === localId);
       if (target) {
         target.controller?.abort();
@@ -264,17 +267,17 @@ export function useAttachments(options: {
         }
       }
       const next = existing.filter((entry) => entry.localId !== localId);
-      if (next.length) scratch.uploads.set(roomId, next);
-      else scratch.uploads.delete(roomId);
+      if (next.length) scratch.uploads.set(scopeId, next);
+      else scratch.uploads.delete(scopeId);
       redraw((n) => n + 1);
       pump();
     },
-    [projectId, pump, roomId, scratch],
+    [projectId, pump, roomId, scopeId, scratch],
   );
 
   const retryItem = useCallback(
     async (localId: string) => {
-      const existing = scratch.uploads.get(roomId) ?? [];
+      const existing = scratch.uploads.get(scopeId) ?? [];
       const target = existing.find((entry) => entry.localId === localId);
       // Only a failed item can be retried, and only one retry may be in
       // flight per item: a double click must not start a second upload.
@@ -308,7 +311,7 @@ export function useAttachments(options: {
             .cancelUpload(projectId, roomId, staleFileId)
             .catch(() => {});
         }
-        const current = (scratch.uploads.get(roomId) ?? []).find(
+        const current = (scratch.uploads.get(scopeId) ?? []).find(
           (entry) => entry.localId === localId,
         );
         if (!current || current.state !== "error") return;
@@ -324,20 +327,20 @@ export function useAttachments(options: {
         retrying.current.delete(localId);
       }
     },
-    [patch, projectId, pump, roomId, scratch],
+    [patch, projectId, pump, roomId, scopeId, scratch],
   );
 
   const consumeReady = useCallback(() => {
-    const existing = scratch.uploads.get(roomId) ?? [];
+    const existing = scratch.uploads.get(scopeId) ?? [];
     const ready = existing.filter(
       (item) => item.state === "ready" && item.fileId,
     );
     const remaining = existing.filter((item) => item.state !== "ready");
-    if (remaining.length) scratch.uploads.set(roomId, remaining);
-    else scratch.uploads.delete(roomId);
+    if (remaining.length) scratch.uploads.set(scopeId, remaining);
+    else scratch.uploads.delete(scopeId);
     redraw((n) => n + 1);
     return ready;
-  }, [roomId, scratch]);
+  }, [scopeId, scratch]);
 
   return { items, addFiles, removeItem, retryItem, consumeReady };
 }

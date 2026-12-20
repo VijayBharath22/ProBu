@@ -5,6 +5,7 @@ import {
   chatHistory,
   chatLinksPage,
   chatList,
+  chatMessage,
   chatOverview,
   chatPage,
   chatReaction,
@@ -14,6 +15,7 @@ import {
   chatSearchResults,
   chatSend,
   chatSharedLinks,
+  chatThreadHistory,
   createChatChannel,
   fileTypes,
   projectIdSchema,
@@ -122,6 +124,31 @@ export function chatRoutes(
           actor(res),
           project(req),
           room(req),
+          parse(chatPage, req.query),
+        ),
+      ),
+    ),
+  );
+  router.get(messagePath, async (req, res) =>
+    res.json(
+      chatMessage.parse(
+        await service.message(
+          actor(res),
+          project(req),
+          room(req),
+          message(req),
+        ),
+      ),
+    ),
+  );
+  router.get(messagePath + "/thread", async (req, res) =>
+    res.json(
+      chatThreadHistory.parse(
+        await service.thread(
+          actor(res),
+          project(req),
+          room(req),
+          message(req),
           parse(chatPage, req.query),
         ),
       ),

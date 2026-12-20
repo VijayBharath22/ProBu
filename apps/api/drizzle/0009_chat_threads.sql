@@ -1,0 +1,4 @@
+ALTER TABLE "chat_messages" ADD COLUMN "thread_root_id" uuid;--> statement-breakpoint
+ALTER TABLE "chat_messages" ADD CONSTRAINT "chat_message_thread_root" FOREIGN KEY ("project_id","conversation_id","thread_root_id") REFERENCES "public"."chat_messages"("project_id","conversation_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "chat_message_thread_sequence" ON "chat_messages" USING btree ("project_id","conversation_id","thread_root_id","sequence");--> statement-breakpoint
+ALTER TABLE "chat_messages" ADD CONSTRAINT "chat_message_thread_not_self" CHECK ("chat_messages"."thread_root_id" <> "chat_messages"."id");

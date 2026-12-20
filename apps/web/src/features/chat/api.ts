@@ -2,13 +2,16 @@ import {
   chatDetails,
   chatHistory,
   chatList,
+  chatMessage,
   chatOverview,
   chatReceipt,
   chatSearchResults,
   chatSharedLinks,
+  chatThreadHistory,
   uploadPolicy,
   uploadStatus,
   type chatSearch,
+  type chatPage,
   type chatSend,
   type createChatChannel,
   type uploadReservation,
@@ -48,7 +51,7 @@ export const liveChatApi = {
   async history(
     project: string,
     id: string,
-    params: { before?: string; after?: string; around?: string },
+    params: z.input<typeof chatPage>,
     signal: AbortSignal,
   ) {
     return chatHistory.parse(
@@ -58,6 +61,33 @@ export const liveChatApi = {
           signal,
         })
       ).data,
+    );
+  },
+  async thread(
+    project: string,
+    id: string,
+    rootId: string,
+    params: z.input<typeof chatPage>,
+    signal: AbortSignal,
+  ) {
+    return chatThreadHistory.parse(
+      (
+        await projectClient.get(message(project, id, rootId) + "/thread", {
+          params,
+          signal,
+        })
+      ).data,
+    );
+  },
+  async message(
+    project: string,
+    id: string,
+    messageId: string,
+    signal: AbortSignal,
+  ) {
+    return chatMessage.parse(
+      (await projectClient.get(message(project, id, messageId), { signal }))
+        .data,
     );
   },
   async search(

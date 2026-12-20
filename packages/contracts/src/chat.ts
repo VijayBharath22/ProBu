@@ -33,6 +33,7 @@ export const chatSend = z
     body: optionalBody,
     attachmentIds: z.array(id).max(maxAttachments).default([]),
     quoteId: id.optional(),
+    threadRootId: id.optional(),
     submissionId: id,
   })
   .refine(
@@ -57,6 +58,7 @@ export const chatPage = z
     before: chatSequence.optional(),
     after: chatSequence.optional(),
     around: id.optional(),
+    view: z.literal("room").optional(),
     limit: pageSize,
   })
   .refine(
@@ -112,6 +114,8 @@ export const chatMessage = z.object({
   deletedAt: time.nullable(),
   deletedBy: humanId.nullable(),
   submissionId: id.optional(),
+  threadRootId: id.nullable().optional(),
+  threadReplyCount: z.number().int().nonnegative().optional(),
   quote: z
     .discriminatedUnion("available", [
       z.object({ available: z.literal(false) }),
@@ -130,7 +134,9 @@ export const chatHistory = z.object({
   messages: z.array(chatMessage),
   older: chatSequence.nullable(),
   newer: chatSequence.nullable(),
+  latestSequence: chatSequence.nullable().optional(),
 });
+export const chatThreadHistory = chatHistory.extend({ root: chatMessage });
 const searchMatch = z.object({
   id,
   conversationId: id,

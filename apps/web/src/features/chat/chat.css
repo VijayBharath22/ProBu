@@ -33,6 +33,20 @@
 .chat-thread button:enabled {
   cursor: pointer;
 }
+
+.chat-thread-live[data-keyboard="open"] {
+  position: fixed;
+  inset: var(--chat-vv-top, 0) 0 auto;
+  width: 100%;
+  max-width: none;
+  height: var(--chat-vv-height, 100dvh);
+  margin: 0;
+}
+
+.chat-thread-closed {
+  color: var(--ink-muted);
+  padding: 8px;
+}
 .chat-nav {
   height: 100%;
   grid-template-rows: auto auto minmax(0, 1fr) auto;

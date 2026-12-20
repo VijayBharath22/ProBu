@@ -86,6 +86,7 @@ export const chatMessages = pgTable(
     attachmentCount: integer("attachment_count").default(0).notNull(),
     attachmentFingerprint: text("attachment_fingerprint"),
     quoteId: uuid("quote_id"),
+    threadRootId: uuid("thread_root_id"),
     submissionId: uuid("submission_id").notNull(),
     version: integer().default(1).notNull(),
     createdAt: time("created_at").notNull(),
@@ -118,6 +119,18 @@ export const chatMessages = pgTable(
     index("chat_message_live_project_date")
       .on(t.projectId, t.createdAt, t.id)
       .where(sql`${t.deletedAt} is null`),
+    foreignKey({
+      columns: [t.projectId, t.conversationId, t.threadRootId],
+      foreignColumns: [t.projectId, t.conversationId, t.id],
+      name: "chat_message_thread_root",
+    }),
+    index("chat_message_thread_sequence").on(
+      t.projectId,
+      t.conversationId,
+      t.threadRootId,
+      t.sequence,
+    ),
+    check("chat_message_thread_not_self", sql`${t.threadRootId} <> ${t.id}`),
     check(
       "chat_message_state",
       sql`${t.sequence} > 0 and ${t.version} > 0 and (
