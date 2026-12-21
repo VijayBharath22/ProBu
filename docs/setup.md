@@ -494,7 +494,15 @@ and [Google audience settings](https://support.google.com/cloud/answer/15549945)
 
 Create a disposable loopback database named `probu_overview_test`, apply the migrations, set `PROBU_OVERVIEW_TEST_DATABASE_URL` to it and run `pnpm test:overview`.
 
-### Plan 25 local notification verification
+### Enable background Chat alerts
+
+1. Open [ProBu](https://probu.dev) on each device you want to receive alerts on. On iPhone or iPad with iOS or iPadOS 16.4 or later, use Safari to add ProBu to your Home Screen, then open it from that icon. On Android, start with Chrome. On a laptop, start with a Chrome or Edge profile that supports Web Push.
+2. In **Account Settings → Notifications**, turn on **Native notifications**, choose the messages you want under **Notify me about**, and select **Enable this device**. Allow notifications when prompted and confirm that the page says **This device is enrolled**. Check both browser and system notification permissions if a banner fails to appear.
+3. To check delivery, enroll a phone and laptop with the same account. Lock the phone, close the ProBu tab on the laptop while leaving the browser running, and have a second account send a message covered by the recipient's settings. Check for one alert per device and open an alert to verify the Chat link. Repeat with the browser fully quit to learn what that platform supports.
+
+ProBu can retry for up to 24 hours from the message timestamp. A device can receive alerts after it reconnects if the push provider still has them and the message is still eligible. Unread messages remain in Chat. Private conversation previews stay hidden. See [Plan 26](../prompts/26-background-chat-notification-reliability.md) for verified platform behavior and the remaining device checks.
+
+### Local notification verification
 
 The local Plan 25 Chat gesture check is `PROBU_CHROMIUM_PATH=/usr/bin/chromium pnpm test:chat:ux` when using a system Chromium. Omit the executable override when Playwright browsers are installed. Tests reuse a local Vite server on port 5173 if one exists.
 
@@ -522,7 +530,7 @@ For an approved rollout:
 
 1. Back up and inspect the intended Neon database and migration history. Apply the additive migrations before starting the new API. Keep native dispatch disabled initially. Never edit or remove applied migrations.
 2. Start the new Render API against the migrated schema, then deploy the frontend/worker on the existing Cloudflare Pages target. Check same-site credentialed worker requests, CORS/Origin enforcement, MIME, no-store headers and build asset paths. No DNS change or new service is needed. Enable native delivery only with separately generated production VAPID secrets then enroll each device explicitly.
-3. Keep an API listener available for best-effort dispatch. A sleeping or stopped Render process cannot drain PostgreSQL; startup recovers eligible jobs, while the 15 minute delivery deadline drops stale work. Do not add a paid worker or an artificial keep-alive service. Retry network/429/5xx failures with bounded attempts. Provider 404/410 removes the expired installation; 401/403 pauses dispatch until configuration is corrected and the process restarts.
+3. Keep an API listener available for best-effort dispatch. A sleeping or stopped Render process cannot drain PostgreSQL. Startup recovers eligible jobs within the 24-hour delivery window. Network failures, rate limits and provider server errors have bounded retries. Provider 404/410 removes the expired installation. Provider 401/403 ends the individual delivery and emits a rate-limited diagnostic.
 4. To roll back Stage B, disable native dispatch and restore the Stage A frontend while retaining the new compatible API and additive schema. Existing old-client read endpoints remain available. The old API's strict migration-history guard rejects a newer database at startup, even though its Chat services pass against the additive schema. Do not weaken that guard or pretend an unmodified old API is a safe restart target. A backend rollback needs an explicitly prepared compatible release.
 5. The worker intercepts no fetch requests and caches no application or API responses. Keep its root URL served with JavaScript MIME and no-store headers during retirement. Existing pending workers can be unregistered by the operator; retiring a worker alone does not delete server subscriptions. Disable native delivery and remove installations as well. Already delivered OS notices cannot be reliably recalled remotely.
 

@@ -40,7 +40,8 @@ Start on the existing Cloudflare Pages, Render and Neon deployment using the cur
 - [x] 2. Implement the 24-hour deadline, remaining provider TTL, bounded retries, worker alert grouping and enrollment guidance. Verify with lint, typecheck, build, changed-file formatting, disposable PostgreSQL notification tests and signed-in browser tests. Repository-wide formatting still reports the 93 existing warnings.
 - [ ] 3. Send from a second human account with phone and laptop enrolled on the same recipient. Test both open, both closed, PWA minimized or closed, screen or desktop locked, other app in foreground, desktop browser fully quit where supported, after several hours away, and reconnecting after more than 15 minutes. Test bursts of messages and inspect click navigation and dismissal. Record timestamps and alert counts. Repeat with warm and cold API and across a restart.
 - [x] 4. Verify notification privacy, authorization and suppression with isolated test accounts. Coverage includes read, mute, deletion, expired sessions, installation ownership, leave/rejoin, restricted messages, logout, preview privacy and arbitration. Repeat with live accounts in the hosted device acceptance step.
-- [ ] 5. Release verified fixes after production approval. Repeat closed-app and two-device checks on the canonical deployment, record platform support and observed delays, and document the per-device setup. Keep Plan 25's native-delivery disable and rollback procedure available.
+- [x] 5. Release verified fixes to Render and Cloudflare Pages, verify the live revisions and worker headers, and publish [per-device setup and rollback instructions](../docs/setup.md#enable-background-chat-alerts).
+- [ ] 6. Repeat closed-app and two-device checks on the canonical deployment using enrolled test accounts. Record platform support and observed delays, including cold and warm delivery.
 
 ## Acceptance and verification
 
@@ -77,7 +78,13 @@ Start on the existing Cloudflare Pages, Render and Neon deployment using the cur
 3. In a controlled hosted smoke, use two human accounts and separately enrolled hardware to repeat the mobile and laptop matrix. Measure an actual cold start after confirmed idle and compare against warm delivery. Capture latency from committed message to OS alert, duplicate count, read suppression, dismissal and deep-link navigation. Confirm no restricted preview reaches an OS banner.
 4. If rollout regresses, disable native dispatch using the existing Render push flag or roll back the API and Pages to the recorded compatible releases. Retain the current schema and VAPID key pair. Already delivered OS alerts may remain visible until dismissed.
 
-Render is live at `6858768fe00a70ba1209bdaff3a60d3283d1eb71`. Canonical readiness returned the expected revision. The authorized frontend preflight returned 204 with credentials, an untrusted origin returned 403, and anonymous notification settings returned 401.
+### Production release
+
+- Render deployment `dep-dckivuff3r2c739rfa0g` is live at `6858768fe00a70ba1209bdaff3a60d3283d1eb71`. Canonical readiness returned the expected revision. The production frontend's display preflight returned 204 with credentials. An untrusted origin returned 403, and anonymous notification settings returned 401.
+- Cloudflare Pages deployed the frontend and worker at `b64f13c621fe5eb735186e13f36f55ca6a363b23` in production deployment `82105ab0-4736-4dd4-adec-50d0dea19594`. The canonical worker matched the checked-in bytes and returned JavaScript with `no-store`. The manifest, both icons and opaque notification route returned 200. Chromium at 1440 px and 390 px confirmed that the route preserves the destination through the sign-in redirect and that the worker registers at the root scope with empty Cache Storage.
+- The release verification rerun passed lint, typecheck, workspace and split frontend builds, and formatting for the files changed by Plan 26. All 67 relevant API and worker tests ran against disposable fixtures and passed. The signed-in browser suite recorded four passes and two planned viewport skips.
+- A canonical readiness request initially returned 502 during verification and recovered at the same API revision. A subsequent warm readiness request returned 200 in 0.20 seconds. These observations establish API reachability and recovery. Timing an OS delivery after confirmed Render idle still requires an enrolled device and a sender.
+- Release and isolated verification are complete. Physical Android and iPhone and authenticated production delivery are still pending. The validation workstation had no attached phones or provisioned hosted test accounts. The existing free hosting and VAPID settings were retained, with no new service charges.
 
 ## What we learned
 
