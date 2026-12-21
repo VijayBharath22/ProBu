@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useState } from "react";
 import { notificationPreferences } from "@probu/contracts";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { useHumanSession } from "../auth/session-context";
 import {
   configureNotificationWorker,
   installationId,
@@ -39,11 +40,13 @@ function enrollmentFailure(reason: unknown) {
 
 export function NotificationSettings() {
   const socket = useContext(AccountSocket);
+  const { profile } = useHumanSession();
+  const accountId = profile?.id;
   const [settings, setSettings] = useState<z.infer<typeof settingsSchema>>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [privatePreview, setPrivatePreviewChecked] = useState(
-    privatePreviewEnabled,
+  const [privatePreview, setPrivatePreviewChecked] = useState(() =>
+    privatePreviewEnabled(accountId),
   );
   const [browser, setBrowser] = useState<{
     registration: ServiceWorkerRegistration;
@@ -55,6 +58,13 @@ export function NotificationSettings() {
     "PushManager" in window &&
     "Notification" in window;
   const canEnroll = supported && Boolean(settings?.push);
+  useEffect(() => {
+    const syncPreview = () =>
+      setPrivatePreviewChecked(privatePreviewEnabled(accountId));
+    syncPreview();
+    window.addEventListener("storage", syncPreview);
+    return () => window.removeEventListener("storage", syncPreview);
+  }, [accountId]);
   useEffect(() => {
     if (!canEnroll) return;
     let active = true;
@@ -181,6 +191,7 @@ export function NotificationSettings() {
       await setPrivatePreview(browser.registration, id, enabled);
       setPrivatePreviewChecked(enabled);
     } catch {
+      setPrivatePreviewChecked(privatePreviewEnabled(accountId));
       setError("The preview setting could not be saved. Try again.");
     } finally {
       setBusy(false);

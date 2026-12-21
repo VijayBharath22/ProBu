@@ -84,8 +84,9 @@ function workerConfig(id: string) {
 }
 
 const privatePreviewKey = "probu:private-push-preview";
-export function privatePreviewEnabled() {
-  const account = document.documentElement.dataset.probuAccount;
+export function privatePreviewEnabled(
+  account = document.documentElement.dataset.probuAccount,
+) {
   try {
     return Boolean(
       account && localStorage.getItem(privatePreviewKey) === account,
