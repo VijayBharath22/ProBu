@@ -433,6 +433,14 @@ export function createApp(options: {
       : runCollaboration;
     return options.realtime ? options.realtime.revoke(runFiles) : runFiles();
   };
+  const chat = database
+    ? chatService(
+        database.db,
+        publishChat,
+        options.files,
+        Boolean(options.push),
+      )
+    : undefined;
   const projectApi = projectRoutes({
     agents: database
       ? agentService(database.db, options.realtime?.publish)
@@ -449,14 +457,7 @@ export function createApp(options: {
           agents: agentService(database.db, options.realtime?.publish),
         })
       : undefined,
-    chat: database
-      ? chatService(
-          database.db,
-          publishChat,
-          options.files,
-          Boolean(options.push),
-        )
-      : undefined,
+    chat,
     canvas: database
       ? canvasService(database.db, options.realtime?.publish)
       : undefined,
@@ -533,7 +534,7 @@ export function createApp(options: {
       },
     );
   }
-  if (database && auth) {
+  if (database && auth && chat) {
     app.use(
       "/api/notifications",
       async (request, response, next) => {
@@ -555,6 +556,7 @@ export function createApp(options: {
       },
       notificationRoutes(
         database.db,
+        chat,
         options.push,
         options.realtime?.notificationSettingsChanged,
       ),

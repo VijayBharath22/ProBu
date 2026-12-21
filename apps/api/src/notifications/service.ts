@@ -174,6 +174,7 @@ export function notificationService(db: Database) {
       actor: HumanActor,
       hint: NotificationHint,
       path: "inApp" | "push",
+      privatePreview = false,
     ) {
       return db.transaction(
         async (tx) => {
@@ -188,7 +189,9 @@ export function notificationService(db: Database) {
           const preview =
             path === "inApp"
               ? prefs.inAppPreview
-              : prefs.nativePreview && conversation.kind === "shared";
+              : conversation.kind === "dm"
+                ? privatePreview
+                : prefs.nativePreview && conversation.kind === "shared";
           return {
             ...hint,
             title: preview
@@ -197,6 +200,7 @@ export function notificationService(db: Database) {
               : "New ProBu message",
             preview: preview ? sanitize(message.body) : null,
             sound: path === "inApp" && prefs.sound,
+            ...(path === "push" ? { previewAllowed: preview } : {}),
           };
         },
         { isolationLevel: "repeatable read", accessMode: "read only" },

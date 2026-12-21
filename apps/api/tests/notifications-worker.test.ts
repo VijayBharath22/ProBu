@@ -7,12 +7,13 @@ async function worker({
   delayed = false,
   visibleCount = 1,
   gatewayUnavailable = false,
+  rich = false,
 } = {}) {
   const handlers = new Map<string, (event: Record<string, unknown>) => void>();
   let stored: unknown;
   const shown: {
     title: string;
-    options: { body: string; tag: string; data: unknown };
+    options: { body: string; tag: string; data: unknown; actions?: unknown };
   }[] = [];
   const fetched: string[] = [];
   const opened: string[] = [];
@@ -64,9 +65,10 @@ async function worker({
       return {
         ok: allowed,
         json: async () => ({
-          title: "New ProBu message",
-          preview: null,
+          title: rich ? "Alice" : "New ProBu message",
+          preview: rich ? "Example preview" : null,
           delayed,
+          ...(rich ? { group: "a".repeat(64), sentAt: fetched.length } : {}),
         }),
       };
     },
@@ -195,6 +197,35 @@ describe("event-only notification worker privacy and lifecycle", () => {
     expect(w.fetched).toHaveLength(2);
     expect(w.fetched[0]).toBe(w.fetched[1]);
     expect(w.shown).toHaveLength(1);
+  });
+  it("replaces a rich conversation alert and routes inline or button replies", async () => {
+    const w = await worker({ rich: true, visibleCount: 4, delayed: true });
+    await w.configure();
+    const ids = [randomUUID(), randomUUID()];
+    for (const deliveryId of ids)
+      await w.event("push", { data: { json: () => ({ v: 1, deliveryId }) } });
+    expect(
+      w.shown.map(({ title, options }) => [title, options.tag, options.body]),
+    ).toEqual(
+      ids.map(() => [
+        "Alice",
+        `probu-chat-${"a".repeat(64)}`,
+        "Example preview",
+      ]),
+    );
+    expect(w.shown[1]?.options.actions).toMatchObject([
+      { action: "reply", type: "text" },
+    ]);
+    const notification = { data: { deliveryId: ids[1] }, close() {} };
+    await w.event("notificationclick", {
+      notification,
+      action: "reply",
+      reply: "A typed reply",
+    });
+    expect(w.fetched.at(-1)).toContain(`/deliveries/${ids[1]}/reply`);
+    expect(w.opened).toHaveLength(0);
+    await w.event("notificationclick", { notification, action: "reply" });
+    expect(w.opened[0]).toContain(`/notifications/open/${ids[1]}?reply=1`);
   });
   it.each([{ delayed: true }, { visibleCount: 3 }])(
     "coalesces authorized catch-up alerts or a burst under one generic OS tag",

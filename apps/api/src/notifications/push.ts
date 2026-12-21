@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { notificationSubscription } from "@probu/contracts";
 import { and, asc, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -489,7 +489,12 @@ export function pushDelivery(
           ),
         );
     },
-    async display(identity: Identity, installationId: string, id: string) {
+    async display(
+      identity: Identity,
+      installationId: string,
+      id: string,
+      privatePreview = false,
+    ) {
       const target = await targets(id);
       if (
         !target ||
@@ -504,6 +509,7 @@ export function pushDelivery(
         { kind: "human", id: identity.userId },
         target,
         "push",
+        privatePreview,
       );
       if (!content) throw unavailable();
       const [marked] = await db
@@ -517,17 +523,28 @@ export function pushDelivery(
       return {
         title: content.title,
         preview: content.preview,
+        ...(content.previewAllowed
+          ? {
+              group: createHash("sha256")
+                .update(`${target.subscription.id}/${target.conversationId}`)
+                .digest("hex"),
+              sentAt: target.createdAt.getTime(),
+            }
+          : {}),
         ...(Date.now() - target.createdAt.getTime() >= 15 * minute
           ? { delayed: true }
           : {}),
       };
     },
-    async link(identity: Identity, id: string) {
+    async link(identity: Identity, id: string, installationId?: string) {
       const target = await targets(id);
       if (
         !target ||
         target.subscription.userId !== identity.userId ||
-        !target.delivery.presentedAt
+        !target.delivery.presentedAt ||
+        (installationId &&
+          (target.subscription.installationId !== installationId ||
+            target.subscription.sessionId !== identity.sessionId))
       )
         throw unavailable();
       const allowed = await visibleConversation(
@@ -537,7 +554,10 @@ export function pushDelivery(
         target.conversationId,
       );
       const [message] = await db
-        .select({ id: chatMessages.id })
+        .select({
+          id: chatMessages.id,
+          threadRootId: chatMessages.threadRootId,
+        })
         .from(chatMessages)
         .innerJoin(
           projectMemberships,
@@ -558,6 +578,7 @@ export function pushDelivery(
         projectId: target.projectId,
         conversationId: target.conversationId,
         messageId: target.messageId,
+        ...(message.threadRootId ? { threadRootId: message.threadRootId } : {}),
       };
     },
   };

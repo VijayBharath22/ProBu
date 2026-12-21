@@ -1,5 +1,6 @@
 import {
   notificationAlert,
+  chatSend,
   notificationHint,
   notificationMute,
   notificationPreferences,
@@ -10,6 +11,7 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { ProjectError } from "../projects/service.js";
 import type { Database } from "../tasks/provision.js";
+import type { chatService } from "../chat/service.js";
 import type { pushDelivery } from "./push.js";
 import { notificationService } from "./service.js";
 
@@ -27,6 +29,7 @@ const scope = notificationHint.omit({ messageId: true });
 
 export function notificationRoutes(
   db: Database,
+  chat: Pick<ReturnType<typeof chatService>, "send">,
   push?: ReturnType<typeof pushDelivery>,
   changed?: (userId: string) => void,
 ) {
@@ -156,8 +159,11 @@ export function notificationRoutes(
   });
   router.post("/deliveries/:id/display", async (req, res) => {
     if (!push) throw unavailable();
-    const { installationId } = parse(
-      z.strictObject({ installationId: uuid }),
+    const { installationId, privatePreview } = parse(
+      z.strictObject({
+        installationId: uuid,
+        privatePreview: z.boolean().optional(),
+      }),
       req.body,
     );
     res.json(
@@ -165,8 +171,34 @@ export function notificationRoutes(
         current(res.locals),
         installationId,
         parse(uuid, req.params.id),
+        privatePreview,
       ),
     );
+  });
+  router.post("/deliveries/:id/reply", async (req, res) => {
+    if (!push) throw unavailable();
+    const id = parse(uuid, req.params.id);
+    const { installationId, text } = parse(
+      z.strictObject({
+        installationId: uuid,
+        text: z.string().trim().min(1).max(1000),
+      }),
+      req.body,
+    );
+    const target = await push.link(current(res.locals), id, installationId);
+    const input = parse(chatSend, {
+      body: text,
+      quoteId: target.messageId,
+      threadRootId: target.threadRootId,
+      submissionId: id,
+    });
+    await chat.send(
+      actor(res.locals),
+      target.projectId,
+      target.conversationId,
+      input,
+    );
+    res.sendStatus(204);
   });
   router.get("/deliveries/:id", async (req, res) => {
     if (!push) throw unavailable();

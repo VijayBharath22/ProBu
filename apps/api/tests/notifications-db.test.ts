@@ -212,14 +212,23 @@ describe.skipIf(!configured)(
           preview: null,
         });
         expect(
+          await f.notices.present(f.bob, hint, "push", true),
+        ).toMatchObject({
+          preview: conversationId === dm.body.id ? "Restricted fixture" : null,
+        });
+        expect(
           await f.notices.present(
             { kind: "agent", id: f.bob.id } as never,
             hint,
             "push",
           ),
         ).toBeNull();
-        if (conversationId === dm.body.id)
+        if (conversationId === dm.body.id) {
           expect(await f.notices.present(f.cara, hint, "inApp")).toBeNull();
+          expect(
+            await f.notices.present(f.cara, hint, "push", true),
+          ).toBeNull();
+        }
       }
       const hint = await f.send();
       await database.db
@@ -245,6 +254,75 @@ describe.skipIf(!configured)(
           (p: { projectId: string }) => p.projectId === hint.projectId,
         ).unread,
       ).toBe(0);
+    });
+    it("sends an inline reply once through Chat in the correct thread and requires the enrolled session", async () => {
+      const f = await fixture();
+      await f.notices.update(f.bob.id, {
+        ...defaultNotificationPreferences,
+        push: true,
+        nativePreview: true,
+      });
+      const root = await f.send("Thread root");
+      const source = await f.send("Thread message", {
+        threadRootId: root.messageId,
+      });
+      const push = f.queue();
+      const server = request(createApp({ database, auth, push }));
+      try {
+        const findDelivery = () =>
+          database.db
+            .select()
+            .from(deliveries)
+            .where(
+              and(
+                eq(deliveries.messageId, source.messageId),
+                eq(deliveries.subscriptionId, f.device.id),
+              ),
+            );
+        push.wake();
+        await expect
+          .poll(async () => (await findDelivery())[0]?.status, {
+            timeout: 4000,
+          })
+          .toBe("sent");
+        const [delivery] = await findDelivery();
+        const endpoint = `/api/notifications/deliveries/${delivery!.id}`;
+        const submit = (cookie: string, installationId = f.installationId) =>
+          server
+            .post(endpoint + "/reply")
+            .set({ Origin: origin, Cookie: cookie })
+            .send({ installationId, text: "Reply from the notification" });
+        await submit(f.bob.cookie).expect(404);
+        const display = await server
+          .post(endpoint + "/display")
+          .set({ Origin: origin, Cookie: f.bob.cookie })
+          .send({ installationId: f.installationId })
+          .expect(200);
+        expect(display.body).toMatchObject({
+          title: "Local human · #general",
+          preview: "Thread message",
+          group: expect.stringMatching(/^[a-f0-9]{64}$/),
+        });
+        await submit(f.bob.cookie, randomUUID()).expect(404);
+        await submit(f.alice.cookie).expect(404);
+        await submit(f.bob.cookie).expect(204);
+        await submit(f.bob.cookie).expect(204);
+        const replies = await database.db
+          .select()
+          .from(chatMessages)
+          .where(eq(chatMessages.submissionId, delivery!.id));
+        expect(replies).toHaveLength(1);
+        expect(replies[0]).toMatchObject({
+          authorId: f.bob.id,
+          quoteId: source.messageId,
+          threadRootId: root.messageId,
+          body: "Reply from the notification",
+        });
+        await push.remove(f.identity, f.device.id);
+        await submit(f.bob.cookie).expect(404);
+      } finally {
+        await push.close();
+      }
     });
     it("validates mentions and retries without changing audience or unread on mute", async () => {
       const f = await fixture();
