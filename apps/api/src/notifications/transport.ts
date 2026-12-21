@@ -85,12 +85,14 @@ for (const [prefix, bits] of [
 export type PushTransport = (
   target: { endpoint: string; p256dh: string; auth: string },
   deliveryId: string,
+  ttlSeconds: number,
 ) => Promise<{ status: number; retryAfter?: number }>;
 
 export function webPushTransport(
   settings: NonNullable<ReturnType<typeof pushConfig>>,
 ): PushTransport {
-  return async (target, deliveryId) => {
+  return async (target, deliveryId, ttlSeconds) => {
+    const deadline = Date.now() + ttlSeconds * 1000;
     const url = pushEndpoint(target.endpoint);
     if (!url) return { status: 400 };
     const abort = AbortSignal.timeout(5000);
@@ -112,6 +114,8 @@ export function webPushTransport(
     )
       return { status: 400 };
     const pin = addresses[0]!;
+    const remainingSeconds = Math.floor((deadline - Date.now()) / 1000);
+    if (remainingSeconds <= 0) return { status: 400 };
     const details = webPush.generateRequestDetails(
       {
         endpoint: url.href,
@@ -120,7 +124,7 @@ export function webPushTransport(
       JSON.stringify({ v: 1, deliveryId }),
       {
         vapidDetails: settings.vapid,
-        TTL: 900,
+        TTL: remainingSeconds,
         urgency: "normal",
       },
     );

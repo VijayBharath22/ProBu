@@ -138,7 +138,7 @@ describe.skipIf(!configured)("persistent chat on disposable PostgreSQL", () => {
         userId: bob.id,
         sessionId: bound!.id,
         label: "Disposable device",
-        endpoint: "https://fcm.googleapis.com/test",
+        endpoint: "https://fcm.googleapis.com/test/" + installationId,
         p256dh: "public",
         auth: "auth",
         keyId: "local",

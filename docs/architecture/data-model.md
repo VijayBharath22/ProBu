@@ -365,7 +365,7 @@ the configured direct connection. Migration execution is separate from API start
 Treat applied migrations as immutable and update this document in the same
 change as database architecture.
 
-### Plan 25 notification persistence (local implementation)
+### Chat notification persistence
 
 Migrations `0010_right_kang.sql` and `0011_fearless_captain_america.sql` add the following relations. They have only been applied to disposable local PostgreSQL during Plan 25 work.
 
@@ -377,5 +377,7 @@ Migrations `0010_right_kang.sql` and `0011_fearless_captain_america.sql` add the
 - `chat_messages.notification_pending_at` is an optional transactional dispatch marker with a partial index. Native-disabled sends and historical messages leave it null. The dispatcher expands eligible recipients and clears it atomically. Notification content is resolved from the current authorized source and is absent from the transport envelope.
 
 The implemented schemas and services are under `apps/api/src/db/schema/notifications.ts`, `apps/api/src/notifications/` and the existing Chat service. The new account endpoints require a human session and do not enter MCP tool registration.
+
+[Plan 26](../../prompts/26-background-chat-notification-reliability.md) uses the same schema and migration history. New delivery rows get a deadline 24 hours after the source message. Dispatch passes the time remaining to the provider and queues bounded retries within the existing deadline. Accepted deliveries keep their opaque links for up to seven days from message creation, with the 24-hour display cutoff checked independently. Expired delivery rows are removed in bounded batches when dispatch drains. Delivery cleanup leaves message and read-state rows intact. Live sessions and the current VAPID key gate dispatch and device listing. An enrollment prunes the account's expired-session and retired-key subscriptions before checking device capacity.
 
 Local upgrade verification seeded the pre-Plan-25 schema through the previous Chat API tests, applied both additive migrations and compared all 11 existing message rows, preserving IDs, body, attribution, sequence and version. The old Chat services also passed against the expanded schema. The old API startup migration-history guard rejects newer migrations, so rollback retains the compatible new API and additive schema while disabling dispatch and restoring the Stage A frontend. No production database has been migrated.

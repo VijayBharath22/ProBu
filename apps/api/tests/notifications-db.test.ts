@@ -10,6 +10,7 @@ import { createHumanAuth } from "../src/auth/service.js";
 import { chatService } from "../src/chat/service.js";
 import { createDatabase } from "../src/db/client.js";
 import {
+  chatMessages,
   notificationDeliveries as deliveries,
   projectMemberships,
   session,
@@ -33,7 +34,7 @@ const config = {
   },
 };
 describe.skipIf(!configured)(
-  "Plan 25 notification security and durable delivery",
+  "Notification security and durable delivery",
   () => {
     let database: ReturnType<typeof createDatabase>;
     let auth: ReturnType<typeof createHumanAuth>;
@@ -153,9 +154,9 @@ describe.skipIf(!configured)(
       const queue = (
         transport: PushTransport = async () => ({ status: 201 }),
       ) =>
-        pushDelivery(database.db, config, async (target, id) =>
+        pushDelivery(database.db, config, async (target, id, ttl) =>
           target.endpoint === device!.endpoint
-            ? transport(target, id)
+            ? transport(target, id, ttl)
             : { status: 201 },
         );
       const due = async (messageId: string, overrides = {}) => {
@@ -356,6 +357,99 @@ describe.skipIf(!configured)(
       } finally {
         await first.close();
         await second.close();
+      }
+    });
+    it("recovers delayed messages for two installations with the remaining 24-hour TTL", async () => {
+      const f = await fixture();
+      const hint = await f.send();
+      const expired = await f.send();
+      const secondInstallation = randomUUID();
+      const occurred = new Date(Date.now() - 20 * 60000);
+      const expiredAt = new Date(Date.now() - 25 * 60 * 60000);
+      await database.db
+        .update(projectMemberships)
+        .set({ joinedAt: expiredAt })
+        .where(eq(projectMemberships.projectId, hint.projectId));
+      await database.db
+        .update(pushSubscriptions)
+        .set({ enrolledAt: expiredAt })
+        .where(eq(pushSubscriptions.id, f.device.id));
+      await database.db.insert(pushSubscriptions).values({
+        userId: f.bob.id,
+        sessionId: f.bob.sessionId,
+        installationId: secondInstallation,
+        label: "Second browser",
+        endpoint: "https://fcm.googleapis.com/test/" + secondInstallation,
+        p256dh: "key",
+        auth: "auth",
+        keyId: config.keyId,
+        enrolledAt: expiredAt,
+      });
+      for (const [message, at] of [
+        [hint, occurred],
+        [expired, expiredAt],
+      ] as const) {
+        await database.db
+          .update(chatMessages)
+          .set({ createdAt: at, notificationPendingAt: at })
+          .where(eq(chatMessages.id, message.messageId));
+      }
+      const accepted = new Map<string, number>();
+      const service = pushDelivery(
+        database.db,
+        config,
+        async (target, id, ttl) => {
+          if (
+            target.endpoint === f.device.endpoint ||
+            target.endpoint.endsWith("/" + secondInstallation)
+          )
+            accepted.set(id, ttl);
+          return { status: 201 };
+        },
+      );
+      try {
+        service.wake();
+        const rows = () =>
+          database.db
+            .select()
+            .from(deliveries)
+            .where(eq(deliveries.messageId, hint.messageId));
+        await expect
+          .poll(
+            async () =>
+              (await rows()).filter((row) => row.status === "sent").length,
+            { timeout: 5000 },
+          )
+          .toBe(2);
+        expect(accepted.size).toBe(2);
+        expect(
+          [...accepted.values()].every((ttl) => ttl > 84800 && ttl < 85200),
+        ).toBe(true);
+        expect(
+          await database.db
+            .select()
+            .from(deliveries)
+            .where(eq(deliveries.messageId, expired.messageId)),
+        ).toHaveLength(0);
+        for (const row of await rows()) {
+          const installation =
+            row.subscriptionId === f.device.id
+              ? f.installationId
+              : secondInstallation;
+          expect(
+            await service.display(f.identity, installation, row.id),
+          ).toMatchObject({ delayed: true });
+          expect(await service.link(f.identity, row.id)).toEqual(hint);
+          expect(row.expiresAt.getTime()).toBe(
+            occurred.getTime() + 7 * 24 * 60 * 60000,
+          );
+        }
+        expect(await f.chat.unreadSummary(f.bob)).toContainEqual({
+          projectId: hint.projectId,
+          unread: 2,
+        });
+      } finally {
+        await service.close();
       }
     });
     it.each([404, 410, 429, 500, 403])(

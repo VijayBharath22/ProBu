@@ -203,6 +203,9 @@ async function start() {
   let vaultTimer: ReturnType<typeof setInterval> | undefined;
   let vaultCleanup: Promise<void> | undefined;
   const app = createApp({
+    releaseRevision: /^[a-f0-9]{40}$/.test(process.env.RENDER_GIT_COMMIT ?? "")
+      ? process.env.RENDER_GIT_COMMIT
+      : undefined,
     vault,
     webOrigin,
     realtime,

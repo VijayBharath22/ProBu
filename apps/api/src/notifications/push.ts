@@ -22,8 +22,9 @@ import {
 
 type Identity = { userId: string; sessionId: string };
 const minute = 60000;
-const transportTtl = 15 * minute;
-const retention = 7 * 24 * 60 * minute;
+const deliveryWindow = 24 * 60 * minute;
+const retention = 7 * deliveryWindow;
+const retryDelays = [5, 30, 120, 600, 1800, 3600, 7200, 14400, 21600];
 const iso = (milliseconds: number) => new Date(milliseconds);
 const unavailable = () => new ProjectError(404, "NOTIFICATION_UNAVAILABLE");
 
@@ -34,9 +35,12 @@ export function pushDelivery(
 ) {
   const notifications = notificationService(db);
   let queued: ReturnType<typeof setTimeout> | undefined;
+  let nextWake = Infinity;
   let running: Promise<void> | undefined;
   let closed = false;
-  let configurationError = false;
+  let lastProviderRejection = 0;
+  const claimable = sql`(${deliveries.status} in ('pending', 'sending') or
+    (${deliveries.status} = 'foreground' and ${deliveries.presentedAt} is null))`;
 
   async function targets(id: string) {
     const [row] = await db
@@ -87,7 +91,7 @@ export function pushDelivery(
 
       for (const entry of entries) {
         const { id, projectId, conversationId } = entry;
-        const deadline = entry.createdAt.getTime() + transportTtl;
+        const deadline = entry.createdAt.getTime() + deliveryWindow;
         if (deadline > Date.now()) {
           const candidates = await tx
             .select({
@@ -95,6 +99,13 @@ export function pushDelivery(
               userId: subscriptions.userId,
             })
             .from(subscriptions)
+            .innerJoin(
+              session,
+              and(
+                eq(session.id, subscriptions.sessionId),
+                gt(session.expiresAt, new Date()),
+              ),
+            )
             .innerJoin(
               projectMemberships,
               and(
@@ -162,7 +173,7 @@ export function pushDelivery(
         .from(deliveries)
         .where(
           and(
-            sql`(${deliveries.status} in ('pending', 'sending') or (${deliveries.status} = 'foreground' and ${deliveries.presentedAt} is null))`,
+            claimable,
             lte(deliveries.availableAt, new Date()),
             gt(deliveries.expiresAt, new Date()),
           ),
@@ -199,13 +210,13 @@ export function pushDelivery(
     if (
       !result ||
       result.delivery.leaseId !== job.leaseId ||
-      job.attempts > 5 ||
-      !(await notifications.eligible(
-        db,
-        { kind: "human", id: result.subscription.userId },
-        result,
-        "push",
-      ))
+      (!result.delivery.presentedAt &&
+        !(await notifications.eligible(
+          db,
+          { kind: "human", id: result.subscription.userId },
+          result,
+          "push",
+        )))
     ) {
       await db
         .update(deliveries)
@@ -213,13 +224,31 @@ export function pushDelivery(
         .where(fence);
       return;
     }
-    let outcome: Awaited<ReturnType<PushTransport>>;
+    const deadline = Math.min(
+      job.expiresAt.getTime(),
+      result.createdAt.getTime() + deliveryWindow,
+    );
+    const ttlSeconds = Math.floor((deadline - Date.now()) / 1000);
+    // An authorized display can arrive while the provider request is still in
+    // flight. On restart, keep its link without sending that push again.
+    let outcome: Awaited<ReturnType<PushTransport>> = { status: 400 };
     try {
-      outcome = await transport(result.subscription, job.id);
+      if (result.delivery.presentedAt) outcome = { status: 201 };
+      else if (ttlSeconds > 0 && job.attempts <= retryDelays.length + 1)
+        outcome = await transport(result.subscription, job.id, ttlSeconds);
     } catch {
       outcome = { status: 503 };
     }
     const status = outcome.status;
+    if (
+      (status === 401 || status === 403) &&
+      Date.now() - lastProviderRejection >= 15 * minute
+    ) {
+      lastProviderRejection = Date.now();
+      console.error(
+        "A Web Push provider rejected authentication. Check the configured VAPID key and browser subscriptions.",
+      );
+    }
     if (status >= 200 && status < 300) {
       await db
         .update(deliveries)
@@ -237,56 +266,56 @@ export function pushDelivery(
       await db
         .delete(subscriptions)
         .where(eq(subscriptions.id, result.subscription.id));
-    } else if (status === 401 || status === 403) {
-      configurationError = true;
-      console.error(
-        "Push dispatch paused after provider authentication rejection.",
-      );
-      await db
-        .update(deliveries)
-        .set({ status: "pending", leaseId: null })
-        .where(fence);
-    } else if ((status === 429 || status >= 500) && job.attempts < 5) {
-      const delay = Math.max(
-        Math.min(120, 2 ** job.attempts * 2) + Math.random(),
-        outcome.retryAfter ?? 0,
-      );
+    } else {
+      const delay = retryDelays[job.attempts - 1];
+      const retryAt =
+        delay === undefined
+          ? Infinity
+          : Date.now() +
+            Math.max(delay + Math.random(), outcome.retryAfter ?? 0) * 1000;
+      const retry =
+        ([401, 403, 429].includes(status) || status >= 500) &&
+        retryAt < deadline;
       await db
         .update(deliveries)
         .set({
-          status: "pending",
+          status: retry ? "pending" : "discarded",
           leaseId: null,
-          availableAt: iso(Date.now() + delay * 1000),
+          ...(retry ? { availableAt: iso(retryAt) } : {}),
         })
-        .where(fence);
-    } else {
-      await db
-        .update(deliveries)
-        .set({ status: "discarded", leaseId: null })
         .where(fence);
     }
   }
 
   function wake(delay = 0) {
-    if (closed || configurationError) return;
+    if (closed) return;
+    const due = Date.now() + delay;
+    if (due >= nextWake) return;
+    nextWake = due;
+    schedule();
+  }
+
+  function schedule() {
+    if (closed || running || !Number.isFinite(nextWake)) return;
     clearTimeout(queued);
-    queued = setTimeout(() => {
-      queued = undefined;
-      if (running) {
-        wake(100);
-        return;
-      }
-      running = drain()
-        .catch(() => {
-          console.error(
-            "Push dispatch could not complete; queued work stays in PostgreSQL.",
-          );
-          wake(20000);
-        })
-        .finally(() => {
-          running = undefined;
-        });
-    }, delay);
+    queued = setTimeout(
+      () => {
+        queued = undefined;
+        nextWake = Infinity;
+        running = drain()
+          .catch(() => {
+            console.error(
+              "Push dispatch could not complete; queued work stays in PostgreSQL.",
+            );
+            wake(20000);
+          })
+          .finally(() => {
+            running = undefined;
+            schedule();
+          });
+      },
+      Math.max(0, nextWake - Date.now()),
+    );
     queued.unref();
   }
 
@@ -304,12 +333,7 @@ export function pushDelivery(
     const [next] = await db
       .select({ at: deliveries.availableAt })
       .from(deliveries)
-      .where(
-        and(
-          sql`(${deliveries.status} in ('pending', 'sending') or (${deliveries.status} = 'foreground' and ${deliveries.presentedAt} is null))`,
-          gt(deliveries.expiresAt, new Date()),
-        ),
-      )
+      .where(and(claimable, gt(deliveries.expiresAt, new Date())))
       .orderBy(asc(deliveries.availableAt))
       .limit(1);
     if (next) wake(Math.max(50, next.at.getTime() - Date.now()));
@@ -331,9 +355,17 @@ export function pushDelivery(
           installationId: subscriptions.installationId,
           label: subscriptions.label,
           lastUsedAt: subscriptions.lastUsedAt,
+          currentSession: sql<boolean>`${subscriptions.sessionId} = ${identity.sessionId}`,
         })
         .from(subscriptions)
-        .where(eq(subscriptions.userId, identity.userId));
+        .innerJoin(session, eq(session.id, subscriptions.sessionId))
+        .where(
+          and(
+            eq(subscriptions.userId, identity.userId),
+            eq(subscriptions.keyId, config.keyId),
+            gt(session.expiresAt, new Date()),
+          ),
+        );
     },
     async enroll(
       identity: Identity,
@@ -345,6 +377,15 @@ export function pushDelivery(
       return db.transaction(async (tx) => {
         await tx.execute(
           sql`select pg_advisory_xact_lock(hashtextextended(${identity.userId}, 31))`,
+        );
+        await tx.delete(subscriptions).where(
+          and(
+            eq(subscriptions.userId, identity.userId),
+            sql`(${subscriptions.keyId} <> ${config.keyId} or exists (
+              select 1 from ${session} where ${session.id} = ${subscriptions.sessionId}
+              and ${session.expiresAt} <= now()
+            ))`,
+          ),
         );
         const owned = await tx
           .select()
@@ -413,7 +454,7 @@ export function pushDelivery(
           subscriptionId: device.id,
           status: "foreground",
           availableAt: iso(Date.now() + 5000),
-          expiresAt: iso(Date.now() + transportTtl),
+          expiresAt: iso(Date.now() + deliveryWindow),
         })
         .onConflictDoUpdate({
           target: [deliveries.messageId, deliveries.subscriptionId],
@@ -456,7 +497,7 @@ export function pushDelivery(
         target.subscription.sessionId !== identity.sessionId ||
         target.subscription.installationId !== installationId ||
         !["sending", "sent"].includes(target.delivery.status) ||
-        target.createdAt.getTime() + transportTtl <= Date.now()
+        target.createdAt.getTime() + deliveryWindow <= Date.now()
       )
         throw unavailable();
       const content = await notifications.present(
@@ -473,7 +514,13 @@ export function pushDelivery(
         )
         .returning({ id: deliveries.id });
       if (!marked) throw unavailable();
-      return { title: content.title, preview: content.preview };
+      return {
+        title: content.title,
+        preview: content.preview,
+        ...(Date.now() - target.createdAt.getTime() >= 15 * minute
+          ? { delayed: true }
+          : {}),
+      };
     },
     async link(identity: Identity, id: string) {
       const target = await targets(id);

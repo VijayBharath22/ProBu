@@ -3,10 +3,17 @@ import { runInNewContext } from "node:vm";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-async function worker() {
+async function worker({
+  delayed = false,
+  visibleCount = 1,
+  gatewayUnavailable = false,
+} = {}) {
   const handlers = new Map<string, (event: Record<string, unknown>) => void>();
   let stored: unknown;
-  const shown: { title: string; options: { data: unknown } }[] = [];
+  const shown: {
+    title: string;
+    options: { body: string; tag: string; data: unknown };
+  }[] = [];
   const fetched: string[] = [];
   const opened: string[] = [];
   let allowed = true,
@@ -39,6 +46,7 @@ async function worker() {
   runInNewContext(script, {
     URL,
     AbortSignal,
+    setTimeout: (resolve: () => void) => queueMicrotask(resolve),
     indexedDB: {
       open: () => {
         const request = {
@@ -51,9 +59,15 @@ async function worker() {
     },
     fetch: async (url: string) => {
       fetched.push(url);
+      if (gatewayUnavailable && fetched.length === 1)
+        return { ok: false, status: 503 };
       return {
         ok: allowed,
-        json: async () => ({ title: "New ProBu message", preview: null }),
+        json: async () => ({
+          title: "New ProBu message",
+          preview: null,
+          delayed,
+        }),
       };
     },
     self: {
@@ -63,14 +77,16 @@ async function worker() {
         handler: (event: Record<string, unknown>) => void,
       ) => handlers.set(name, handler),
       registration: {
-        getNotifications: async () => [
-          {
+        getNotifications: async () =>
+          Array.from({ length: visibleCount }, () => ({
             close: () => {
               closed++;
             },
-          },
-        ],
-        showNotification: async (title: string, options: { data: unknown }) => {
+          })),
+        showNotification: async (
+          title: string,
+          options: (typeof shown)[number]["options"],
+        ) => {
           shown.push({ title, options });
         },
       },
@@ -170,4 +186,34 @@ describe("event-only notification worker privacy and lifecycle", () => {
     expect(w.fetched).toHaveLength(0);
     expect(w.shown).toHaveLength(0);
   });
+  it("retries a gateway error once without showing a fallback alert", async () => {
+    const w = await worker({ gatewayUnavailable: true });
+    await w.configure();
+    await w.event("push", {
+      data: { json: () => ({ v: 1, deliveryId: randomUUID() }) },
+    });
+    expect(w.fetched).toHaveLength(2);
+    expect(w.fetched[0]).toBe(w.fetched[1]);
+    expect(w.shown).toHaveLength(1);
+  });
+  it.each([{ delayed: true }, { visibleCount: 3 }])(
+    "coalesces authorized catch-up alerts or a burst under one generic OS tag",
+    async (sample) => {
+      const w = await worker(sample);
+      await w.configure();
+      const ids = [randomUUID(), randomUUID()];
+      for (const deliveryId of ids)
+        await w.event("push", { data: { json: () => ({ v: 1, deliveryId }) } });
+      expect(w.shown).toEqual(
+        ids.map((deliveryId) => ({
+          title: "New ProBu messages",
+          options: expect.objectContaining({
+            tag: "probu-chat-catch-up",
+            body: "Open ProBu to catch up on Chat.",
+            data: { deliveryId },
+          }),
+        })),
+      );
+    },
+  );
 });

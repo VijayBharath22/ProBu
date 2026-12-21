@@ -103,6 +103,7 @@ export function createApp(options: {
   webOrigin?: string;
   mail?: AuthMail;
   capabilities?: Capabilities;
+  releaseRevision?: string;
   isStopping?: () => boolean;
   trustedProxy?: string;
   remoteWebDirectory?: string;
@@ -134,6 +135,8 @@ export function createApp(options: {
         (await database?.isReady()) &&
         !options.isStopping?.();
       response.set("Cache-Control", "no-store");
+      if (options.releaseRevision)
+        response.set("X-ProBu-Revision", options.releaseRevision);
       response
         .status(ready ? 200 : 503)
         .json({ status: ready ? "ready" : "unavailable" });
