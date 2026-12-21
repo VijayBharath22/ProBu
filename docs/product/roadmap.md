@@ -64,8 +64,7 @@ For new MVP features, keep document sync on Yjs/Hocuspocus and keep canvas persi
 
 ### Deployment and recovery (can move earlier)
 
-- [Plan 24](../../prompts/24-split-deployment-and-authentication-reliability.md) Stage 1 is live at `https://probu.dev` on Netlify and `https://api.probu.dev` on Render. The user confirmed both OAuth sign-ins and accepted Stage 1 after manual testing. Stage 2 is in progress with Resend, private R2 and hosted Vault. The approved Cloudflare Pages migration follows Stage 2 and requires DNS cutover approval.
-- Final hosting provider pending GitHub Student Developer Pack approval. Netlify frontend, Heroku student/Render/Northflank backend candidates, PostgreSQL hosting pending, Cloudflare R2. Azure for Students is active with $100 reserved for future deployment. Verify eligibility, actual limits and costs, payment requirements, cold starts and resource needs. ₹0 target, no paid VPS or purchased domain required.
+- Production runs on Cloudflare Pages Free, Render Free, Neon, private R2 and Resend, with Name.com as registrar. Keep the Netlify rollback deployment available through DNS convergence. A full isolated restore of the hosted database and media remains to be demonstrated. [Plan 24 production release](../../prompts/24-split-deployment-and-authentication-reliability.md#production-release)
 - Support local Docker Compose, persistent storage and optional Caddy/Tailscale Serve/Funnel. Public tunnels still require authentication. Verify cookies across actual origins (same-origin proxy or backend-served frontend if needed), CORS/CSRF, WebSocket/Hocuspocus/MCP, timeouts, job recovery and RAM before remote real use.
 - Back up database, files and separately protected encryption keys/config; demonstrate isolated restore. Archives are not instance backups. Add simple GitHub Actions when useful; keep deployment credentials away from untrusted PRs.
 - Before publication: secret scanning, dependency/license review, README/setup/security/recovery guidance; MIT subject to compatibility. Optional simple release tags and GitHub Releases; GHCR only for distributing images. No elaborate release automation.
@@ -84,6 +83,8 @@ Canvas follow-ups include SQL and DBML import/export, schema-to-diagram conversi
 GitHub integration and selective repository indexing; Google Drive, Discord/Slack and Infisical integrations after data-flow review; richer onboarding and project health; continuous decision extraction; cross-encoder reranking after measurement; OCR/multimodal indexing; autonomous agent wake-up/runtime; advanced canvas layout and multiplayer cursors; dark theme after light design; remaining mobile and visual preview refinements after real use; participant-only personal DM export. Native mobile apps, enterprise roles and billing remain outside initial scope. See requirements and technology specification for the full status of optional/deferred capabilities.
 
 ## Completed
+
+- [x] Stage 2 hosted authentication, private R2 and persistent Vault, with the Cloudflare Pages cutover at `https://probu.dev`. Verified desktop and mobile access, collaboration, external MCP and the production DNS and TLS configuration. [Plan 24](../../prompts/24-split-deployment-and-authentication-reliability.md)
 
 - [x] Minimal working repository. The pinned toolchain passed a clean frozen install, lint, formatting, typecheck and build. Both apps started and the health endpoint worked in development and from compiled output. [Initialization plan and verification](../../prompts/01-initialize-workspace.md)
 - [x] Seven technology discussions and revised product-first technology specification.

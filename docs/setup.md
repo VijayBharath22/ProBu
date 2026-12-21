@@ -35,14 +35,16 @@ shell or copy [`apps/api/.env.example`](../apps/api/.env.example) to `apps/api/.
 edit it. Shell values take precedence. Both development servers listen on
 loopback. Local env files are ignored by Git.
 
-## Hosted Stage 1 demo
+## Hosted production site
 
-[probu.dev](https://probu.dev) serves the ProBu web app on Netlify. It uses
-Render at [api.probu.dev](https://api.probu.dev) and the hosted Neon database.
-Google and GitHub sign-in are available. The demo disables email/password,
-private uploads and Vault. The sign-in page can render while the API wakes.
+[probu.dev](https://probu.dev) serves the ProBu web app on Cloudflare Pages
+Free. The API and [MCP endpoint](https://api.probu.dev/api/mcp) run on Render
+with Neon PostgreSQL. Email/password, Google and GitHub sign-in are enabled.
+Resend delivers verification and reset email, attachments use private R2,
+and Vault uses a persistent instance key. The sign-in page can render
+while the API wakes.
 
-Run these read-only public checks to confirm the frontend, API and demo profile:
+Run these read-only public checks to confirm the frontend and API:
 
 ```sh
 curl -fsS -o /dev/null https://probu.dev/sign-in
@@ -53,8 +55,8 @@ curl -fsS https://api.probu.dev/api/auth-capabilities
 
 Expect the frontend to return HTTP 200, the health and readiness endpoints to
 return `{"status":"ok"}` and `{"status":"ready"}`, and the capability response
-to report `publicDemo`, `google` and `github` as true and `email` as false.
-See the [Plan 24 checkpoint](../prompts/24-split-deployment-and-authentication-reliability.md#stage-1-close-out-and-handoff)
+to report `email`, `google` and `github` as true.
+See the [Plan 24 close-out](../prompts/24-split-deployment-and-authentication-reliability.md#production-release)
 for the live deploy IDs, provider configuration and remaining verification.
 
 ## Hosted Stage 2 configuration
@@ -105,15 +107,15 @@ headers and absence of platform branding before cutover. The temporary Pages
 origin is outside the production API's browser allowlist. Keep the API
 allowlist and OAuth callbacks on the canonical origins.
 
-For the apex custom domain, stage the Cloudflare zone by copying the complete
-authoritative DNS inventory. Keep the Render API CNAME DNS-only. Preserve
-mail verification records and any required CAA records. Follow the approved
-nameserver and record diff from [Plan 24](../prompts/24-split-deployment-and-authentication-reliability.md#stage-2-and-cloudflare-pages-release-checklist).
-Keep Name.com's previous nameservers and zone and the working Netlify deploy
-available. Once Cloudflare is authoritative, the fastest frontend rollback
-is usually to restore the old frontend A and CNAME in Cloudflare DNS while
-preserving API and mail records. The saved Name.com delegation is the
-fallback if the zone transition itself fails.
+Name.com is the registrar and Cloudflare is authoritative for `probu.dev`.
+The proxied apex CNAME points to `probu-app.pages.dev`. The proxied `www`
+CNAME points to `probu.dev`, and its exact-host redirect preserves paths
+and query strings. Keep the Render API CNAME and mail records DNS-only.
+The [Plan 24 close-out](../prompts/24-split-deployment-and-authentication-reliability.md#production-release)
+records the live deployment and the exact DNS values for rollback.
+During propagation, a resolver with the former Netlify address can still
+serve the branded fallback. Compare fresh DNS answers and HTTPS response
+headers before changing production records again.
 
 ## Database setup
 
