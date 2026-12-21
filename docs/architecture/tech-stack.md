@@ -287,11 +287,11 @@ Use unique nonces, authenticated encryption and key-version metadata. Keep insta
 |---|---|---|
 | Deployment strategy | Cloud first; laptop self-hosting as alternative | Finalized |
 | Hosting budget | ₹0 target; no planned paid VPS/domain | Finalized |
-| Frontend cloud host | Netlify, separate frontend deployment | Preferred |
-| Backend cloud host | Heroku student, Northflank, Render or Azure | Pending student benefits and deployment testing |
+| Frontend cloud host | Cloudflare Pages Free, separate frontend deployment | Approved in Plan 24. Netlify serves Stage 1 until the DNS cutover is verified. |
+| Backend cloud host | Render Free | Active for Plan 24. Revisit hosting as project needs or student benefits change. |
 | Development database | Neon PostgreSQL, ProBu-dev, AWS Singapore | Selected for development |
 | Production database | Standard PostgreSQL, including potential Neon, Azure, Heroku and self-hosted options | Hosting pending |
-| Cloud file storage | Cloudflare R2 using S3-compatible adapter | Preferred, billing eligibility and quotas pending |
+| Cloud file storage | Cloudflare R2 Standard using a private S3-compatible adapter | Approved in Plan 24. Hosted application verification pending. |
 | Local database | PostgreSQL with pgvector available | Finalized |
 | Local file storage | Filesystem adapter | Finalized |
 | Storage interface | Shared storage service; local and S3-compatible adapters (AWS SDK v3) | Approved direction |
@@ -323,7 +323,7 @@ features. Neon Auth and additional Neon services are disabled.
 
 ### Cloud deployment
 
-Preferred topology: Netlify serves React/Vite; a separate Node/Express deployment serves REST, MCP, Socket.IO and collaboration endpoints; PostgreSQL holds structured data; R2 holds binary attachments. Provider-supplied HTTPS subdomains are sufficient. Do not require a purchased domain. Separate frontend/backend hosting must be validated for Better Auth cookie sessions, CSRF, CORS, WebSocket authorization and browser cross-site cookie restrictions. Evaluate same-origin API proxying or single-origin deployment if necessary; do not replace the approved human session model simply to accommodate hosting.
+For [Plan 24](../../prompts/24-split-deployment-and-authentication-reliability.md), Cloudflare Pages is the approved React/Vite host for `probu.dev`. Render serves REST, MCP, Socket.IO and collaboration at `api.probu.dev`. Neon PostgreSQL holds structured data, private R2 holds attachment bytes, and Resend delivers transactional auth mail over HTTPS. Other deployments can use provider-supplied HTTPS subdomains. Verify Better Auth cookie sessions, CSRF, CORS and WebSocket authorization on the actual origins, including browser cookie restrictions.
 
 GitHub Student Developer Pack application is pending. Azure for Students is active with $100 in credits reserved for deployment. Revisit Heroku student credits and other eligible offers during deployment planning. Render is a familiar fallback; Northflank is another candidate. Free tiers and student credits are time-limited or quota-limited, may require payment verification, and can change. No provider is guaranteed to remain free or always-on. Before deployment verify current pricing, idle behavior, streaming/WebSocket limits, memory/CPU, database extensions and connection limits, persistent storage, billing controls and credit expiry. No paid resources or unexpected usage charges without user approval.
 
@@ -570,7 +570,7 @@ These rules govern every feature, regardless of transport, model provider or dep
 | Item | Status | Revisit condition |
 |---|---|---|
 | Final cloud hosting provider / student domain | Pending | GitHub Student Developer Pack approved; compare current terms and real workload |
-| Netlify + backend cookie/proxy strategy | Pending | Verify auth, CSRF, streaming and sockets with actual origins |
+| Split frontend and backend session strategy | Approved in Plan 24 | Stage 1 OAuth and CORS verified. Repeat with password sessions, streaming and sockets on the production origins before Stage 2 acceptance. |
 | Exact Node/package/SDK versions | Pending | Repository setup and feature compatibility tests |
 | Actual infrastructure resource requirements | Pending | Measure memory, CPU, cold starts, connection limits and indexing/export workloads |
 | Final R2/Neon eligibility and billing limits | Pending | Before provisioning cloud resources |

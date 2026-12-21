@@ -10,7 +10,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/database.ts migrate",
     "db:studio": "tsx --env-file-if-exists=.env scripts/database.ts studio",
-    "test:auth": "vitest run tests/auth.test.ts",
+    "test:auth": "vitest run tests/auth.test.ts tests/auth-mail.test.ts",
     "test:projects": "vitest run tests/projects.test.ts",
     "test:tasks": "vitest run tests/tasks.test.ts",
     "test:chat": "vitest run tests/chat.test.ts",

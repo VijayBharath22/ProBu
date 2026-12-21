@@ -57,6 +57,64 @@ to report `publicDemo`, `google` and `github` as true and `email` as false.
 See the [Plan 24 checkpoint](../prompts/24-split-deployment-and-authentication-reliability.md#stage-1-close-out-and-handoff)
 for the live deploy IDs, provider configuration and remaining verification.
 
+## Hosted Stage 2 configuration
+
+On Render, configure `AUTH_EMAIL_MODE=resend-api`, `AUTH_RESEND_API_KEY`
+with a domain-scoped sending key, and `AUTH_EMAIL_FROM` with a verified
+sender address. Publish the exact DNS records from Resend and keep click
+tracking off for confirmation and recovery links. Verify delivery to an
+operator-controlled inbox before enabling public registration.
+
+Set `FILE_STORAGE_DRIVER=r2`, `FILE_R2_ENDPOINT`, `FILE_R2_BUCKET`,
+`FILE_R2_ACCESS_KEY_ID` and `FILE_R2_SECRET_ACCESS_KEY`. Use bucket-scoped
+Object Read & Write credentials and disable public bucket access. The API
+performs membership and resource checks before serving attachment bytes.
+
+Use a matching Vault key if the database already has key state. For a fresh
+hosted Vault, provision one independent 32-byte key and keep a separate
+protected recovery copy before using it. Render can persist the canonical
+base64 encoding in the secret environment variable
+`PROBU_VAULT_KEY_BASE64`. Keep only one key source configured. Restore the
+same key together with the database and private object backups in an isolated
+environment, and verify reveal before reopening Vault for writes.
+
+Keep `PROBU_PUBLIC_DEMO=1` until the hosted prerequisites and rollback
+configuration are ready. Full split mode requires both OAuth providers,
+collaboration, email, R2, a matching schema and a valid Vault key.
+
+### Cloudflare Pages
+
+Connect the existing GitHub repository to a Cloudflare Pages Free project,
+with `main` as the production branch and the repository root as the build
+root. Use the v3 build image and configure these public build variables:
+
+| Variable | Value |
+| --- | --- |
+| `NODE_VERSION` | `26.13.1` |
+| `SKIP_DEPENDENCY_INSTALL` | `1` |
+| `PROBU_BUILD_PROFILE` | `split` |
+| `VITE_API_ORIGIN` | `https://api.probu.dev` |
+
+Build with `npm exec --yes --package=pnpm@12.29.0 -- sh -c 'pnpm install --frozen-lockfile --prod=false && pnpm --filter @probu/web... build'`
+and publish `apps/web/dist`. Pages supplies the SPA fallback when there is
+no top-level `404.html`. Vite copies `apps/web/public/_headers` into the
+artifact. Keep all provider credentials on the API or in operator storage.
+
+Verify the HTTPS Pages URL, client-side routes, static assets, response
+headers and absence of platform branding before cutover. The temporary Pages
+origin is outside the production API's browser allowlist. Keep the API
+allowlist and OAuth callbacks on the canonical origins.
+
+For the apex custom domain, stage the Cloudflare zone by copying the complete
+authoritative DNS inventory. Keep the Render API CNAME DNS-only. Preserve
+mail verification records and any required CAA records. Follow the approved
+nameserver and record diff from [Plan 24](../prompts/24-split-deployment-and-authentication-reliability.md#stage-2-and-cloudflare-pages-release-checklist).
+Keep Name.com's previous nameservers and zone and the working Netlify deploy
+available. Once Cloudflare is authoritative, the fastest frontend rollback
+is usually to restore the old frontend A and CNAME in Cloudflare DNS while
+preserving API and mail records. The saved Name.com delegation is the
+fallback if the zone transition itself fails.
+
 ## Database setup
 
 1. Use the existing **ProBu-dev** project in Neon’s **AWS Singapore** region.
@@ -167,9 +225,10 @@ authorization codes, and cookie values. Cancelled consent is excluded.
   database, OAuth and authentication secrets on the server. When a trusted
   reverse proxy supplies the client address, set `AUTH_TRUSTED_PROXY` to its IP
   and configure that proxy to replace incoming forwarded address headers.
-- Keep email/password disabled until a sender and transactional delivery are
-  ready. Then use `AUTH_EMAIL_MODE=smtp`, an authenticated `AUTH_SMTP_URL`
-  accepting TLS, and the verified sender address in `AUTH_EMAIL_FROM`.
+- Keep email/password disabled until a verified sender and transactional
+  delivery are ready. The hosted split profile uses Resend. Other production
+  installations can use `AUTH_EMAIL_MODE=smtp` with an authenticated
+  `AUTH_SMTP_URL` accepting TLS and the verified sender in `AUTH_EMAIL_FROM`.
   Confirm real verification and recovery delivery before opening registration.
   Mailpit is a development inbox only.
 - Keep cookies, auth request bodies, and sensitive URL queries out of API,

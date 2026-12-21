@@ -252,7 +252,7 @@ export function readAuthEnv(env: Environment) {
     ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)
   ) {
     email = { transport: "mailpit", from: "probu@example.test" };
-  } else if (env.AUTH_EMAIL_MODE === "brevo-api" && production) {
+  } else if (env.AUTH_EMAIL_MODE === "resend-api" && production) {
     email = {
       transport: {
         apiKey: read(
@@ -260,8 +260,8 @@ export function readAuthEnv(env: Environment) {
             .string()
             .min(1)
             .regex(/^[!-~]+$/),
-          "AUTH_EMAIL_API_KEY",
-          env.AUTH_EMAIL_API_KEY,
+          "AUTH_RESEND_API_KEY",
+          env.AUTH_RESEND_API_KEY,
         ),
       },
       from: read(z.email(), "AUTH_EMAIL_FROM", env.AUTH_EMAIL_FROM),

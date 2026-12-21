@@ -2,7 +2,7 @@
 
 Status: approved
 
-**Stage 1: done and manually accepted on 2026-12-21. Stage 2: deferred.** See the [Stage 1 close-out and handoff](#stage-1-close-out-and-handoff).
+**Stage 1: done and manually accepted on 2026-12-21. Stage 2 and the Cloudflare Pages migration are approved and in progress.** See the [Stage 2 release checklist](#stage-2-and-cloudflare-pages-release-checklist).
 
 **Request:** “Prepare Plan 23 — Split Frontend and Backend Deployment, Custom Domain Integration and Authentication Reliability.” The existing [Plan 23](23-live-chat-threads.md) is complete and already indexed. This deployment plan uses the next available number, 24.
 
@@ -346,3 +346,65 @@ The user confirmed manual testing and accepted the hosted OAuth demo on 2026-12-
 ## What we learned
 
 The deployed commit, accepted local visual state and Render-connected database are separate facts to verify. A working build can still lack password delivery, durable attachments and the correct Vault key. Keep those checks in the launch record and promote this guidance to setup documentation after verification.
+
+## Stage 2 and Cloudflare Pages release checklist
+
+The user approved replacing Brevo with Resend and moving the frontend to
+Cloudflare Pages Free. Keep Name.com as registrar, Render as the API and MCP
+host, Neon as PostgreSQL, and R2 as private storage. Stage 2 runs first with
+the canonical frontend still on Netlify. The user approved synthetic hosted
+fixtures and their cleanup, and reserved approval of production DNS and
+authoritative nameserver changes.
+
+1. [x] Verify the current deployment and data target. GitHub `main` was
+   `541d41b`, with application code matching Render's `8169dd1`. Netlify deploy
+   `6b2899eea46b3982eb824bf1` was ready. Hosted Neon matched the committed
+   migration ledger and had zero Vault key records, secret versions, nonce
+   reservations and attachment object references. The public API was ready,
+   both OAuth providers were enabled and anonymous MCP initialization returned
+   HTTP 401. The Stage 1 baseline passed 82 API and 6 web tests on disposable
+   PostgreSQL, plus lint, typecheck and split production build.
+2. [ ] Finish Resend and confirm delivery. The adapter uses Resend's HTTPS
+   endpoint and a sending key. The Stage 2 candidate passed 85 API tests
+   and 6 web tests, lint, typecheck and a split production build. The Resend
+   key reports restricted access on `GET /domains`. Obtain the exact
+   domain-specific DKIM, SPF and return-path MX records and request approval
+   of the additive Name.com changes. After verification, test real signup
+   and password reset mail to the approved inbox. Keep link tracking
+   disabled for the auth sender.
+3. [ ] Verify private media and Vault on the hosted API. The supplied R2
+   credentials passed the adapter's bucket and list checks. Synthetic
+   original and preview objects survived a fresh adapter, rejected anonymous
+   reads and duplicate writes, and were deleted and checked for absence.
+   Generate a fresh production Vault key after rechecking key state, keep a
+   separately protected recovery copy, and provision Render with the same
+   key across deploys. Verify wrong and missing keys fail closed. Remove the
+   demo flag when the configured services are ready. Test authorized and
+   denied operations through the application, including an API restart and
+   a redeploy. Pause the release on missing bytes, mismatched key or mail
+   delivery failure. Preserve the previous Render deploy and configuration.
+4. [ ] Build the same frontend through GitHub integration on Cloudflare Pages
+   Free. Use the root workspace build in [setup](../docs/setup.md#cloudflare-pages).
+   Test the temporary HTTPS URL for the shell, SPA routes, assets, response
+   headers and provider branding. Production cookies and CORS are scoped to
+   `probu.dev`. Test signed-in behavior at that canonical origin.
+5. [ ] Prepare the Cloudflare zone and present the exact nameserver and DNS
+   diff for approval. Name.com's current records use TTL 300 seconds: the
+   apex A is `75.2.60.5`, `www` CNAME is `probu-vijay.netlify.app`, and
+   `api` CNAME is `probu-vijay.onrender.com`. Public checks found no DS,
+   apex MX/TXT/CAA or DMARC record. The existing nameservers are
+   `ns1fkl.name.com`, `ns2dhj.name.com`, `ns3flt.name.com` and
+   `ns4dfh.name.com`. Refresh the inventory after email verification.
+   Copy the API record as DNS-only and preserve Resend
+   records. Record Cloudflare's assigned nameservers and Pages target from
+   the actual account. Keep the Name.com zone and the Netlify deploy ready
+   for rollback. Switch delegation with existing frontend records intact,
+   verify API and mail resolution on the active zone, then attach the Pages
+   apex and replace the frontend records. Use a proxied `www` record and an
+   exact-host redirect preserving path and query. Recheck DNSSEC and verify
+   both certificates before accepting the migration.
+6. [ ] After DNS approval, cut over and verify the canonical site over HTTPS
+   from independent resolvers. Exercise password and OAuth security, Teams
+   workflows, private media, Vault, two-session Socket.IO and Hocuspocus,
+   external MCP, and desktop and mobile layouts. Record commits, deploy IDs,
+   costs and any remaining limitations.

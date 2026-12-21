@@ -53,18 +53,18 @@ export function createAuthMailer(
       if (smtp) {
         await smtp.sendMail({ from, to, subject, text });
       } else if (typeof config === "object" && "apiKey" in config) {
-        const result = await fetch("https://api.brevo.com/v3/smtp/email", {
+        const result = await fetch("https://api.resend.com/emails", {
           method: "POST",
           redirect: "error",
           headers: {
-            "api-key": config.apiKey,
+            authorization: `Bearer ${config.apiKey}`,
             "content-type": "application/json",
           },
           body: JSON.stringify({
-            sender: { email: from },
-            to: [{ email: to }],
+            from: `ProBu <${from}>`,
+            to: [to],
             subject,
-            textContent: text,
+            text,
           }),
           signal: AbortSignal.timeout(10_000),
         });
@@ -72,7 +72,7 @@ export function createAuthMailer(
           await result.body?.cancel();
           throw new Error("Mail provider rejected the request.");
         }
-        z.object({ messageId: z.string().min(1) }).parse(await result.json());
+        z.object({ id: z.uuid() }).parse(await result.json());
       }
     } catch {
       // A recipient-specific delivery failure must not reveal account existence.
