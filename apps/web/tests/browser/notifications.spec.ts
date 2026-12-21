@@ -259,3 +259,91 @@ test("logout clears account badges and notification metadata", async ({
     ).status(),
   ).toBe(401);
 });
+
+test("reading the linked message clears its badge without leaving Chat", async ({
+  page,
+  context,
+  browser,
+}, info) => {
+  test.skip(
+    info.project.name === "dark",
+    "Read behavior runs at desktop and mobile widths.",
+  );
+  await signIn(context, fixture.bob);
+  const author = await browser.newContext();
+  await signIn(author, fixture.alice);
+  const project = fixture.projects[0]!;
+  const chat = `/projects/${project.id}/chat/${project.conversationId}`;
+  const room = `/api/projects/${project.id}/chat/conversations/${project.conversationId}`;
+  async function send(body: string) {
+    const response = await author.request.post(
+      fixture.origin + room + "/messages",
+      {
+        headers: { Origin: fixture.origin },
+        data: { body, submissionId: randomUUID() },
+      },
+    );
+    expect(response.status()).toBe(201);
+    return (await response.json()).id as string;
+  }
+  const summaryCount = async () => {
+    const response = await context.request.get(
+      fixture.origin + "/api/notifications/summary",
+    );
+    expect(response.status()).toBe(200);
+    const summary = await response.json();
+    return summary.projects.find(
+      ({ projectId }: { projectId: string }) => projectId === project.id,
+    )?.unread;
+  };
+  const readCommit = () =>
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith(room + "/surface-read") && response.ok(),
+    );
+
+  const initialRead = readCommit();
+  await page.goto(chat);
+  await page.bringToFront();
+  await expect(page.locator(".chat-history")).toBeVisible();
+  await initialRead;
+  expect(await summaryCount()).toBe(0);
+  const live = "Read while staying in the room " + randomUUID();
+  const liveRead = readCommit();
+  await send(live);
+  await expect(page.locator(".chat-history").getByText(live)).toBeVisible();
+  await liveRead;
+  expect(await summaryCount()).toBe(0);
+  await expect(
+    page.locator(
+      'a[aria-current="page"] strong[aria-label$="unread messages"]',
+    ),
+  ).toHaveCount(0);
+
+  await page.goto(`/projects/${project.id}/overview`);
+  const linked = "Read from a notification target " + randomUUID();
+  const target = await send(linked);
+  const newer = "Still unread after opening the older target " + randomUUID();
+  await send(newer);
+  expect(await summaryCount()).toBe(2);
+  const targetRead = readCommit();
+  await page.goto(chat + "/messages/" + target + "?reply=1");
+  await expect(page.locator(".chat-history").getByText(linked)).toBeVisible();
+  await expect(page.locator(".chat-compose-quote")).toContainText(linked);
+  await expect(page.locator("textarea")).toBeFocused();
+  await targetRead;
+  expect(await summaryCount()).toBe(1);
+
+  const latestRead = readCommit();
+  await page.goto(chat);
+  await expect(page.locator(".chat-history").getByText(newer)).toBeVisible();
+  await latestRead;
+  expect(await summaryCount()).toBe(0);
+  await expect(
+    page.locator(
+      'a[aria-current="page"] strong[aria-label$="unread messages"]',
+    ),
+  ).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("chat-read.png") });
+  await author.close();
+});

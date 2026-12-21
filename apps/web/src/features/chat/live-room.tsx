@@ -34,6 +34,7 @@ export function LiveRoom({
   row,
   path,
   target,
+  replyToTarget,
   threadRoot,
   openThread,
   scratch,
@@ -42,6 +43,7 @@ export function LiveRoom({
   row: ChatConversation;
   path: string;
   target?: string;
+  replyToTarget?: boolean;
   threadRoot?: string;
   openThread?: (messageId: string) => void;
   scratch: Scratch;
@@ -144,7 +146,9 @@ export function LiveRoom({
   const data = { viewer: viewer.id, people: [...people.values()] };
   const quote = rows.find((m) => m.id === quoteId && !m.deleted && !m.pending);
   const lastDisplayed = messages.at(-1)?.sequence;
-  const currentSequence = lastDisplayed;
+  const targetSequence = messages.find(
+    (message) => message.id === target,
+  )?.sequence;
   const active = useRef(true);
   const needsRefresh = useRef(false);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -169,45 +173,67 @@ export function LiveRoom({
       }, 100);
   }
   function syncRead() {
-    clearTimeout(readTimer.current);
-    if (
-      target ||
-      Date.now() - lastReadFailure.current < 7500 ||
-      !latest ||
-      !currentSequence ||
-      !pinned.current ||
-      document.visibilityState !== "visible" ||
-      !document.hasFocus() ||
-      BigInt(currentSequence) <= advanced.current
-    )
-      return;
-    readTimer.current = setTimeout(async () => {
+    const visibleSequence = () => {
+      const viewport = list.current;
       if (
-        !active.current ||
-        advancing.current ||
-        !pinned.current ||
+        !viewport ||
+        viewport.closest('[aria-hidden="true"], [inert]') ||
         document.visibilityState !== "visible" ||
-        !document.hasFocus() ||
-        BigInt(currentSequence) <= advanced.current
+        !document.hasFocus()
       )
         return;
-      advancing.current = true;
-      try {
-        await liveChatApi.read(projectId, id, currentSequence, threadRoot);
-        advanced.current = BigInt(currentSequence);
-        if (!realtime.connected)
+      if (!target) return latest && pinned.current ? lastDisplayed : undefined;
+      const row = viewport.querySelector<HTMLElement>(
+        `article[data-message="${CSS.escape(target)}"]`,
+      );
+      const bounds = viewport.getBoundingClientRect();
+      const message = row?.getBoundingClientRect();
+      return message &&
+        message.bottom > bounds.top &&
+        message.top < bounds.bottom
+        ? targetSequence
+        : undefined;
+    };
+    if (readTimer.current || advancing.current) return;
+    const sequence = visibleSequence();
+    if (!sequence || BigInt(sequence) <= advanced.current) return;
+    readTimer.current = setTimeout(
+      async () => {
+        readTimer.current = undefined;
+        const currentSequence = visibleSequence();
+        if (
+          !active.current ||
+          !currentSequence ||
+          BigInt(currentSequence) <= advanced.current
+        )
+          return;
+        advancing.current = true;
+        try {
+          await liveChatApi.read(projectId, id, currentSequence, threadRoot);
+          advanced.current = BigInt(currentSequence);
+          lastReadFailure.current = 0;
           void query.invalidateQueries({
             queryKey: [...chatKey(projectId, viewer.id), "list"],
           });
-      } catch (failure) {
-        lastReadFailure.current = Date.now();
-        if (denied(failure)) refresh();
-      } finally {
-        advancing.current = false;
-        if (active.current) redraw((tick) => tick + 1);
-      }
-    }, 350);
+          void query.invalidateQueries({ queryKey: ["notification-summary"] });
+        } catch (failure) {
+          lastReadFailure.current = Date.now();
+          if (denied(failure)) refresh();
+        } finally {
+          advancing.current = false;
+          if (active.current) redraw((tick) => tick + 1);
+        }
+      },
+      Math.max(350, 7500 - (Date.now() - lastReadFailure.current)),
+    );
   }
+  useEffect(
+    () => () => {
+      clearTimeout(readTimer.current);
+      readTimer.current = undefined;
+    },
+    [target, latest, lastDisplayed, targetSequence],
+  );
   useEffect(() => {
     active.current = true;
     return () => {
@@ -282,6 +308,12 @@ export function LiveRoom({
       document.removeEventListener("visibilitychange", syncRead);
     };
   });
+  useEffect(() => {
+    if (!replyToTarget || !target || !targetSequence) return;
+    scratch.quotes.set(scopeId, target);
+    setQuoteId(target);
+    field.current?.focus({ preventScroll: true });
+  }, [replyToTarget, target, targetSequence, scratch, scopeId]);
 
   const uploads = useAttachments({
     projectId,

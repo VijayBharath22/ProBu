@@ -79,7 +79,39 @@ function workerConfig(id: string) {
     v: 1,
     apiOrigin: apiOrigin ?? location.origin,
     installationId: id,
+    privatePreview: privatePreviewEnabled(),
   };
+}
+
+const privatePreviewKey = "probu:private-push-preview";
+export function privatePreviewEnabled() {
+  const account = document.documentElement.dataset.probuAccount;
+  try {
+    return Boolean(
+      account && localStorage.getItem(privatePreviewKey) === account,
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function setPrivatePreview(
+  registration: ServiceWorkerRegistration,
+  id: string,
+  enabled: boolean,
+) {
+  const account = document.documentElement.dataset.probuAccount;
+  if (!account) throw new Error("Sign in again to update this device.");
+  if (enabled) localStorage.setItem(privatePreviewKey, account);
+  else localStorage.removeItem(privatePreviewKey);
+  try {
+    await configureNotificationWorker(registration, id, enabled);
+  } catch (error) {
+    localStorage.removeItem(privatePreviewKey);
+    if (document.documentElement.dataset.probuAccount === account)
+      registration.active?.postMessage(workerConfig(id));
+    throw error;
+  }
 }
 
 export async function notificationWorker() {
@@ -99,6 +131,7 @@ export async function notificationWorker() {
 export async function configureNotificationWorker(
   registration: ServiceWorkerRegistration,
   id: string,
+  privatePreview = privatePreviewEnabled(),
 ) {
   const worker = registration.active;
   if (!worker)
@@ -117,7 +150,9 @@ export async function configureNotificationWorker(
       channel.port1.onmessage = (event) => {
         if (event.data === true) resolve();
       };
-      worker.postMessage(workerConfig(id), [channel.port2]);
+      worker.postMessage({ ...workerConfig(id), privatePreview }, [
+        channel.port2,
+      ]);
     });
   } finally {
     channel.port1.close();

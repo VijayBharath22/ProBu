@@ -7,7 +7,9 @@ import {
   configureNotificationWorker,
   installationId,
   notificationRequest,
+  privatePreviewEnabled,
   readyNotificationWorker,
+  setPrivatePreview,
   waitForPushStep,
 } from "./client";
 
@@ -40,6 +42,9 @@ export function NotificationSettings() {
   const [settings, setSettings] = useState<z.infer<typeof settingsSchema>>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [privatePreview, setPrivatePreviewChecked] = useState(
+    privatePreviewEnabled,
+  );
   const [browser, setBrowser] = useState<{
     registration: ServiceWorkerRegistration;
     subscription: PushSubscription | null;
@@ -167,6 +172,20 @@ export function NotificationSettings() {
       device.installationId === installationId() &&
       device.currentSession !== false,
   );
+  async function savePrivatePreview(enabled: boolean) {
+    const id = installationId();
+    if (!id || !browser || !thisDevice) return;
+    setBusy(true);
+    setError("");
+    try {
+      await setPrivatePreview(browser.registration, id, enabled);
+      setPrivatePreviewChecked(enabled);
+    } catch {
+      setError("The preview setting could not be saved. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section aria-labelledby="notification-settings-title">
       <h2 id="notification-settings-title">Notifications</h2>
@@ -220,9 +239,23 @@ export function NotificationSettings() {
                 <option value="none">None</option>
               </select>
             </label>
-            <p>
-              Private conversation previews stay hidden in native notifications.
-            </p>
+            {thisDevice && browser?.subscription && (
+              <label style={{ display: "block", marginBlock: 12 }}>
+                <input
+                  type="checkbox"
+                  checked={privatePreview}
+                  onChange={(event) =>
+                    void savePrivatePreview(event.target.checked)
+                  }
+                  aria-describedby="dm-preview-description"
+                />{" "}
+                Direct message previews on this device
+                <span id="dm-preview-description" style={{ display: "block" }}>
+                  Shows the sender and message on this device, including its
+                  lock screen.
+                </span>
+              </label>
+            )}
             {!settings.push && (
               <p>Native delivery is currently unavailable on this server.</p>
             )}

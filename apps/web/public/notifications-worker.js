@@ -47,7 +47,17 @@ self.addEventListener("message", (event) => {
       if (![self.location.origin, "https://api.probu.dev"].includes(apiOrigin))
         return;
       if (!/^[a-f0-9-]{36}$/.test(event.data.installationId ?? "")) return;
-      await state({ apiOrigin, installationId: event.data.installationId });
+      const previous = await state();
+      const privatePreview = event.data.privatePreview === true;
+      await state({
+        apiOrigin,
+        installationId: event.data.installationId,
+        privatePreview,
+      });
+      if (previous?.privatePreview && !privatePreview) {
+        for (const notification of await self.registration.getNotifications())
+          notification.close();
+      }
       event.ports?.[0]?.postMessage(true);
     })(),
   );
@@ -65,7 +75,10 @@ async function requestDisplay(config, deliveryId) {
       credentials: "include",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ installationId: config.installationId }),
+      body: JSON.stringify({
+        installationId: config.installationId,
+        ...(config.privatePreview ? { privatePreview: true } : {}),
+      }),
       signal,
     });
   const first = await request().catch(() => null);
@@ -98,11 +111,29 @@ self.addEventListener("push", (event) => {
           return;
         const display = presenting.then(async () => {
           const visible = await self.registration.getNotifications();
-          const grouped = message.delayed === true || visible.length >= 3;
+          const rich =
+            /^[a-f0-9]{64}$/.test(message.group ?? "") &&
+            Number.isSafeInteger(message.sentAt);
+          const grouped =
+            !rich && (message.delayed === true || visible.length >= 3);
+          const tag = rich
+            ? `probu-chat-${message.group}`
+            : grouped
+              ? "probu-chat-catch-up"
+              : payload.deliveryId;
+          if (
+            rich &&
+            visible.some(
+              (notice) =>
+                notice.tag === tag && notice.data?.sentAt > message.sentAt,
+            )
+          )
+            return;
           const current = await state();
           if (
             current?.apiOrigin !== config.apiOrigin ||
-            current?.installationId !== config.installationId
+            current?.installationId !== config.installationId ||
+            current?.privatePreview !== config.privatePreview
           )
             return;
           await self.registration.showNotification(
@@ -112,9 +143,23 @@ self.addEventListener("push", (event) => {
                 ? "Open ProBu to catch up on Chat."
                 : message.preview?.slice(0, 160) ||
                   "Open ProBu to view your message.",
-              tag: grouped ? "probu-chat-catch-up" : payload.deliveryId,
+              tag,
+              ...(rich
+                ? { timestamp: message.sentAt, renotify: !message.delayed }
+                : {}),
               icon: self.location.origin + "/pwa-192.png",
-              data: { deliveryId: payload.deliveryId },
+              actions: [
+                {
+                  action: "reply",
+                  title: "Reply",
+                  type: "text",
+                  placeholder: "Type a reply",
+                },
+              ],
+              data: {
+                deliveryId: payload.deliveryId,
+                ...(rich ? { sentAt: message.sentAt } : {}),
+              },
             },
           );
         });
@@ -158,7 +203,39 @@ self.addEventListener("notificationclick", (event) => {
   if (!/^[a-f0-9-]{36}$/.test(id ?? "")) return;
   event.waitUntil(
     (async () => {
-      const url = self.location.origin + "/notifications/open/" + id;
+      const reply = event.action === "reply";
+      if (reply && typeof event.reply === "string" && event.reply.trim()) {
+        try {
+          const config = await state();
+          if (config && !config.cleared) {
+            const response = await fetch(
+              config.apiOrigin +
+                "/api/notifications/deliveries/" +
+                id +
+                "/reply",
+              {
+                method: "POST",
+                credentials: "include",
+                cache: "no-store",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  installationId: config.installationId,
+                  text: event.reply,
+                }),
+                signal: AbortSignal.timeout(7000),
+              },
+            );
+            if (response.ok) return;
+          }
+        } catch {
+          // Open the composer if the inline send could not be confirmed.
+        }
+      }
+      const url =
+        self.location.origin +
+        "/notifications/open/" +
+        id +
+        (reply ? "?reply=1" : "");
       const windows = await self.clients.matchAll({
         type: "window",
         includeUncontrolled: true,

@@ -337,6 +337,11 @@ export function LiveChat(props: ChatProps) {
               row={row}
               path={path}
               target={linkedThread ? undefined : messageId}
+              replyToTarget={
+                params.get("reply") === "1" &&
+                !linkedThread &&
+                !targetMessage.data?.deletedAt
+              }
               openThread={openThread}
               scratch={scratch}
               realtime={realtime}
@@ -387,6 +392,11 @@ export function LiveChat(props: ChatProps) {
               row={row}
               path={path}
               target={linkedThread === threadRoot ? messageId : undefined}
+              replyToTarget={
+                params.get("reply") === "1" &&
+                linkedThread === threadRoot &&
+                !targetMessage.data?.deletedAt
+              }
               threadRoot={threadRoot}
               scratch={scratch}
               realtime={realtime}
