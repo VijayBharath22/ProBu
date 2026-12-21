@@ -280,9 +280,9 @@ Run `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm build`, and releva
 - Approval should confirm that Render Free's best-effort retry timing meets the user goal. A provider can delay, discard or display a generic notification already in transit. The app controls pre-dispatch and pre-display checks and can deny clicks after revocation. There is no protocol guarantee of OS recall, badge freshness with a suspended app or exactly-once display across provider crashes.
 - Mixed API and worker versions, cached tabs, session refresh and VAPID rotation need explicit tests. The deployed PostgreSQL major, account usage and available physical devices are verification inputs. Restore/rollback must avoid resuming expired dispatch or delivering to old subscriptions. Unavailable physical coverage or a deferral of hosted verification requires a recorded acceptance decision.
 
-## Result (local review, release approval pending)
+## Local implementation and verification
 
-Stage A is accepted by the user after physical Android testing. Its original changes remain isolated in commits `f698e03` and `6b96fac`. Stage B is implemented in the local working tree and available as a signed-in review build. B4 and B5 remain open for actual native push/install acceptance and the subsequent release gate. No production deployment, database migration, DNS change, new hosting service or paid service has been used.
+Stage A is accepted by the user after physical Android testing. Its original changes remain isolated in commits `f698e03` and `6b96fac`. Stage B was implemented and verified against a signed-in local build. The operator approved production rollout and accepted deferring physical phone checks. The staged rollout is recorded below.
 
 ### Implemented Stage B behavior
 
@@ -305,8 +305,8 @@ Stage A is accepted by the user after physical Android testing. Its original cha
 | Signed-in notification journey | PASS, 4 applicable browser scenarios; 2 intentional viewport skips. Real local API/PostgreSQL/Socket.IO at 1440 px and 390 px, plus dark/reduced motion. Verified cross-project alerts, visible closed-navigation indicators, title, both swipe directions, no accidental navigation/read, refresh persistence, cross-context settings sync, direct message navigation, worker registration, manifest/MIME/no-store, empty Cache Storage, and logout metadata/count cleanup. |
 | Additive migration rehearsal | PASS, seeded the old schema through all three old Chat API tests, applied the new migrations to `probu_plan25_upgrade`, and compared all 11 message rows. IDs, bodies, attribution, versions and sequences were unchanged. Fresh migrations also passed on the other disposable test databases. |
 | Version and rollback compatibility | PASS, old Chat services passed 3 tests on the new schema. Isolated Stage A and pre-Stage A web builds passed. Browser checks sent and persisted a quote from the Stage A frontend against the new API, and restored the old mobile tapped controls using the pre-Stage A frontend. The current schema guard passed; the old guard deliberately rejected the newer history. See the rollout deviation below. |
-| Root checks | Root lint, typecheck and build passed. Recheck after final edits is recorded below. Existing Vite config loader, chunk-size and dependency directive warnings remain. |
-| Formatting | Repository-wide check fails on unrelated existing files. The latest run reported 93 files before final plan formatting. Keep the focused changed-file check separate; do not rewrite old migration snapshots or unrelated UI primitives. |
+| Root checks | Root lint, typecheck and build passed on the release candidate. The CORS fix passed API typecheck, API build, targeted lint and the full auth suite again. Existing Vite config loader, chunk-size and dependency directive warnings remain. |
+| Formatting | Repository-wide check fails on unrelated existing files. The release check reported 93 existing files. All changed files passed the focused check. Keep the focused changed-file check separate; do not rewrite old migration snapshots or unrelated UI primitives. |
 | Native provider and OS | NOT YET VERIFIED. Actual local desktop PushManager enrollment returned `AbortError: Registration failed - permission denied`. Successful transport stubs and worker registration are not evidence of OS delivery. Physical Android push/install/closed-tab/click checks are in progress over local Wi-Fi HTTPS. No iPhone is available. |
 
 Screenshots are under `docs/design/verification/plan25/`: desktop/mobile gesture pickers and quotes, dark mobile variants, and desktop/mobile/dark notification toasts, settings and message targets. These capture fictional data only. The reviewed notification surfaces fit 390 px and retain the notebook design. Dark preference changes the new toast and gesture surfaces; the existing light-first application is not globally redesigned.
@@ -321,12 +321,16 @@ Screenshots are under `docs/design/verification/plan25/`: desktop/mobile gesture
 6. Device enrollment is explicit after logout, remote session/device revocation or VAPID rotation. Old-key subscriptions do not receive new deliveries. There is no automatic reactivation of removed devices. Push endpoint support is restricted to the documented Google, Mozilla, Apple and Windows provider hosts; unsupported providers fail closed.
 7. Native duplicate suppression is per browser installation. Multiple opted-in physical devices can each receive the same message. OS/browser generic notices may appear if a user-visible push cannot fetch authorized display content, and cannot be controlled by the app.
 
-### Current local review and cleanup
+### Review cleanup
 
-- Desktop signed-in release review: `http://localhost:43125`, started by `pnpm review:notifications` in session 46588 against the disposable loopback PostgreSQL instance on 55425. This deliberately remains running for user review. The harness never reads `.env` and generates ephemeral auth/VAPID keys. Its fixture file is mode 0600 and removed on shutdown.
-- Android uses Wi-Fi, not USB or Tailscale. A two-day temporary local test CA and matching Wi-Fi server certificate were generated outside Git. The download-only HTTP server on `192.168.1.10:5173` serves only the public CA certificate and has no access route to private keys or application data. Switch this port to the HTTPS review app after the user confirms Android installation. Do not claim native acceptance from certificate installation alone.
-- Stop the owned review and certificate servers/browser at final close-out, remove the temporary CA from Android, delete its local key files and isolated rollback directories, and stop/remove the disposable PostgreSQL container when review no longer needs it. Verify ports are free. If the temporary UFW rule was added, remove it with `sudo ufw delete allow from 192.168.1.0/24 to any port 5173 proto tcp`.
-- No deployment or production secrets were changed. External spend: ₹0.
+The local signed-in review used a disposable PostgreSQL instance and fictional accounts. The review app, certificate server and database were shut down. The owned ports 43125, 5173 and 55425 were released. Temporary TLS keys, the browser profile and isolated rollback copies were removed. If the temporary CA was installed on a phone, remove it from that device's trust settings.
+
+## Production rollout
+
+- Final local verification passed 20 auth, 5 projects, 4 Chat, 16 agents/MCP and 18 notification tests on disposable PostgreSQL. Chromium passed 8 Chat interaction scenarios and 4 signed-in notification scenarios. Six viewport or input-specific scenarios were intentionally skipped. The split frontend build passed with the canonical API origin.
+- Backed up the confirmed production Neon target before migration. The encrypted dump was fully readable via `pg_restore`. Applied `0010` and `0011` and verified the exact 12-entry ledger through direct and pooled connections.
+- Pushed the implementation to `main` and staged Render before Pages. The hosted smoke check found missing CORS coverage for notification routes. Added it to the existing split-origin policy and exercised an authenticated settings request, allowed preflight and denied preflight in the real auth tests.
+- Configured production VAPID keys in Render secret settings. Native alerts remain opt-in per device. The operator accepted the physical phone verification gap. Desktop provider enrollment and OS display are tracked separately from browser and transport checks.
 
 ## What we learned
 
