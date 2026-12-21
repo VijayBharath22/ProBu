@@ -18,8 +18,6 @@ Move items between sections when priorities or prerequisites materially change. 
 
 ## Now — Everyday Chat usability
 
-With the hosted deployment complete, [Plan 25](../../prompts/25-notifications-chat-ux-and-pwa-integration.md) proposes responsive Chat interactions, global message alerts, unread indicators and PWA support in independently testable stages. Stage A is approved to proceed first. Production release requires separate approval.
-
 Built-in AI, hybrid RAG and Project Intelligence remain temporarily deferred while everyday usability takes priority. Their approved scope and privacy prerequisites remain in Later. Existing MCP collaboration remains part of the working core.
 
 ### Recent frontend and Chat work
@@ -86,6 +84,8 @@ GitHub integration and selective repository indexing; Google Drive, Discord/Slac
 
 ## Completed
 
+- [x] Responsive Chat gestures, realtime alerts, cross-project unread badges, notification preferences and PWA support are live on the existing deployment. The operator accepted deferring physical phone native notification checks. [Plan 25](../../prompts/25-notifications-chat-ux-and-pwa-integration.md)
+
 - [x] Stage 2 hosted authentication, private R2 and persistent Vault, with the Cloudflare Pages cutover at `https://probu.dev`. Verified desktop and mobile access, collaboration, external MCP and the production DNS and TLS configuration. [Plan 24](../../prompts/24-split-deployment-and-authentication-reliability.md)
 
 - [x] Minimal working repository. The pinned toolchain passed a clean frozen install, lint, formatting, typecheck and build. Both apps started and the health endpoint worked in development and from compiled output. [Initialization plan and verification](../../prompts/01-initialize-workspace.md)
@@ -151,6 +151,8 @@ Milestone order is flexible where prerequisites allow. No dates or mandatory pha
 Playwright can be used for screenshots/browser verification without creating an automated E2E suite. React Testing Library, MSW, coverage reports and Testcontainers are optional/deferred. Lefthook, extensive CI, k6, CodeQL, Trivy, Storybook, Turborepo, Redis and advanced observability remain deferred until a real need. Keep Git history and reviewed database migrations from their first use; never reset production data to make tests pass.
 
 ## Significant roadmap changes
+
+- 2026-12-21 — Released Plan 25 on the existing Cloudflare Pages, Render and Neon stack. The operator approved production rollout and deferred physical phone verification.
 
 - 2026-12-21 — After the Plan 24 deployment, prioritized everyday Chat usability through [Plan 25](../../prompts/25-notifications-chat-ux-and-pwa-integration.md). RAG and advanced AI remain deferred. The user approved Stage A first and Stage B to follow, with a separate production release gate.
 
