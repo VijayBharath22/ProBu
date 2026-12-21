@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useState,
-  type MouseEvent,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useState } from "react";
 
 /**
  * Remembers whether the channel/DM list is collapsed. The preference belongs
@@ -68,34 +61,4 @@ export function useKeyboardFit<T extends HTMLElement>() {
     };
   }, [el]);
   return ref;
-}
-
-/**
- * Touch: tapping a message reveals its actions; tapping elsewhere hides them.
- * The id lives in state and is re-applied after every render because message
- * rows can remount (a plain DOM attribute would be lost).
- */
-export function useTappedMessage(list: RefObject<HTMLElement | null>) {
-  const [tapped, setTapped] = useState<string | null>(null);
-  useLayoutEffect(() => {
-    const root = list.current;
-    if (!root) return;
-    for (const el of root.querySelectorAll("[data-tapped]")) {
-      if (el.getAttribute("data-message") !== tapped)
-        el.removeAttribute("data-tapped");
-    }
-    if (tapped) {
-      root
-        .querySelector(`article[data-message="${CSS.escape(tapped)}"]`)
-        ?.setAttribute("data-tapped", "");
-    }
-  });
-  return (event: MouseEvent<HTMLElement>) => {
-    const target = event.target as HTMLElement;
-    if (target.closest(".chat-actions")) return;
-    const id =
-      target.closest<HTMLElement>("article[data-message]")?.dataset.message ??
-      null;
-    setTapped((current) => (id && id !== current ? id : null));
-  };
 }

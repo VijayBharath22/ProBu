@@ -28,7 +28,8 @@
     "test:vault": "pnpm --filter @probu/document-schema... build && pnpm --filter @probu/api test:vault",
     "test:canvas": "pnpm --filter @probu/document-schema... build && pnpm --filter @probu/api test:canvas && pnpm --filter @probu/web test:canvas",
     "test:overview": "pnpm --filter @probu/document-schema... build && pnpm --filter @probu/api test:overview",
-    "test:agents": "pnpm --filter @probu/document-schema... build && pnpm --filter @probu/api test:agents"
+    "test:agents": "pnpm --filter @probu/document-schema... build && pnpm --filter @probu/api test:agents",
+    "test:chat:ux": "pnpm --filter @probu/web test:chat:ux"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

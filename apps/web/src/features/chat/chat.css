@@ -399,15 +399,6 @@ article:focus-within .chat-actions {
     color: var(--info);
     font-weight: 600;
   }
-  /* Touch: actions appear only for the tapped (focused) message. */
-  article[data-tapped] .chat-actions,
-  .chat-actions:has([aria-expanded="true"]) {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .chat-history article[data-tapped]:has(.chat-actions) {
-    padding-bottom: 41px;
-  }
   .chat-head {
     gap: 5px;
     padding: 6px;
@@ -1484,4 +1475,98 @@ a.chat-artifact:hover {
 }
 .chat-history .chat-reaction-chips {
   margin-block-start: 3px;
+}
+
+.chat-touch-menu,
+.chat-swipe-reply {
+  display: none;
+}
+.chat-history [data-reaction-target] {
+  background: color-mix(in srgb, var(--highlight) 32%, transparent);
+  border-radius: 10px;
+  outline: 2px solid color-mix(in srgb, var(--info) 65%, transparent);
+  outline-offset: -2px;
+}
+.chat-touch-reactions[data-slot] [data-slot="dropdown-menu-viewport"] {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 43px));
+  gap: 4px;
+  padding: 5px;
+}
+.chat-touch-reactions [role="menuitem"] {
+  width: 43px;
+  height: 44px;
+}
+.chat-touch-action-items {
+  grid-column: 1 / -1;
+  display: grid;
+  margin-top: 4px;
+  border-top: 1px solid var(--rule);
+}
+.chat-touch-action-items [role="menuitem"] {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  place-items: center start;
+  padding-inline: 12px;
+  font-size: 14px;
+}
+@media (any-pointer: coarse) {
+  .chat-history article[data-gestures] {
+    touch-action: pan-y pinch-zoom;
+    padding-inline-end: 48px;
+  }
+  .chat-history article[data-gestures] > :is(.chat-avatar, .chat-copy) {
+    transform: translateX(var(--chat-swipe, 0px));
+    transition: transform 190ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+  .chat-history article[data-swiping] > :is(.chat-avatar, .chat-copy) {
+    transition: none;
+  }
+  .chat-touch-menu {
+    display: block;
+    position: absolute;
+    right: 3px;
+    top: 0;
+  }
+  .chat-touch-menu .chat-touch-menu-trigger {
+    width: 44px;
+    height: 44px;
+  }
+  .chat-swipe-reply {
+    position: absolute;
+    inset-inline-start: 10px;
+    inset-block-start: 7px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--rule);
+    border-radius: 50%;
+    background: var(--paper-card);
+    color: var(--info);
+    font-size: 22px;
+    opacity: var(--chat-swipe-progress, 0);
+    transition: opacity 160ms ease-out;
+    pointer-events: none;
+  }
+  .chat-history article[data-swiping] .chat-swipe-reply {
+    transition: none;
+  }
+}
+@media (pointer: coarse) and (hover: none) {
+  .chat-history .chat-actions {
+    display: none;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .chat-history [data-reaction-target] {
+    background: color-mix(in srgb, var(--highlight) 19%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-history article[data-gestures] > :is(.chat-avatar, .chat-copy),
+  .chat-history .chat-swipe-reply {
+    transition: none;
+  }
 }

@@ -1,4 +1,3 @@
-import { useTappedMessage } from "./list-collapse";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -82,7 +81,6 @@ export function LiveRoom({
   const [quoteId, setQuoteId] = useState(scratch.quotes.get(scopeId));
   const field = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const onHistoryClick = useTappedMessage(list);
   const initialized = useRef("");
   const pinned = useRef(true);
   const seenRows = useRef(0);
@@ -339,7 +337,7 @@ export function LiveRoom({
     }
   }
   async function react(m: Message, emoji: string) {
-    if (reacting.current.has(m.id)) return;
+    if (reacting.current.has(m.id)) return false;
     reacting.current.add(m.id);
     setError("");
     try {
@@ -350,9 +348,11 @@ export function LiveRoom({
         m.reactions?.[viewer.id] === emoji ? null : emoji,
       );
       await query.invalidateQueries({ queryKey: key });
+      return true;
     } catch {
       setError("Reaction could not be saved. Try again.");
       refresh();
+      return false;
     } finally {
       reacting.current.delete(m.id);
     }
@@ -420,7 +420,6 @@ export function LiveRoom({
       <Paper tilt={false} stock="graph" className="chat-paper">
         <div
           className="chat-history"
-          onClick={onHistoryClick}
           ref={list}
           tabIndex={0}
           role="region"
@@ -480,7 +479,7 @@ export function LiveRoom({
                   );
                   if (item) void deliver(item);
                 }}
-                onReact={(emoji) => void react(m, emoji)}
+                onReact={(emoji) => react(m, emoji)}
                 onEdit={async (body, version) => {
                   try {
                     await liveChatApi.edit(projectId, id, m.id, body, version!);

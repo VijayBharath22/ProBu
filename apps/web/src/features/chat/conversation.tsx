@@ -1,4 +1,4 @@
-import { useTappedMessage } from "./list-collapse";
+import { useMessageGestures } from "./message-gestures";
 import { AgentBadge } from "../agents/agent-badge";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
@@ -400,7 +400,7 @@ export function MessageRow({
   open?: (id: string) => void;
   m: Message;
   reply: (id: string) => void;
-  onReact: (emoji: string) => void;
+  onReact: (emoji: string) => void | boolean | Promise<boolean>;
   onEdit: (body: string, version?: number) => Promise<void>;
   onDelete: () => Promise<void>;
   onRemoveFile?: (fileId: string) => Promise<void>;
@@ -414,6 +414,16 @@ export function MessageRow({
   const [editVersion, setEditVersion] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
+  const [menu, setMenu] = useState<"actions" | "gesture" | null>(null);
+  const [fullPicker, setFullPicker] = useState(false);
+  const eligible = !m.deleted && !m.pending && edit === null && !busy;
+  const highlighted = eligible && (menu === "gesture" || fullPicker);
+  const gestures = useMessageGestures({
+    enabled: eligible && menu === null && !fullPicker,
+    scope: c.id + "/" + (root ?? "") + "/" + m.id,
+    onReact: () => setMenu("gesture"),
+    onReply: () => reply(m.id),
+  });
   const source =
     m.quotePreview?.source ??
     c.messages.find((item) => item.id === m.replyToMessageId);
@@ -429,8 +439,40 @@ export function MessageRow({
       setBusy(false);
     }
   }
+  function editMessage() {
+    set(m.body);
+    setEditVersion(m.version);
+    setFailed("");
+  }
+  function deleteMessage() {
+    if (confirm("Delete this message?"))
+      void update(
+        onDelete,
+        "Could not delete this message. Refresh and try again.",
+      );
+  }
+  const threadAction =
+    open && !root && !m.root && !replyCount ? () => open(m.id) : undefined;
+  const actions = [{ label: "Reply", run: () => reply(m.id) }];
+  if (threadAction) actions.push({ label: "Start thread", run: threadAction });
+  if (mine)
+    actions.push(
+      { label: "Edit", run: editMessage },
+      { label: "Delete", run: deleteMessage },
+    );
   return (
-    <article data-message={m.id} className={mine ? "mine" : ""}>
+    <article
+      data-message={m.id}
+      data-gestures={eligible || undefined}
+      data-reaction-target={highlighted || undefined}
+      className={mine ? "mine" : ""}
+      {...gestures}
+    >
+      {eligible && (
+        <span className="chat-swipe-reply" aria-hidden="true">
+          ↩
+        </span>
+      )}
       <Face person={person} />
       <div className="chat-copy">
         <div className="chat-meta">
@@ -540,49 +582,50 @@ export function MessageRow({
           </button>
         )}
       </div>
-      {!m.deleted && !m.pending && edit === null && !busy && (
-        <div className="chat-actions">
-          <ReactToMessage
-            current={m.reactions?.[data.viewer]}
-            onReact={onReact}
-          />
-          <button type="button" onClick={() => reply(m.id)}>
-            ↩ Reply
-          </button>
-          {open && !root && !m.root && !replyCount && (
-            <button
-              type="button"
-              data-thread-trigger={m.id}
-              onClick={() => open(m.id)}
-            >
-              Start thread
+      {eligible && (
+        <>
+          <div className="chat-actions">
+            <ReactToMessage
+              current={m.reactions?.[data.viewer]}
+              onReact={onReact}
+            />
+            <button type="button" onClick={() => reply(m.id)}>
+              ↩ Reply
             </button>
-          )}
-          {mine && (
-            <>
+            {threadAction && (
               <button
-                onClick={() => {
-                  set(m.body);
-                  setEditVersion(m.version);
-                  setFailed("");
-                }}
+                type="button"
+                data-thread-trigger={m.id}
+                onClick={threadAction}
               >
-                Edit
+                Start thread
               </button>
-              <button
-                onClick={() => {
-                  if (confirm("Delete this message?"))
-                    void update(
-                      onDelete,
-                      "Could not delete this message. Refresh and try again.",
-                    );
-                }}
-              >
-                Delete
-              </button>
-            </>
-          )}
-        </div>
+            )}
+            {mine && (
+              <>
+                <button type="button" onClick={editMessage}>
+                  Edit
+                </button>
+                <button type="button" onClick={deleteMessage}>
+                  Delete
+                </button>
+              </>
+            )}
+          </div>
+          <div className="chat-touch-menu">
+            <ReactToMessage
+              current={m.reactions?.[data.viewer]}
+              onReact={onReact}
+              touch={{
+                viewer: data.viewer,
+                mode: menu,
+                setMode: setMenu,
+                actions,
+                onFullChange: setFullPicker,
+              }}
+            />
+          </div>
+        </>
       )}
     </article>
   );
@@ -591,7 +634,6 @@ export function Conversation(props: Props) {
   const { preview, c, root, target } = props;
   const id = c.id + "/" + (root ?? "");
   const list = useRef<HTMLDivElement>(null);
-  const onHistoryClick = useTappedMessage(list);
   const field = useRef<HTMLTextAreaElement>(null);
   const [quoteId, setQuoteId] = useState(preview.quotes.get(id));
   const quote = c.messages.find((m) => m.id === quoteId);
@@ -640,7 +682,6 @@ export function Conversation(props: Props) {
       <Paper tilt={false} stock="graph" className="chat-paper">
         <div
           className="chat-history"
-          onClick={onHistoryClick}
           ref={list}
           tabIndex={0}
           role="region"
@@ -668,6 +709,7 @@ export function Conversation(props: Props) {
                 reply={reply}
                 onReact={(emoji) => {
                   preview.commit(c.id, { type: "react", id: m.id, emoji });
+                  return true;
                 }}
                 onEdit={async (body) => {
                   preview.commit(c.id, { type: "edit", id: m.id, body });

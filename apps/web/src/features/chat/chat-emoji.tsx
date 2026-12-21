@@ -103,30 +103,118 @@ const quickEmojis = [
 export function ReactToMessage({
   current,
   onReact,
+  touch,
 }: {
   current?: string;
-  onReact: (emoji: string) => void;
+  onReact: (emoji: string) => void | boolean | Promise<boolean>;
+  touch?: {
+    viewer: string;
+    mode: "actions" | "gesture" | null;
+    setMode: (mode: "actions" | "gesture" | null) => void;
+    actions: { label: string; run: () => void }[];
+    onFullChange: (open: boolean) => void;
+  };
 }) {
   const [full, setFull] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const expand = useRef(false);
+  const action = useRef<(() => void) | null>(null);
+  const [recent, setRecent] = useState<string[]>([]);
+  const recentKey = touch
+    ? "probu:chat-recent-reactions:v1:" + touch.viewer
+    : null;
+  function readRecent() {
+    if (!recentKey) return [];
+    try {
+      const value: unknown = JSON.parse(
+        localStorage.getItem(recentKey) ?? "[]",
+      );
+      return Array.isArray(value)
+        ? value
+            .filter(
+              (item): item is string =>
+                typeof item === "string" && item.length <= 32,
+            )
+            .slice(0, 5)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+  function openChanged(open: boolean) {
+    if (!touch) return;
+    if (open) setRecent(readRecent());
+    touch.setMode(open ? "actions" : null);
+  }
+  function pick(emoji: string) {
+    const result = onReact(emoji);
+    if (!recentKey || emoji === current) return;
+    void Promise.resolve(result).then((saved) => {
+      if (!saved) return;
+      const next = [
+        emoji,
+        ...readRecent().filter((item) => item !== emoji),
+      ].slice(0, 5);
+      try {
+        localStorage.setItem(recentKey, JSON.stringify(next));
+      } catch {
+        /* Use standard reactions when browser storage is unavailable. */
+      }
+    });
+  }
+  function fullChanged(open: boolean) {
+    setFull(open);
+    touch?.onFullChange(open);
+  }
+  const reactions: [string, string][] = quickEmojis.map(([emoji, name]) => [
+    emoji,
+    name,
+  ]);
+  if (touch) {
+    const stored = touch.mode === "gesture" ? readRecent() : recent;
+    const names = new Map<string, string>(quickEmojis);
+    reactions.splice(
+      0,
+      reactions.length,
+      ...[...new Set([...stored, ...names.keys()])].map(
+        (emoji): [string, string] => [emoji, names.get(emoji) ?? emoji],
+      ),
+    );
+  }
   return (
     <>
-      <DropdownMenu modal={false}>
+      <DropdownMenu
+        modal={false}
+        open={touch ? Boolean(touch.mode) : undefined}
+        onOpenChange={touch ? openChanged : undefined}
+      >
         <DropdownMenuTrigger asChild>
           <button
             ref={button}
             type="button"
-            className="chat-icon-action"
-            aria-label="React to message"
-            title="React to message"
+            className={
+              touch
+                ? "chat-icon-action chat-touch-menu-trigger"
+                : "chat-icon-action"
+            }
+            aria-label={touch ? "More message actions" : "React to message"}
+            title={touch ? "More message actions" : "React to message"}
           >
-            <Icon name="smile" size={18} />
+            <Icon name={touch ? "ellipsis" : "smile"} size={18} />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          className="chat-quick-reactions"
-          aria-label="Quick reactions"
+          className={
+            touch
+              ? "chat-quick-reactions chat-touch-reactions" +
+                (touch.mode === "actions" ? " chat-touch-actions" : "")
+              : "chat-quick-reactions"
+          }
+          aria-label={
+            touch?.mode === "actions"
+              ? "Message actions and reactions"
+              : "Quick reactions"
+          }
           align="center"
           side="top"
           tilt={false}
@@ -147,20 +235,32 @@ export function ReactToMessage({
             items[(next + items.length) % items.length]?.focus();
           }}
           onCloseAutoFocus={(e) => {
-            if (!expand.current) return;
-            e.preventDefault();
-            expand.current = false;
-            setFull(true);
+            const run = action.current;
+            action.current = null;
+            if (run) {
+              e.preventDefault();
+              run();
+              return;
+            }
+            if (expand.current) {
+              e.preventDefault();
+              expand.current = false;
+              fullChanged(true);
+              return;
+            }
+            if (touch && !button.current?.isConnected) {
+              e.preventDefault();
+            }
           }}
         >
-          {quickEmojis.map(([emoji, name]) => (
+          {reactions.map(([emoji, name]) => (
             <DropdownMenuItem
               key={emoji}
               aria-label={
                 current === emoji ? "Remove " + name + " reaction" : name
               }
               data-current={current === emoji}
-              onSelect={() => onReact(emoji)}
+              onSelect={() => pick(emoji)}
             >
               {emoji}
             </DropdownMenuItem>
@@ -173,12 +273,26 @@ export function ReactToMessage({
           >
             <Icon name="plus" size={17} />
           </DropdownMenuItem>
+          {touch?.mode === "actions" && (
+            <div className="chat-touch-action-items">
+              {touch.actions.map(({ label, run }) => (
+                <DropdownMenuItem
+                  key={label}
+                  onSelect={() => {
+                    action.current = run;
+                  }}
+                >
+                  {label}
+                </DropdownMenuItem>
+              ))}
+            </div>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <EmojiPickerDialog
         open={full}
-        setOpen={setFull}
-        onPick={onReact}
+        setOpen={fullChanged}
+        onPick={pick}
         restore={() => button.current?.focus({ preventScroll: true })}
       />
     </>
