@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 
 const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
 const humanApi =
-  /^\/api\/(?:auth|account|auth-capabilities|me|projects|project-invitations)(?:\/|$)/;
+  /^\/api\/(?:auth|account|auth-capabilities|me|projects|project-invitations|notifications)(?:\/|$)/;
 
 export function splitOrigin(
   webOrigin: string,

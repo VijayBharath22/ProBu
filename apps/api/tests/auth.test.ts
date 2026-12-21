@@ -182,6 +182,26 @@ describe.skipIf(!configured)("web authentication against PostgreSQL", () => {
     expect(setCookies(signedIn)[0]).toMatch(/; Secure(?:;|$)/i);
     expect(setCookies(signedIn)[0]).not.toMatch(/; Domain=/i);
     await split
+      .get("/api/notifications/settings")
+      .set({ Host: host, Origin: webOrigin, Cookie: saved })
+      .expect(200)
+      .expect("Access-Control-Allow-Origin", webOrigin)
+      .expect("Access-Control-Allow-Credentials", "true");
+    for (const origin of [webOrigin, "https://unauthorized.probu.test"]) {
+      const preflight = await split
+        .options("/api/notifications/settings")
+        .set({
+          Host: host,
+          Origin: origin,
+          "Access-Control-Request-Method": "PUT",
+          "Access-Control-Request-Headers": "content-type",
+        })
+        .expect(origin === webOrigin ? 204 : 403);
+      expect(preflight.headers["access-control-allow-origin"]).toBe(
+        origin === webOrigin ? webOrigin : undefined,
+      );
+    }
+    await split
       .get("/api/auth/get-session")
       .set("Host", host)
       .set("Origin", webOrigin)
