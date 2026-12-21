@@ -367,24 +367,32 @@ authoritative nameserver changes.
 2. [ ] Finish Resend and confirm delivery. The adapter uses Resend's HTTPS
    endpoint and a sending key. The Stage 2 candidate passed 85 API tests
    and 6 web tests, lint, typecheck and a split production build. The Resend
-   key reports restricted access on `GET /domains`. Obtain the exact
-   domain-specific DKIM, SPF and return-path MX records and request approval
-   of the additive Name.com changes. After verification, test real signup
-   and password reset mail to the approved inbox. Keep link tracking
-   disabled for the auth sender.
+   key reports restricted access on `GET /domains`. The user approved the
+   additive Name.com changes. Published the DKIM TXT, the `rsend` and
+   `send` CNAMEs and the monitoring DMARC TXT at TTL 300. All four records
+   resolved on Name.com's authoritative servers and independent recursive
+   resolvers. Rollback record IDs are `296838711`, `296838712`, `296838714`
+   and `296838715`. Resend still returned HTTP 403 for an unverified sender
+   domain. After dashboard verification, test real signup and password reset
+   mail to the approved inbox. Keep link tracking disabled for the auth sender.
 3. [ ] Verify private media and Vault on the hosted API. The supplied R2
    credentials passed the adapter's bucket and list checks. Synthetic
    original and preview objects survived a fresh adapter, rejected anonymous
    reads and duplicate writes, and were deleted and checked for absence.
-   Generate a fresh production Vault key after rechecking key state, keep a
-   separately protected recovery copy, and provision Render with the same
-   key across deploys. Verify wrong and missing keys fail closed. Remove the
+   Rechecked the hosted Vault state and prepared an independent production key
+   outside Git. Decrypted the protected recovery copy and verified matching
+   key identity. The encrypted pre-release Render environment snapshot and
+   Neon backup also decrypted successfully, and `pg_restore --list` read the
+   archive catalog. A hosted restore drill is still pending. Provision Render
+   with the same key across deploys. Verify wrong and missing keys fail closed. Remove the
    demo flag when the configured services are ready. Test authorized and
    denied operations through the application, including an API restart and
    a redeploy. Pause the release on missing bytes, mismatched key or mail
    delivery failure. Preserve the previous Render deploy and configuration.
 4. [ ] Build the same frontend through GitHub integration on Cloudflare Pages
    Free. Use the root workspace build in [setup](../docs/setup.md#cloudflare-pages).
+   The token can list Pages projects. Project creation returned Git
+   installation error `8000011`, so GitHub authorization is pending.
    Test the temporary HTTPS URL for the shell, SPA routes, assets, response
    headers and provider branding. Production cookies and CORS are scoped to
    `probu.dev`. Test signed-in behavior at that canonical origin.
@@ -395,7 +403,9 @@ authoritative nameserver changes.
    apex MX/TXT/CAA or DMARC record. The existing nameservers are
    `ns1fkl.name.com`, `ns2dhj.name.com`, `ns3flt.name.com` and
    `ns4dfh.name.com`. Refresh the inventory after email verification.
-   Copy the API record as DNS-only and preserve Resend
+   Zone creation requires permission the token does not have. Add the zone
+   on the Cloudflare Free plan in the dashboard and leave its delegation
+   pending. Copy the API record as DNS-only and preserve Resend
    records. Record Cloudflare's assigned nameservers and Pages target from
    the actual account. Keep the Name.com zone and the Netlify deploy ready
    for rollback. Switch delegation with existing frontend records intact,
