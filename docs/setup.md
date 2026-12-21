@@ -35,6 +35,28 @@ shell or copy [`apps/api/.env.example`](../apps/api/.env.example) to `apps/api/.
 edit it. Shell values take precedence. Both development servers listen on
 loopback. Local env files are ignored by Git.
 
+## Hosted Stage 1 demo
+
+[probu.dev](https://probu.dev) serves the ProBu web app on Netlify. It uses
+Render at [api.probu.dev](https://api.probu.dev) and the hosted Neon database.
+Google and GitHub sign-in are available. The demo disables email/password,
+private uploads and Vault. The sign-in page can render while the API wakes.
+
+Run these read-only public checks to confirm the frontend, API and demo profile:
+
+```sh
+curl -fsS -o /dev/null https://probu.dev/sign-in
+curl -fsS https://api.probu.dev/health
+curl -fsS https://api.probu.dev/ready
+curl -fsS https://api.probu.dev/api/auth-capabilities
+```
+
+Expect the frontend to return HTTP 200, the health and readiness endpoints to
+return `{"status":"ok"}` and `{"status":"ready"}`, and the capability response
+to report `publicDemo`, `google` and `github` as true and `email` as false.
+See the [Plan 24 checkpoint](../prompts/24-split-deployment-and-authentication-reliability.md#stage-1-close-out-and-handoff)
+for the live deploy IDs, provider configuration and remaining verification.
+
 ## Database setup
 
 1. Use the existing **ProBu-dev** project in Neon’s **AWS Singapore** region.
@@ -109,7 +131,8 @@ Keep provider secrets in `apps/api/.env` or the server secret store.
 | Google   | In Google Cloud, configure the consent screen and test users. Create a Web application OAuth client and register `http://127.0.0.1:5173/api/auth/callback/google` as an authorized redirect URI.         | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 | GitHub   | In GitHub → Settings → Developer settings → OAuth Apps, create an OAuth App. Set its homepage to `http://127.0.0.1:5173` and authorization callback to `http://127.0.0.1:5173/api/auth/callback/github`. | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
 
-For deployment, use the public HTTPS origin with the same callback paths.
+For the hosted demo, use `https://api.probu.dev/api/auth/callback/google`
+and `https://api.probu.dev/api/auth/callback/github` in the provider consoles.
 Use a separate GitHub OAuth App for the deployment. A provider becomes available
 after both credentials are configured and the API is restarted. Initial OAuth
 sign-in requires a verified provider email.

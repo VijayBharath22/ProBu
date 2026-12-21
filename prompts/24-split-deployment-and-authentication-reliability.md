@@ -2,6 +2,8 @@
 
 Status: approved
 
+**Stage 1: done and manually accepted on 2026-12-21. Stage 2: deferred.** See the [Stage 1 close-out and handoff](#stage-1-close-out-and-handoff).
+
 **Request:** “Prepare Plan 23 — Split Frontend and Backend Deployment, Custom Domain Integration and Authentication Reliability.” The existing [Plan 23](23-live-chat-threads.md) is complete and already indexed. This deployment plan uses the next available number, 24.
 
 <details>
@@ -256,6 +258,8 @@ Existing GitHub, Name.com, Netlify, Render and Neon accounts. Proposed additions
 
 ## Implementation steps
 
+This checklist covers the full deployment. The [Stage 1 close-out](#stage-1-close-out-and-handoff) records the accepted demo scope and its verification.
+
 - [ ] 1. After plan approval, start from the pushed application baseline `928f827` on `review/plan-24`. Reconcile any later target-branch changes with that baseline before freezing a candidate. Hold a merge that can deploy until the regression and production safety gates pass. Confirm and record the existing provider identities, last deployed SHA, auto-deploy triggers, service plan and logs, and the authoritative data target. Close or qualify the password incident with the diagnostic matrix above.
 - [x] 2. Add the split web settings and API startup profile in Vite, web client configuration, API env/startup and Express boundaries. Add root `netlify.toml`. Build both workspace slices from the frozen lockfile. Verify normal local startup and the split config with two distinct same-site HTTPS origins using isolated accounts and PostgreSQL.
 - [ ] 3. Adapt auth origins, CORS and redirects; implement the authorized production email transport and the existing sign-in shell’s connection states in the auth route/client modules. Exercise success and failure cases with capture-only email locally, then test the provider after cutover authorization. Run auth and project suites.
@@ -293,9 +297,9 @@ Record before/after deploy IDs, build settings, OAuth callbacks, DNS record IDs,
 
 ## Result (close-out)
 
-Planning and repository review only. The pre-existing local refinements and design evidence were committed and pushed to the GitHub review branch before re-auditing. Lint, typecheck, production build, browser UI smoke checks, and documentation checks ran. The first audit’s Neon metadata and public DNS/TLS findings are unchanged by the checkpoint. Hosted login, OAuth, real-domain collaboration and production persistence remain pending. No deployment implementation, provider changes, live DNS updates or migrations were performed.
+Initial planning and repository review only. The pre-existing local refinements and design evidence were committed and pushed to the GitHub review branch before re-auditing. Lint, typecheck, production build, browser UI smoke checks, and documentation checks ran. The first audit’s Neon metadata and public DNS/TLS findings are unchanged by the checkpoint. Hosted login, OAuth, real-domain collaboration and production persistence remain pending. No deployment implementation, provider changes, live DNS updates or migrations were performed.
 
-### Implementation checkpoint · paused at user request
+### Historical implementation checkpoint before Stage 1
 
 - Continued from `review/plan-24` at `86ea4fb`. The approved frontend baseline remains in the branch history. The split deployment edits are saved in the local working tree and have not been committed or pushed.
 - Added split frontend/API URL and origin plumbing in the web and API, credentialed browser requests, readiness and sign-in form gating, Netlify build configuration, a Brevo transport, a private R2 adapter, and startup checks for migration history and the Vault key. The end to end split deployment is unverified.
@@ -308,14 +312,36 @@ Planning and repository review only. The pre-existing local refinements and desi
 - Enabled `PROBU_DEPLOYMENT_MODE=split` with `PROBU_PUBLIC_DEMO=1`. Verified the real split API started on an isolated database without an email transport, R2 credentials or a Vault key. Both OAuth providers and collaboration remained enabled.
 - Lint, typecheck and the production build with the Netlify API origin passed. Outstanding suites passed on disposable PostgreSQL or local web fixtures: Collab (8), Canvas (2 API and 6 web), Vault (7) and Agents/MCP (16). The Vault rerun used a disposable private key file. The previous 46 test passes were retained.
 - A Chromium smoke test used a production web artifact, the split Node entry point, separate local HTTPS origins and a disposable database. Sign-in rendered at 1440 and 390 px before simulated readiness, handled provider HTML and stopped polling after readiness. Checked exact CORS and denied-origin preflight, disabled password auth and Vault, unauthenticated MCP denial and both generated OAuth callback URLs. An isolated host-only secure session persisted through protected project navigation and document refresh. Credentialed Socket.IO polling and both secure WebSocket upgrades succeeded.
-- Public custom domains, live OAuth providers and the production data mapping remain unverified. Read access through provider APIs is pending the owner's locally configured credentials. Stage 2 provider and persistence gates stay open.
+- The hosted release below records the subsequent domain, OAuth and database checks.
 
 ### Stage 1 hosted release
 
 - Git candidate `8169dd140f491447fd45a10b789ff88a001c930b`. Render service `probu-vijay` deploy `dep-dck9jk59el5s73bvle10` is live on that commit, with automatic deploy paused for the controlled cutover and restored after the verified commit was fast-forwarded to GitHub `main`. Netlify published the same commit’s locally built static bundle as deploy `6b2899eea46b3982eb824bf1`. The ZIP API published the bundle directly even though preview was requested. It replaced deploy `6b260ef8fbb832c7f5e7d23e`. Verified the Netlify provider URL and SPA deep links.
-- Confirmed Render's actual Neon target through read-only migration metadata. It matched `0000` through `0007`. Verified encrypted backup creation and full archive readability locally at `~/.local/state/probu/backups/stage1-pre-migrations-zf4l5n/render-neon.dump.gpg`. The operator keeps the encryption credential separately. After user authorization, applied only `0008` and `0009`, and confirmed exact hashes and expected relations on both direct and pooled connections.
+- Confirmed Render's actual Neon target through read-only migration metadata. It matched `0000` through `0007`. Verified creation and full archive readability of an encrypted operator backup kept outside Git. The operator keeps the encryption credential separately. After user authorization, applied only `0008` and `0009`, and confirmed exact hashes and expected relations on both direct and pooled connections.
 - Name.com records now point the apex and www to Netlify and the API subdomain to Render. Render verified the API domain and serves HTTPS. Live smoke checks passed for liveness/readiness, credentialed CORS and untrusted-origin rejection, anonymous protected API and MCP rejection, exact OAuth callback URLs and host-only secure OAuth state cookies. The user confirmed saving both callbacks in the OAuth consoles. Signed-in hosted collaboration was not exercised by automation.
 - Netlify issued a valid certificate for `probu.dev` and `www.probu.dev`. Both force HTTPS, and `www` redirects to the canonical apex with the path and query preserved. Chromium verified the hosted sign-in page at 1440 px and 390 px, available Google and GitHub controls, and safe redirect from a protected SPA deep link. Live checks also verified allowed-origin Socket.IO polling and rejection of untrusted Socket.IO and Hocuspocus upgrades. The user confirmed that Google and GitHub sign-ins worked. The hosted MCP endpoint was verified with an anonymous rejection, and authenticated MCP and collaboration passed against isolated PostgreSQL in local verification. No production MCP credential or synthetic project was created. Stage 2 is deferred at the user’s request. Demo mode keeps email/password, private files and Vault disabled. Read-only inventory found no existing Vault key state, Vault ciphertext or attachment object references on hosted Neon. No paid plan, storage subscription or email provider was enabled.
+
+### Stage 1 close-out and handoff
+
+The user confirmed manual testing and accepted the hosted OAuth demo on 2026-12-21. The deployed application SHA is `8169dd140f491447fd45a10b789ff88a001c930b`. The GitHub main close-out adds documentation to that application baseline.
+
+| Provider | Stage 1 configuration |
+| --- | --- |
+| Netlify | `probu-vijay` serves [probu.dev](https://probu.dev). Production deploy `6b2899eea46b3982eb824bf1` is ready with HTTPS enforced. The release record ties the uploaded static bundle to the application SHA. The manual ZIP deploy has no provider Git commit metadata. The checked-in [build profile](../netlify.toml) uses Node `26.13.1`, `PROBU_BUILD_PROFILE=split`, `VITE_API_ORIGIN=https://api.probu.dev`, the root pinned pnpm `12.29.0`, and `apps/web/dist` with an SPA fallback. |
+| Render | Free native Node service `probu-vijay`, one instance in Singapore, tracks GitHub `main` with auto-deploy on commit. Live deploy `dep-dck9jk59el5s73bvle10` reports the application SHA. The build runs from the repo root with `npm exec --yes --package=pnpm@12.29.0 -- sh -c 'pnpm install --frozen-lockfile --prod=false && pnpm --filter @probu/api... build'`. Start runs `cd apps/api && exec node dist/index.js`. Render probes `/ready`. |
+| Render runtime and Better Auth | `NODE_VERSION=26.13.1`, `NODE_ENV=production`, `PROBU_DEPLOYMENT_MODE=split`, `PROBU_PUBLIC_DEMO=1`, `PROBU_WEB_ORIGIN=https://probu.dev`, `BETTER_AUTH_URL=https://api.probu.dev`, `COLLAB_ENABLED=true`. The API uses Render's injected port. Render holds the database and auth credentials. OAuth callbacks are `https://api.probu.dev/api/auth/callback/google` and `https://api.probu.dev/api/auth/callback/github`. |
+| Name.com | TTL 300 seconds for all three records. Apex `A 75.2.60.5`, `www CNAME probu-vijay.netlify.app`, `api CNAME probu-vijay.onrender.com`. Netlify redirects `www` to the apex, preserving the path and query. Render serves the canonical API origin and rejects application routes on the provider hostname. |
+| Neon | Render uses its existing pooled hosted target. The direct connection is for authorized operator tasks. Both connections verified the migration ledger through `0009` at cutover. The operator holds the encrypted pre-migration backup and separate recovery credential outside the repository. |
+
+**Verification.** The earlier local and hosted rollout results are recorded above. At close-out, read-only Render, Netlify and Name.com checks confirmed the recorded deployment IDs and routing. Public HTTPS checks passed for the sign-in shell and SPA fallback, the `www` redirect, API liveness and readiness, demo capabilities, credentialed CORS for the frontend, rejection of an unrelated preflight, anonymous protected API and MCP denial, and canonical API host enforcement. The user separately confirmed that Google and GitHub sign-in worked and accepted Stage 1 after manual testing.
+
+**Outstanding limits.** The hosted demo supports Google and GitHub sign-in. Email/password and recovery mail, private uploads and previews, and Vault are disabled. Hosted authenticated MCP with a real client, automated signed-in collaboration and restart checks, and the natural cold-start timing matrix remain open. The backup was checked for readability. A hosted recovery drill covering DB, private objects and the Vault key remains pending. The historical email incident remains qualified by the demo configuration, with older incident logs unverified.
+
+**Next Codex session.**
+
+1. Fetch GitHub `main`, confirm the working tree and compare the live Render commit and Netlify production deploy against this checkpoint before replacing any artifact. Use the documented public smoke checks from [setup](../docs/setup.md#hosted-stage-1-demo).
+2. Wait for the user to request Stage 2. Review the open full-plan checklist, agree on email delivery, durable private storage, Vault key custody, costs and recovery criteria, and verify the data target before changing provider settings or schema. Keep `PROBU_PUBLIC_DEMO=1` on the live service until those gates pass and the user authorizes cutover.
+3. Start future Stage 2 work on an isolated branch with disposable or synthetic data. The accepted baseline already contains dormant mail, R2 and Vault startup support. Review it before extending it. Keep credentials, keys and backups in protected operator storage.
 
 ## What we learned
 

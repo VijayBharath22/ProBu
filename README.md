@@ -32,7 +32,7 @@ Tasks, chat, collaborative documents, architecture canvas and an encrypted secre
 | MCP server for coding agents (Streamable HTTP)            | Done. Additional client and hosted checks pending. |
 | Hybrid RAG: pgvector + full-text + Reciprocal Rank Fusion | Planned                                             |
 | Portable `.probu` project archives                        | Planned                                             |
-| Hosted demo                                               | Planned (frontend on Netlify, backend host pending) |
+| Hosted demo                                               | Live · [probu.dev](https://probu.dev) (Google and GitHub sign-in) |
 
 The detailed, evidence-based tracker is the [roadmap](docs/product/roadmap.md).
 
