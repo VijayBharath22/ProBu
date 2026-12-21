@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import {
   chatDetails,
   chatHistory,
@@ -259,13 +260,8 @@ export const liveChatApi = {
     fileId: string,
     kind: "download" | "preview",
   ) {
-    return (
-      "/api" +
-      message(project, id, messageId) +
-      "/attachments/" +
-      encodeURIComponent(fileId) +
-      "/" +
-      kind
+    return apiUrl(
+      `/api${message(project, id, messageId)}/attachments/${encodeURIComponent(fileId)}/${kind}`,
     );
   },
 };

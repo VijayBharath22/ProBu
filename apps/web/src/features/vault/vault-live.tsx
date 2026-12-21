@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api";
 import { useContext, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -75,13 +76,13 @@ export default function LiveVault({
     [projectId, viewerId],
   );
   const transport = useMemo(() => {
-    const base = `/api/projects/${encodeURIComponent(projectId)}/vault`;
+    const base =
+      `/api/projects/${encodeURIComponent(projectId)}/vault` as const;
     return async (
       path: string,
       options: { body?: unknown; signal?: AbortSignal } = {},
     ) => {
-      const response = await fetch(base + path, {
-        credentials: "same-origin",
+      const response = await apiFetch(`${base}${path}`, {
         cache: "no-store",
         signal: options.signal,
         ...(options.body !== undefined

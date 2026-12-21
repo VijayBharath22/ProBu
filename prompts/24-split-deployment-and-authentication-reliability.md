@@ -1,6 +1,6 @@
 # 24 · Split Frontend and Backend Deployment, Custom Domain Integration and Authentication Reliability
 
-Status: review
+Status: approved
 
 **Request:** “Prepare Plan 23 — Split Frontend and Backend Deployment, Custom Domain Integration and Authentication Reliability.” The existing [Plan 23](23-live-chat-threads.md) is complete and already indexed. This deployment plan uses the next available number, 24.
 
@@ -158,7 +158,11 @@ Status: review
 
 Serve the existing ProBu Vite app, including the accepted Looseleaf design and current Chat threads, from Netlify at [probu.dev](https://probu.dev). Reuse the existing Render API at `https://api.probu.dev` with Neon PostgreSQL, Better Auth, Socket.IO, Hocuspocus and MCP. A new visitor can see and use the real sign-in interface as soon as the static app loads. Collaboration, private files and Vault remain available once the API is ready. This advances [Deployment and recovery](../docs/product/roadmap.md#deployment-and-recovery-can-move-earlier) and Phase E of the [product requirements](../docs/product/requirements.md).
 
-Plan approval authorizes implementation and local verification within the agreed scope. A second approval follows review of the actual local release candidate. Live provider changes, DNS, production migration execution, and deployment wait for that second approval and any separately required data, permission or spending decision. There is no landing page, simulated production data, AI provider requirement, ongoing wake traffic, or redesign.
+The user approved implementation, merging into main, publishing and deploying the verified release. They reviewed the app running through local development and waived another manual local review. Complete automated and operator verification before cutover. Human authentication, production data changes, provider approval and spending decisions remain separate gates where required. There is no landing page, simulated production data, AI provider requirement, ongoing wake traffic, or redesign.
+
+### Staged release authorization
+
+The user authorized a public Stage 1 on Netlify and the existing Render service, with the current demo protections if email, durable private storage or the Vault key is unavailable. Set `PROBU_DEPLOYMENT_MODE=split` and `PROBU_PUBLIC_DEMO=1` for that release. The API requires both OAuth providers, collaboration and a compatible database. It does not serve a web bundle. Email/password, attachments and Vault remain disabled. Stage 2 removes the demo flag only after Brevo delivery, R2 persistence and the Vault key are verified. Neither stage authorizes paid services or production data changes without separate approval. The user requested provider APIs or CLIs first and consolidated account authorization.
 
 ## Context and decisions
 
@@ -252,12 +256,12 @@ Existing GitHub, Name.com, Netlify, Render and Neon accounts. Proposed additions
 
 ## Implementation steps
 
-- [ ] 1. After plan approval, start from the pushed application baseline `928f827` on `review/plan-24`. Reconcile any later target-branch changes with that baseline before freezing a candidate. Do not merge to a branch that can deploy until the local review gate clears. Confirm and record the existing provider identities, last deployed SHA, auto-deploy triggers, service plan and logs, and the authoritative data target. Close or qualify the password incident with the diagnostic matrix above.
-- [ ] 2. Add the split web settings and API startup profile in Vite, web client configuration, API env/startup and Express boundaries. Add root `netlify.toml`. Build both workspace slices from the frozen lockfile. Verify normal local startup and the split config with two distinct same-site HTTPS origins using isolated accounts and PostgreSQL.
+- [ ] 1. After plan approval, start from the pushed application baseline `928f827` on `review/plan-24`. Reconcile any later target-branch changes with that baseline before freezing a candidate. Hold a merge that can deploy until the regression and production safety gates pass. Confirm and record the existing provider identities, last deployed SHA, auto-deploy triggers, service plan and logs, and the authoritative data target. Close or qualify the password incident with the diagnostic matrix above.
+- [x] 2. Add the split web settings and API startup profile in Vite, web client configuration, API env/startup and Express boundaries. Add root `netlify.toml`. Build both workspace slices from the frozen lockfile. Verify normal local startup and the split config with two distinct same-site HTTPS origins using isolated accounts and PostgreSQL.
 - [ ] 3. Adapt auth origins, CORS and redirects; implement the authorized production email transport and the existing sign-in shell’s connection states in the auth route/client modules. Exercise success and failure cases with capture-only email locally, then test the provider after cutover authorization. Run auth and project suites.
 - [ ] 4. Route realtime and file traffic through the backend, update MCP endpoint generation, implement the approved durable storage driver and protected Vault key injection, and validate data/restore and restart behavior. Keep authorization and collision/idempotency behavior in existing application services. Run Files, Tasks, Chat, Documents, Collab, Canvas, Vault and Agents tests.
-- [ ] 5. Freeze the reviewed release candidate. Start that exact commit on a checked local URL and give the user the URL, tested profile, SHA and review steps. Test the split HTTPS profile from the same SHA as well, using an isolated environment. Preserve the running review app until the user has reviewed it. **Wait for explicit local release approval before live changes or any push that would auto-deploy.** Material candidate changes require renewed review.
-- [ ] 6. After local approval, snapshot existing deployment, DNS and protected configuration. Verify the Render database target, storage/key and mail gates. Prepare the production environment, apply only specifically authorized required migrations, configure both OAuth consoles and provider domains, and publish the pinned SHA to the existing Render service and Netlify site. Apply the verified Name.com routing diff, wait for both providers’ certificates and hold resume/portfolio promotion until the matrix passes.
+- [ ] 5. Freeze the verified release candidate. Record the commit SHA, build profile and verification evidence. Check the split HTTPS profile from the same SHA using an isolated environment. The completed user review of the local app satisfies the manual visual checkpoint.
+- [ ] 6. After regression and production safety checks, snapshot existing deployment, DNS and protected configuration. Verify the Render database target, storage/key and mail gates. Prepare the production environment, apply only specifically authorized required migrations, configure both OAuth consoles and provider domains, and publish the pinned SHA to the existing Render service and Netlify site. Apply the verified Name.com routing diff, wait for both providers’ certificates and hold resume/portfolio promotion until the matrix passes.
 - [ ] 7. Run HTTPS and cold-start checks plus the full public application matrix. Capture redacted results, screenshots, deploy IDs, Git SHA, DNS/cert evidence, and restore/rollback outcomes. Update [setup](../docs/setup.md), the roadmap milestone, and the plan/index at close-out. Keep any unverified real-client or previously reported incident evidence explicitly marked.
 
 ## Acceptance and verification
@@ -290,6 +294,21 @@ Record before/after deploy IDs, build settings, OAuth callbacks, DNS record IDs,
 ## Result (close-out)
 
 Planning and repository review only. The pre-existing local refinements and design evidence were committed and pushed to the GitHub review branch before re-auditing. Lint, typecheck, production build, browser UI smoke checks, and documentation checks ran. The first audit’s Neon metadata and public DNS/TLS findings are unchanged by the checkpoint. Hosted login, OAuth, real-domain collaboration and production persistence remain pending. No deployment implementation, provider changes, live DNS updates or migrations were performed.
+
+### Implementation checkpoint · paused at user request
+
+- Continued from `review/plan-24` at `86ea4fb`. The approved frontend baseline remains in the branch history. The split deployment edits are saved in the local working tree and have not been committed or pushed.
+- Added split frontend/API URL and origin plumbing in the web and API, credentialed browser requests, readiness and sign-in form gating, Netlify build configuration, a Brevo transport, a private R2 adapter, and startup checks for migration history and the Vault key. The end to end split deployment is unverified.
+- Confirmed the existing [Render service](https://probu-vijay.onrender.com) is Render Free and deploys GitHub `main`. The live capability response reports `email: false`, `publicDemo: true`, and both OAuth providers enabled. The deployed app currently returns authentication unavailable for email routes under that configuration. Older incident logs and successful provider sign-ins remain unverified.
+- Auth (16), Projects (5), Tasks (2), Overview (1), Chat (3), Files (15), and Documents (4) test assertions passed on disposable PostgreSQL. The Collab suite stopped at its fixture guard because the runner used `probu_plan16_test` instead of `probu_collab_test`. Use a separately migrated DB with that name on a fresh disposable instance. Canvas, Vault, Agents/MCP, the final combined checks and the hosted matrix remain pending.
+- Stopped the development process started for the port 5173 review and the disposable Plan 24 PostgreSQL container. Verified ports 5173, 3000 and the disposable DB port were free. The pre-existing 5300 instance remains running. No live settings, DNS records or migrations were changed, and the work did not merge into `main` or deploy.
+
+### Stage 1 local verification
+
+- Enabled `PROBU_DEPLOYMENT_MODE=split` with `PROBU_PUBLIC_DEMO=1`. Verified the real split API started on an isolated database without an email transport, R2 credentials or a Vault key. Both OAuth providers and collaboration remained enabled.
+- Lint, typecheck and the production build with the Netlify API origin passed. Outstanding suites passed on disposable PostgreSQL or local web fixtures: Collab (8), Canvas (2 API and 6 web), Vault (7) and Agents/MCP (16). The Vault rerun used a disposable private key file. The previous 46 test passes were retained.
+- A Chromium smoke test used a production web artifact, the split Node entry point, separate local HTTPS origins and a disposable database. Sign-in rendered at 1440 and 390 px before simulated readiness, handled provider HTML and stopped polling after readiness. Checked exact CORS and denied-origin preflight, disabled password auth and Vault, unauthenticated MCP denial and both generated OAuth callback URLs. An isolated host-only secure session persisted through protected project navigation and document refresh. Credentialed Socket.IO polling and both secure WebSocket upgrades succeeded.
+- Public custom domains, live OAuth providers and the production data mapping remain unverified. Read access through provider APIs is pending the owner's locally configured credentials. Stage 2 provider and persistence gates stay open.
 
 ## What we learned
 

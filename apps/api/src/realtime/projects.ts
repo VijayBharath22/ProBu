@@ -1,4 +1,8 @@
-import type { Server as HttpServer } from "node:http";
+import type {
+  IncomingMessage,
+  Server as HttpServer,
+  ServerResponse,
+} from "node:http";
 import {
   projectSubscriptionSchema,
   chatSubscription,
@@ -60,6 +64,7 @@ type ProjectSocket = Socket<
 export function projectRealtime(
   db: Database,
   auth: ReturnType<typeof createHumanAuth>,
+  webOrigin?: string,
 ) {
   let io:
     Server<Events, Updates, Record<string, never>, Subscription> | undefined;
@@ -368,10 +373,39 @@ export function projectRealtime(
       path: "/api/realtime",
       maxHttpBufferSize: 1024,
       destroyUpgrade: !sharedUpgrade,
+      cors: webOrigin
+        ? {
+            origin: webOrigin,
+            credentials: true,
+            methods: ["GET", "POST"],
+          }
+        : undefined,
       allowRequest(request, callback) {
-        callback(null, matchesOrigin(origin, request.headers));
+        callback(
+          null,
+          webOrigin
+            ? request.headers.host === origin.host &&
+                request.headers.origin === webOrigin
+            : matchesOrigin(origin, request.headers),
+        );
       },
     });
+    if (webOrigin) {
+      io.engine.use(
+        (
+          request: IncomingMessage,
+          _response: ServerResponse,
+          next: (error?: Error) => void,
+        ) => {
+          if (
+            request.headers.host !== origin.host ||
+            request.headers.origin !== webOrigin
+          )
+            next(new Error("Invalid realtime origin."));
+          else next();
+        },
+      );
+    }
     io.use(async (socket, next) => {
       try {
         const current = await auth.api.getSession({

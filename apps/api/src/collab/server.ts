@@ -123,6 +123,7 @@ export function collaborationServer(
     maxConnections?: number;
   } = { debounce: 2000, maxDebounce: 10_000, revocationInterval: 15_000 },
   projection?: ReturnType<typeof documentProjection>,
+  webOrigin?: string,
 ) {
   const origin = new URL(String(auth.options.baseURL));
   const snapshotMax = timing.maxDocumentBytes ?? documentLimits.snapshotBytes;
@@ -829,8 +830,10 @@ export function collaborationServer(
       return;
     }
     if (
-      request.headers.origin !== origin.origin ||
-      !matchesOrigin(origin, request.headers)
+      request.headers.origin !== (webOrigin ?? origin.origin) ||
+      (webOrigin
+        ? request.headers.host !== origin.host
+        : !matchesOrigin(origin, request.headers))
     ) {
       socket.end(
         "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",

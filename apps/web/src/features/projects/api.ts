@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import {
   acceptInvitationSchema,
   invitationsSchema,
@@ -10,7 +11,11 @@ import {
 import axios, { isAxiosError } from "axios";
 
 export const sessionInvalid = "probu:session-invalid";
-export const projectClient = axios.create({ baseURL: "/api", timeout: 12_000 });
+export const projectClient = axios.create({
+  baseURL: apiUrl("/api"),
+  timeout: 12_000,
+  withCredentials: true,
+});
 projectClient.interceptors.response.use(undefined, (error: unknown) => {
   if (isAxiosError(error) && error.response?.status === 401)
     window.dispatchEvent(new Event(sessionInvalid));

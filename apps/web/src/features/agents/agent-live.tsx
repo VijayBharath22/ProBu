@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   agentListSchema,
@@ -68,7 +69,7 @@ export function LiveAgents({ projectId }: { projectId: string }) {
       agentListSchema.parse((await projectClient.get(path, { signal })).data),
     refetchInterval: 4000,
   });
-  const endpoint = new URL("/api/mcp", window.location.origin).href;
+  const endpoint = new URL(apiUrl("/api/mcp"), window.location.origin).href;
   const data: AgentRows = listing.isPending
     ? { state: "loading" }
     : listing.isError

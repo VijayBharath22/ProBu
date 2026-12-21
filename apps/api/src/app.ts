@@ -1,3 +1,4 @@
+import { splitOrigin } from "./http/split-origin.js";
 import { mcpEndpoint } from "./mcp/endpoint.js";
 import { agentService } from "./agents/service.js";
 import { vaultReauthReturn } from "./auth/service.js";
@@ -97,6 +98,7 @@ const mailRequests = new Set([
 export function createApp(options: {
   database?: ReturnType<typeof createDatabase>;
   auth?: Auth;
+  webOrigin?: string;
   mail?: AuthMail;
   capabilities?: Capabilities;
   isStopping?: () => boolean;
@@ -110,9 +112,13 @@ export function createApp(options: {
 }) {
   const { auth, database, capabilities = noCapabilities } = options;
   const authOrigin = auth ? String(auth.options.baseURL) : undefined;
+  const webOrigin = options.webOrigin ?? authOrigin;
   const app = express();
   app.disable("x-powered-by");
   if (options.trustedProxy) app.set("trust proxy", options.trustedProxy);
+
+  if (options.webOrigin && authOrigin)
+    app.use(splitOrigin(options.webOrigin, authOrigin));
 
   if (!options.remoteWebDirectory || capabilities.publicDemo) {
     app.get("/health", (_request, response) => {
@@ -219,6 +225,7 @@ export function createApp(options: {
         db: database.db,
         mail: options.mail,
         capabilities,
+        webOrigin,
       }),
     );
   }
@@ -240,7 +247,7 @@ export function createApp(options: {
         socialProviderSchema.safeParse(path.slice("/callback/".length));
       if (callback && callback.success) {
         const location = result.headers.get("location");
-        const target = location ? new URL(location, authOrigin) : undefined;
+        const target = location ? new URL(location, webOrigin) : undefined;
         const callbackError = target?.searchParams.getAll("error").at(-1);
         const responseError =
           result.status >= 400
@@ -256,19 +263,19 @@ export function createApp(options: {
           (responseError?.success ? responseError.data.code : undefined);
         if (callbackError !== undefined || result.status >= 400) {
           if (
-            target?.origin === authOrigin &&
+            target?.origin === webOrigin &&
             target?.pathname === vaultReauthReturn
           ) {
             const headers = new Headers(result.headers);
             headers.set(
               "location",
-              new URL(vaultReauthReturn + "?result=failed", authOrigin).href,
+              new URL(vaultReauthReturn + "?result=failed", webOrigin).href,
             );
             headers.delete("content-length");
             return new Response(null, { status: 302, headers });
           }
           const linkDestination =
-            target?.origin === authOrigin &&
+            target?.origin === webOrigin &&
             target?.pathname === accountSettingsPath &&
             target.searchParams.get("link") === "failed";
           // Native callbacks can fail before the stored return URL is recovered.
@@ -286,7 +293,7 @@ export function createApp(options: {
             settings
               ? `${accountSettingsPath}?link=failed`
               : "/sign-in?error=oauth",
-            authOrigin,
+            webOrigin,
           );
           const feedback = code && oauthCallbackFeedback.get(code);
           if (feedback) destination.searchParams.set("feedback", feedback);
@@ -381,8 +388,7 @@ export function createApp(options: {
       const origin = request.get("origin");
       if (
         request.method === "POST" &&
-        (((origin || path === "/link-social") &&
-          origin !== auth?.options.baseURL) ||
+        (((origin || path === "/link-social") && origin !== webOrigin) ||
           request.get("sec-fetch-site") === "cross-site")
       ) {
         response.status(403).json({ code: "AUTH_REQUEST_FAILED" });
@@ -447,7 +453,7 @@ export function createApp(options: {
       : undefined,
     files: options.files,
     revoke,
-    origin: authOrigin,
+    origin: webOrigin,
     async authenticate(request, response) {
       try {
         const current = await readHumanSession(request, response);
@@ -490,7 +496,7 @@ export function createApp(options: {
       async (request, response, next) => {
         if (
           !["GET", "HEAD"].includes(request.method) &&
-          (request.get("origin") !== authOrigin ||
+          (request.get("origin") !== webOrigin ||
             request.get("sec-fetch-site") === "cross-site")
         )
           throw new ProjectError(403, "PROJECT_REQUEST_FORBIDDEN");

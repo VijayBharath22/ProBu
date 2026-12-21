@@ -22,6 +22,7 @@ import type { AuthMail } from "./email.js";
 type Provider = { clientId: string; clientSecret: string };
 type AuthConfig = {
   origin: string;
+  webOrigin?: string;
   secret: string;
   google?: Provider;
   github?: Provider;
@@ -56,23 +57,25 @@ export function createHumanAuth(
   db: ReturnType<typeof createDatabase>["db"],
   config: AuthConfig,
 ) {
-  const { origin, mail } = config;
+  const { origin, mail, webOrigin = origin } = config;
   const oneDay = 86400;
   const verifyCallback = "/verify-email?checked=1";
   const resetCallback = "/set-new-password";
 
   function exactDestination(value: unknown, path: string) {
-    return value === path || value === origin + path;
+    return (
+      value === webOrigin + path || (webOrigin === origin && value === path)
+    );
   }
 
   return betterAuth({
     appName: "ProBu",
     baseURL: origin,
     secret: config.secret,
-    trustedOrigins: [origin],
+    trustedOrigins: webOrigin === origin ? [origin] : [origin, webOrigin],
     telemetry: { enabled: false },
     logger: { disabled: true },
-    onAPIError: { errorURL: origin + "/sign-in?error=oauth" },
+    onAPIError: { errorURL: webOrigin + "/sign-in?error=oauth" },
     database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
     session: {
       expiresIn: 30 * oneDay,
@@ -144,7 +147,7 @@ export function createHumanAuth(
       sendResetPassword:
         mail &&
         (async ({ user, token }) => {
-          const link = new URL(resetCallback, origin);
+          const link = new URL(resetCallback, webOrigin);
           link.hash = new URLSearchParams({ token }).toString();
           await mail({ to: user.email, purpose: "reset", url: link.href });
         }),
@@ -157,7 +160,7 @@ export function createHumanAuth(
         mail &&
         (async ({ user, url }) => {
           const link = new URL(url);
-          link.searchParams.set("callbackURL", origin + verifyCallback);
+          link.searchParams.set("callbackURL", webOrigin + verifyCallback);
           await mail({ to: user.email, purpose: "verify", url: link.href });
         }),
     },

@@ -1,3 +1,4 @@
+import { apiFetch, frontendCallback } from "@/lib/api";
 import { useEffect, useRef, useState } from "react";
 import { signInMethodsSchema } from "@probu/contracts";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,7 @@ export function VaultExportDialog({
   useEffect(() => {
     if (!needsSignIn || fixture) return;
     const controller = new AbortController();
-    void fetch("/api/account/methods", {
+    void apiFetch("/api/account/methods", {
       cache: "no-store",
       signal: controller.signal,
     })
@@ -113,8 +114,10 @@ export function VaultExportDialog({
     try {
       const { data, error } = await authClient.signIn.social({
         provider,
-        callbackURL: "/vault-reauthenticated",
-        errorCallbackURL: "/vault-reauthenticated?result=failed",
+        callbackURL: frontendCallback("/vault-reauthenticated"),
+        errorCallbackURL: frontendCallback(
+          "/vault-reauthenticated?result=failed",
+        ),
         disableRedirect: true,
       });
       if (error || !data?.url) throw new Error();

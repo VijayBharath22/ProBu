@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { AgentBadge } from "../agents/agent-badge";
 import {
   useEffect,
@@ -162,7 +163,7 @@ function MountedCanvas({
     return connectCanvas(
       data.scene,
       data.canvas.title,
-      "/api" + endpoint + "/files",
+      apiUrl(`/api${endpoint}/files`),
       async (write) =>
         (
           await projectClient.post<{ revision: number }>(

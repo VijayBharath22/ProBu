@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiFetch, frontendCallback } from "@/lib/api";
+import { useApiReadiness } from "./readiness";
 import {
   Link,
   Navigate,
@@ -17,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { sessionInvalid } from "../projects/api";
+import { ProjectEntry } from "../projects/entry";
 import { projectRoutes } from "../projects/routes";
 import { SessionContext, useHumanSession } from "./session-context";
 import { AuthPage } from "./auth-page";
@@ -56,23 +59,52 @@ function SessionProjects({ children }: { children: React.ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function SessionBoundary() {
+type ObservedSession = ReturnType<typeof authClient.useSession>;
+
+function SessionObserver({
+  update,
+}: {
+  update: (session: ObservedSession) => void;
+}) {
   const session = authClient.useSession();
-  const { pathname } = useLocation();
+  useEffect(() => update(session), [session, update]);
+  return null;
+}
+
+const returnKey = "probu:protected-return";
+function protectedDestination(path: unknown) {
+  return typeof path === "string" &&
+    /^\/(?:projects\/|account\/settings(?:$|[?#])|onboarding\/manage(?:$|[?#]))/.test(
+      path,
+    ) &&
+    !path.includes("\\")
+    ? path
+    : null;
+}
+
+function SessionBoundary() {
+  const api = useApiReadiness();
+  const [session, setSession] = useState<ObservedSession>();
+  const location = useLocation();
+  const { pathname } = location;
   const [invalid, setInvalid] = useState(false);
+  const [confirmed, setConfirmed] = useState<{
+    profile: ReturnType<typeof humanSessionProfileSchema.parse> | null;
+  }>();
+  const refetch = session?.refetch;
+  const refresh = useCallback(async () => {
+    await refetch?.();
+  }, [refetch]);
   useEffect(() => {
     const invalidate = () => {
+      setConfirmed(undefined);
       setInvalid(true);
-      void session.refetch().finally(() => setInvalid(false));
+      void refresh().finally(() => setInvalid(false));
     };
     window.addEventListener(sessionInvalid, invalidate);
     return () => window.removeEventListener(sessionInvalid, invalidate);
-  }, [session.refetch]);
+  }, [refresh]);
   const lastPath = useRef(pathname);
-  const [checked, setChecked] = useState(false);
-  useEffect(() => {
-    if (!session.isPending && !session.error) setChecked(true);
-  }, [session.isPending, session.error]);
   useEffect(() => {
     if (lastPath.current === pathname) return;
     lastPath.current = pathname;
@@ -81,43 +113,94 @@ function SessionBoundary() {
       pathname === "/onboarding" ||
       pathname.startsWith("/projects/")
     ) {
-      void session.refetch();
+      void refresh();
     }
-  }, [pathname, session.refetch]);
-  const profile = session.data
+  }, [pathname, refresh]);
+  const parsed = session?.data
     ? humanSessionProfileSchema.safeParse(session.data.user)
     : null;
-  const illustration =
-    pathname === "/sign-in" ? <RefinementActivity /> : undefined;
-  if ((session.isPending && !checked) || invalid) {
-    return (
-      <AuthLayout illustration={illustration}>
-        <p role="status" aria-busy="true">
-          Checking your session…
+  const data = session?.data;
+  const sessionError = session?.error;
+  const pending = session?.isPending ?? true;
+  useEffect(() => {
+    if (pending || sessionError) return;
+    const result = data ? humanSessionProfileSchema.safeParse(data.user) : null;
+    if (result?.success === false) return;
+    setConfirmed({ profile: result?.data ?? null });
+  }, [data, pending, sessionError]);
+
+  const checkFailed = Boolean(sessionError || parsed?.success === false);
+  const profile = invalid
+    ? null
+    : checkFailed
+      ? (confirmed?.profile ?? null)
+      : (parsed?.data ?? null);
+  const checking = invalid || (!confirmed && pending);
+  const publicPage =
+    pathname === "/" ||
+    [
+      "/sign-in",
+      "/sign-up",
+      "/forgot-password",
+      "/verify-email",
+      "/set-new-password",
+      "/vault-reauthenticated",
+    ].includes(pathname);
+  const resume =
+    profile && pathname === "/onboarding"
+      ? protectedDestination(sessionStorage.getItem(returnKey))
+      : null;
+  useEffect(() => {
+    if (resume) sessionStorage.removeItem(returnKey);
+  }, [resume]);
+  const destination = protectedDestination(
+    pathname + location.search + location.hash,
+  );
+
+  let body = <Outlet />;
+  if (resume) body = <Navigate to={resume} replace />;
+  else if (!publicPage && !profile && (checking || checkFailed)) {
+    body = (
+      <AuthLayout>
+        <p role="status">
+          {checkFailed || api.phase === "unavailable"
+            ? "Your session could not be checked."
+            : "Connecting to ProBu…"}
         </p>
+        {(checkFailed || api.phase === "unavailable") && (
+          <Button
+            type="button"
+            onClick={api.phase === "ready" ? () => void refresh() : api.retry}
+          >
+            Try again
+          </Button>
+        )}
       </AuthLayout>
     );
+  } else if (!publicPage && !profile && destination) {
+    body = <Navigate to="/sign-in" replace state={{ destination }} />;
   }
-  if (session.error || profile?.success === false) {
-    return (
-      <AuthLayout illustration={illustration}>
-        <h1>ProBu is unavailable</h1>
-        <p role="alert">Your session could not be checked. Try again.</p>
-        <Button type="button" onClick={() => void session.refetch()}>
-          Retry
-        </Button>
-      </AuthLayout>
-    );
-  }
+
   return (
     <SessionContext.Provider
-      value={{ profile: profile?.data ?? null, refresh: session.refetch }}
+      value={{
+        profile,
+        refresh,
+        checking,
+        checkFailed,
+        apiPhase: api.phase,
+        retryApi: api.retry,
+      }}
     >
-      <SessionProjects key={profile?.data?.email ?? "guest"}>
-        <Outlet />
-      </SessionProjects>
+      {api.phase === "ready" && <SessionObserver update={setSession} />}
+      <SessionProjects key={profile?.id ?? "guest"}>{body}</SessionProjects>
     </SessionContext.Provider>
   );
+}
+
+function Home() {
+  const { profile } = useHumanSession();
+  return profile ? <ProjectEntry /> : <CredentialScreen mode="sign-in" />;
 }
 
 function LiveAccountSettings() {
@@ -133,12 +216,18 @@ function LiveAccountSettings() {
 }
 
 function useCapabilities() {
+  const { apiPhase } = useHumanSession();
   const [value, setValue] = useState<AuthCapabilities>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (apiPhase !== "ready") return;
     const controller = new AbortController();
-    void fetch("/api/auth-capabilities", { signal: controller.signal })
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(12_000),
+    ]);
+    void apiFetch("/api/auth-capabilities", { signal })
       .then(async (response) => {
         if (!response.ok) throw new Error();
         setValue(authCapabilitiesSchema.parse(await response.json()));
@@ -148,7 +237,7 @@ function useCapabilities() {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [apiPhase, attempt]);
   return {
     value,
     failed,
@@ -173,7 +262,8 @@ function authOutcome(
 }
 
 function CredentialScreen({ mode }: { mode: Mode }) {
-  const { profile, refresh } = useHumanSession();
+  const { profile, refresh, apiPhase, retryApi, checking, checkFailed } =
+    useHumanSession();
   const location = useLocation();
   const navigate = useNavigate();
   const capabilities = useCapabilities();
@@ -189,27 +279,28 @@ function CredentialScreen({ mode }: { mode: Mode }) {
     }
   }, [mode, location.hash, location.search, navigate]);
 
-  if (profile && (mode === "sign-in" || mode === "sign-up"))
-    return <Navigate replace to="/onboarding" />;
   const illustration = mode === "sign-in" ? <RefinementActivity /> : undefined;
-  if (!capabilities.value) {
-    return (
-      <AuthLayout illustration={illustration}>
-        {capabilities.failed ? (
-          <>
-            <p role="alert">Sign-in options could not be loaded.</p>
-            <Button type="button" onClick={capabilities.retry}>
-              Retry
-            </Button>
-          </>
-        ) : (
-          <p role="status" aria-busy="true">
-            Loading sign-in options…
-          </p>
-        )}
-      </AuthLayout>
-    );
+  const blocked =
+    apiPhase !== "ready" ||
+    !capabilities.value ||
+    Boolean(checking || checkFailed);
+  const failed =
+    apiPhase === "unavailable" || capabilities.failed || checkFailed;
+  const [showConnection, setShowConnection] = useState(false);
+  useEffect(() => {
+    if (!blocked) return;
+    const timer = setTimeout(() => setShowConnection(true), 1_000);
+    return () => clearTimeout(timer);
+  }, [blocked]);
+  function retry() {
+    if (apiPhase !== "ready") retryApi?.();
+    if (capabilities.failed) capabilities.retry();
+    if (checkFailed) void refresh();
   }
+
+  const destination = protectedDestination(location.state?.destination);
+  if (profile && (mode === "sign-in" || mode === "sign-up"))
+    return <Navigate replace to={destination ?? "/onboarding"} />;
 
   const submit: Submit = async (current, values) => {
     if (current === "sign-in") {
@@ -227,14 +318,14 @@ function CredentialScreen({ mode }: { mode: Mode }) {
         name: values.name!,
         email: values.email!,
         password: values.password!,
-        callbackURL: verifyCallback,
+        callbackURL: frontendCallback(verifyCallback),
       });
       return error ? authOutcome(error, current) : "verification";
     }
     if (current === "forgot-password") {
       const { error } = await authClient.requestPasswordReset({
         email: values.email!,
-        redirectTo: "/set-new-password",
+        redirectTo: frontendCallback("/set-new-password"),
       });
       return error ? authOutcome(error, current) : "sent";
     }
@@ -249,10 +340,11 @@ function CredentialScreen({ mode }: { mode: Mode }) {
   };
 
   async function social(provider: "google" | "github") {
+    if (destination) sessionStorage.setItem(returnKey, destination);
     const { error } = await authClient.signIn.social({
       provider,
-      callbackURL: "/onboarding",
-      errorCallbackURL: oauthError,
+      callbackURL: frontendCallback("/onboarding"),
+      errorCallbackURL: frontendCallback(oauthError),
     });
     if (error) throw new Error("Social sign-in failed.");
   }
@@ -264,7 +356,7 @@ function CredentialScreen({ mode }: { mode: Mode }) {
         "Social sign-in could not be completed. If you already have a ProBu account, use your original sign-in method.")
       : undefined;
   if (
-    capabilities.value.remoteGoogleOnly &&
+    capabilities.value?.remoteGoogleOnly &&
     mode !== "sign-in" &&
     mode !== "sign-up"
   )
@@ -277,22 +369,39 @@ function CredentialScreen({ mode }: { mode: Mode }) {
         mode === "set-new-password" && !linkToken ? "expired" : undefined
       }
       submit={submit}
-      emailEnabled={capabilities.value.email}
-      googleOnly={capabilities.value.remoteGoogleOnly}
-      publicDemo={capabilities.value.publicDemo}
+      emailEnabled={capabilities.value?.email ?? true}
+      connectionPending={blocked}
+      connectionStatus={
+        (failed || (blocked && showConnection)) && (
+          <div className="entry-caption">
+            <p role="status">
+              {failed ? "ProBu could not connect yet." : "Connecting to ProBu…"}
+            </p>
+            {failed && (
+              <Button type="button" variant="ghost" onClick={retry}>
+                Try again
+              </Button>
+            )}
+          </div>
+        )
+      }
+      googleOnly={capabilities.value?.remoteGoogleOnly}
+      publicDemo={capabilities.value?.publicDemo}
       socialFeedback={socialFeedback}
       providers={[
         {
           name: "Google",
-          action: capabilities.value.google
-            ? () => social("google")
-            : undefined,
+          action:
+            !blocked && capabilities.value?.google
+              ? () => social("google")
+              : undefined,
         },
         {
           name: "GitHub",
-          action: capabilities.value.github
-            ? () => social("github")
-            : undefined,
+          action:
+            !blocked && capabilities.value?.github
+              ? () => social("github")
+              : undefined,
         },
       ]}
     />
@@ -330,7 +439,7 @@ function VerificationScreen() {
                 try {
                   const { error } = await authClient.sendVerificationEmail({
                     email,
-                    callbackURL: verifyCallback,
+                    callbackURL: frontendCallback(verifyCallback),
                   });
                   setState(
                     error
@@ -411,7 +520,8 @@ function VaultReauthenticated() {
 export const liveRoutes: RouteObject = {
   Component: SessionBoundary,
   children: [
-    ...projectRoutes,
+    { index: true, Component: Home },
+    ...projectRoutes.filter((route) => !route.index),
     { path: "/vault-reauthenticated", Component: VaultReauthenticated },
     { path: accountSettingsPath, Component: LiveAccountSettings },
     { path: "/verify-email", Component: VerificationScreen },

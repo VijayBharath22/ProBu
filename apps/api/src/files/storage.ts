@@ -14,13 +14,18 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
 export interface ObjectStorage {
-  put(key: string, source: Readable, signal: AbortSignal): Promise<void>;
-  read(key: string): Promise<Readable>;
+  put(
+    key: string,
+    source: Readable,
+    signal: AbortSignal,
+    bytes: number,
+  ): Promise<void>;
+  read(key: string, signal: AbortSignal): Promise<Readable>;
   delete(key: string): Promise<void>;
 }
 
 const repository = fileURLToPath(new URL("../../../../", import.meta.url));
-const keyPattern = /^[0-9a-f-]{36}\.(?:original|preview)$/;
+export const keyPattern = /^[0-9a-f-]{36}\.(?:original|preview)$/;
 const storageName =
   /^([0-9a-f-]{36}\.(?:original|preview))(?:\.(part|incoming))?$/;
 function within(parent: string, child: string) {

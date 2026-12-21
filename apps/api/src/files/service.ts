@@ -526,12 +526,14 @@ export function fileService(
             file.originalKey!,
             createReadStream(staged.name),
             guard,
+            file.sizeBytes,
           );
           if (preview)
             await local.storage.put(
               file.previewKey!,
               Readable.from(preview),
               guard,
+              preview.length,
             );
           await staged.discard();
           const verified = await db.transaction(async (tx) => {
@@ -591,7 +593,7 @@ export function fileService(
         const file = await authorized();
         guard.throwIfAborted();
         const body = await local.storage
-          .read((preview ? file.previewKey : file.originalKey)!)
+          .read((preview ? file.previewKey : file.originalKey)!, guard)
           .catch(() => {
             console.error("Attachment stream could not open.");
             throw unavailable();

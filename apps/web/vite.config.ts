@@ -1,9 +1,10 @@
+import { parseApiOrigin } from "./src/lib/api-origin";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { createLogger, defineConfig, type Plugin } from "vite";
+import { createLogger, defineConfig, loadEnv, type Plugin } from "vite";
 
 function readApiDevEnv() {
   const envFile = new URL("../api/.env", import.meta.url);
@@ -57,7 +58,21 @@ logger.error = (message, options) => {
   logError(message, options);
 };
 
-export default defineConfig(({ command, isPreview }) => {
+export default defineConfig(({ command, isPreview, mode }) => {
+  const { VITE_API_ORIGIN } = loadEnv(
+    mode,
+    fileURLToPath(new URL(".", import.meta.url)),
+  );
+  if (VITE_API_ORIGIN !== undefined) parseApiOrigin(VITE_API_ORIGIN);
+  if (
+    command === "build" &&
+    process.env.PROBU_BUILD_PROFILE === "split" &&
+    VITE_API_ORIGIN !== "https://api.probu.dev"
+  ) {
+    throw new Error(
+      "The Netlify build requires VITE_API_ORIGIN=https://api.probu.dev.",
+    );
+  }
   const apiEnv = command === "serve" && !isPreview ? readApiDevEnv() : {};
   const apiPort = Number(process.env.PORT ?? apiEnv.PORT ?? 3000);
   return {

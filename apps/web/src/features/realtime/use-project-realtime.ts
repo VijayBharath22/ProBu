@@ -1,3 +1,4 @@
+import { apiOrigin } from "@/lib/api";
 import { createContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { projectInvalidationSchema } from "@probu/contracts";
@@ -12,7 +13,12 @@ export const ProjectSocketContext = createContext<Socket | null>(null);
 export function useProjectRealtime(projectId: string, authorized: boolean) {
   const query = useQueryClient();
   const [socket] = useState(() =>
-    io({ path: "/api/realtime", autoConnect: false, forceNew: true }),
+    io(apiOrigin, {
+      path: "/api/realtime",
+      autoConnect: false,
+      forceNew: true,
+      withCredentials: true,
+    }),
   );
   useEffect(() => {
     if (!authorized) return;

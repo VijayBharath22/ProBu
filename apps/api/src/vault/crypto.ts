@@ -44,6 +44,17 @@ export async function readVaultKey(path: string | undefined) {
   }
 }
 
+export function readVaultEnvironmentKey(value: string) {
+  const raw = Buffer.from(value, "base64");
+  try {
+    if (raw.length !== 32 || raw.toString("base64") !== value)
+      throw new Error("PROBU_VAULT_KEY_BASE64 must encode exactly 32 bytes.");
+    return vaultCrypto(raw);
+  } finally {
+    raw.fill(0);
+  }
+}
+
 export type Context = {
   projectId: string;
   environmentId: string;

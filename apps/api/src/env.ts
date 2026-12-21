@@ -202,6 +202,26 @@ const httpOrigin = z.url().transform((value, ctx) => {
   return url.origin;
 });
 
+export function readWebOrigin(env: Environment) {
+  if (env.PROBU_DEPLOYMENT_MODE === undefined) return;
+  if (env.PROBU_DEPLOYMENT_MODE !== "split" || env.NODE_ENV !== "production")
+    throw new Error("Split deployment requires production mode.");
+  const web = read(httpOrigin, "PROBU_WEB_ORIGIN", env.PROBU_WEB_ORIGIN);
+  const api = read(httpOrigin, "BETTER_AUTH_URL", env.BETTER_AUTH_URL);
+  const webUrl = new URL(web);
+  const apiUrl = new URL(api);
+  if (
+    webUrl.protocol !== "https:" ||
+    apiUrl.protocol !== "https:" ||
+    !apiUrl.hostname.endsWith("." + webUrl.hostname)
+  ) {
+    throw new Error(
+      "Split deployment requires HTTPS and an API subdomain of the frontend.",
+    );
+  }
+  return web;
+}
+
 export function readAuthEnv(env: Environment) {
   const production = env.NODE_ENV === "production";
   if (!env.BETTER_AUTH_URL && !env.BETTER_AUTH_SECRET && !production)
@@ -222,13 +242,30 @@ export function readAuthEnv(env: Environment) {
     return clientId && clientSecret ? { clientId, clientSecret } : undefined;
   };
 
-  let email: { transport: "mailpit" | URL; from: string } | undefined;
+  let email:
+    | { transport: "mailpit" | URL; from: string }
+    | { transport: { apiKey: string }; from: string }
+    | undefined;
   if (
     env.AUTH_EMAIL_MODE === "mailpit" &&
     !production &&
     ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)
   ) {
     email = { transport: "mailpit", from: "probu@example.test" };
+  } else if (env.AUTH_EMAIL_MODE === "brevo-api" && production) {
+    email = {
+      transport: {
+        apiKey: read(
+          z
+            .string()
+            .min(1)
+            .regex(/^[!-~]+$/),
+          "AUTH_EMAIL_API_KEY",
+          env.AUTH_EMAIL_API_KEY,
+        ),
+      },
+      from: read(z.email(), "AUTH_EMAIL_FROM", env.AUTH_EMAIL_FROM),
+    };
   } else if (env.AUTH_EMAIL_MODE === "smtp" && production) {
     const smtp = read(
       z.url({ protocol: /^smtps?$/ }).refine((value) => {

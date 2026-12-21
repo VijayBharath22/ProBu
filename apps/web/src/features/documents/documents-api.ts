@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import {
   attachment,
   documentDetailSchema,
@@ -21,9 +22,9 @@ export const documentFileUrl = (
   id: string,
   kind: "preview" | "download",
 ) =>
-  "/api" +
-  path(projectId, documentId) +
-  `/files/${encodeURIComponent(id)}/${kind}`;
+  apiUrl(
+    `/api${path(projectId, documentId)}/files/${encodeURIComponent(id)}/${kind}`,
+  );
 type Versioned = { operationId: string; version: number };
 export type DocumentAttachment = z.infer<typeof attachment>;
 

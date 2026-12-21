@@ -28,14 +28,15 @@ export function accountSettings({
   db,
   mail,
   capabilities,
+  webOrigin = String(auth.options.baseURL),
 }: {
   auth: ReturnType<typeof createHumanAuth>;
   db: ReturnType<typeof createDatabase>["db"];
   mail?: AuthMail;
   capabilities: AuthCapabilities;
+  webOrigin?: string;
 }) {
   const router = Router();
-  const origin = String(auth.options.baseURL);
   const passwordLimit = rateLimit({
     windowMs: 900_000,
     limit: 10,
@@ -47,7 +48,7 @@ export function accountSettings({
   router.use((request, response, next) => {
     if (
       request.method === "POST" &&
-      (request.get("origin") !== origin ||
+      (request.get("origin") !== webOrigin ||
         request.get("sec-fetch-site") === "cross-site")
     ) {
       response.status(403).json({ code: "AUTH_REQUEST_FAILED" });
@@ -157,7 +158,7 @@ export function accountSettings({
           value: binding,
           expiresAt,
         });
-        const url = new URL(accountSettingsPath, origin);
+        const url = new URL(accountSettingsPath, webOrigin);
         url.hash = new URLSearchParams({
           passwordConfirmation: token,
         }).toString();

@@ -96,14 +96,17 @@ describe("file storage adapter, config and validation", () => {
       key,
       Readable.from(payload),
       new AbortController().signal,
+      payload.length,
     );
 
-    const stream = await local.storage.read(key);
+    const stream = await local.storage.read(key, new AbortController().signal);
     const chunks: Buffer[] = [];
     for await (const chunk of stream) chunks.push(Buffer.from(chunk));
     expect(Buffer.concat(chunks)).toEqual(payload);
 
-    await expect(local.storage.read("../escape.original")).rejects.toThrow();
+    await expect(
+      local.storage.read("../escape.original", new AbortController().signal),
+    ).rejects.toThrow();
     await local.storage.delete(key);
     await local.storage.delete(key); // idempotent
   });

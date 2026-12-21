@@ -25,8 +25,13 @@ export function fileConfig(env: NodeJS.ProcessEnv) {
   const root = env.FILE_STORAGE_ROOT;
   if (root !== undefined && !isAbsolute(root))
     throw new Error("FILE_STORAGE_ROOT must be an absolute path.");
+  const driver = env.FILE_STORAGE_DRIVER ?? "local";
+  if (driver !== "local" && driver !== "r2")
+    throw new Error("Invalid FILE_STORAGE_DRIVER.");
+  if (driver === "r2" && root)
+    throw new Error("FILE_STORAGE_ROOT must be unset when using R2.");
   const policy: z.infer<typeof uploadPolicy> = {
-    enabled: Boolean(root),
+    enabled: Boolean(root) || driver === "r2",
     types: env.FILE_ALLOWED_TYPES
       ? z
           .array(fileTypes)
@@ -49,6 +54,7 @@ export function fileConfig(env: NodeJS.ProcessEnv) {
   };
   return {
     root,
+    driver,
     policy,
     uploaderBytes: integer(
       env,

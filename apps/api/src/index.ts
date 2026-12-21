@@ -1,4 +1,4 @@
-import { readVaultKey } from "./vault/crypto.js";
+import { readVaultEnvironmentKey, readVaultKey } from "./vault/crypto.js";
 import { vaultService } from "./vault/service.js";
 import { createServer } from "node:http";
 import { projectRealtime } from "./realtime/projects.js";
@@ -7,10 +7,17 @@ import { createApp } from "./app.js";
 import { createAuthMailer } from "./auth/email.js";
 import { createHumanAuth } from "./auth/service.js";
 import { createDatabase } from "./db/client.js";
-import { readApiEnv, readAuthEnv, readCollaborationEnv } from "./env.js";
+import {
+  readApiEnv,
+  readAuthEnv,
+  readCollaborationEnv,
+  readWebOrigin,
+} from "./env.js";
 import { documentProjection } from "./documents/projection.js";
 import { fileConfig } from "./files/config.js";
 import { fileService, type FileService } from "./files/service.js";
+import { verifyReleaseSchema } from "./db/release-schema.js";
+import { r2Storage } from "./files/r2.js";
 import { localStorage } from "./files/storage.js";
 import { remotePort, remoteWebDirectory } from "./remote-web.js";
 
@@ -19,20 +26,26 @@ async function start() {
   const publicDemo = process.env.PROBU_PUBLIC_DEMO === "1";
   let webDirectory: string | undefined;
   let env: ReturnType<typeof readApiEnv>;
+  let webOrigin: string | undefined;
   let authEnv: ReturnType<typeof readAuthEnv>;
   let filesEnv: ReturnType<typeof fileConfig>;
   let collabEnv: ReturnType<typeof readCollaborationEnv>;
   try {
     env = readApiEnv(process.env);
+    webOrigin = readWebOrigin(process.env);
+    if (webOrigin && remote)
+      throw new Error("Split deployment cannot use remote testing mode.");
     filesEnv = fileConfig(process.env);
     collabEnv = readCollaborationEnv(process.env);
     authEnv = readAuthEnv(
-      remote
+      remote || (webOrigin && publicDemo)
         ? {
             ...process.env,
             AUTH_EMAIL_MODE: "disabled",
-            GITHUB_CLIENT_ID: undefined,
-            GITHUB_CLIENT_SECRET: undefined,
+            ...(remote && {
+              GITHUB_CLIENT_ID: undefined,
+              GITHUB_CLIENT_SECRET: undefined,
+            }),
           }
         : process.env,
     );
@@ -54,7 +67,25 @@ async function start() {
         "Public demo mode requires production without remote testing.",
       );
     }
-    if (remote || publicDemo) webDirectory = remoteWebDirectory();
+    if (remote || (publicDemo && !webOrigin))
+      webDirectory = remoteWebDirectory();
+    if (
+      webOrigin &&
+      (!authEnv?.google ||
+        !authEnv.github ||
+        !collabEnv.enabled ||
+        (!publicDemo && (filesEnv.driver !== "r2" || !authEnv.email)))
+    ) {
+      throw new Error(
+        "Split deployment requires both OAuth providers and collaboration. Leaving demo mode also requires private R2 and email.",
+      );
+    }
+    if (
+      !publicDemo &&
+      process.env.PROBU_VAULT_KEY_BASE64 &&
+      process.env.PROBU_VAULT_KEY_FILE
+    )
+      throw new Error("Configure only one Vault key source.");
     if (authEnv && !env.databaseUrl)
       throw new Error("Authentication requires DATABASE_URL.");
   } catch (error) {
@@ -72,30 +103,40 @@ async function start() {
     process.exitCode = 1;
     return;
   }
-  const host = publicDemo ? "0.0.0.0" : "127.0.0.1";
+  const host = publicDemo || webOrigin ? "0.0.0.0" : "127.0.0.1";
   let stopping = false;
   const mail =
     authEnv?.email &&
     createAuthMailer(authEnv.email.transport, authEnv.email.from);
   const auth =
     database && authEnv
-      ? createHumanAuth(database.db, { ...authEnv, mail })
+      ? createHumanAuth(database.db, { ...authEnv, mail, webOrigin })
       : undefined;
   const realtime =
-    database && auth ? projectRealtime(database.db, auth) : undefined;
+    database && auth
+      ? projectRealtime(database.db, auth, webOrigin)
+      : undefined;
   const storageRoot = publicDemo ? undefined : filesEnv.root;
+  const durable = !publicDemo && filesEnv.driver === "r2";
   const projection =
     database && auth
-      ? documentProjection(database.db, undefined, !storageRoot)
+      ? documentProjection(database.db, undefined, !storageRoot && !durable)
       : undefined;
   const collaboration =
     database && auth && collabEnv.enabled
-      ? collaborationServer(database.db, auth, collabEnv, projection)
+      ? collaborationServer(database.db, auth, collabEnv, projection, webOrigin)
       : undefined;
   let files: FileService | undefined;
-  if (database && storageRoot) {
+  let closeStorage: (() => Promise<void>) | undefined;
+  if (database && (durable || storageRoot)) {
     try {
-      const local = await localStorage(storageRoot, filesEnv.headroom);
+      const remoteStorage = durable
+        ? await r2Storage(process.env, filesEnv.headroom)
+        : undefined;
+      closeStorage = remoteStorage?.close;
+      const local =
+        remoteStorage?.files ??
+        (await localStorage(storageRoot!, filesEnv.headroom));
       files = fileService(
         database.db,
         filesEnv,
@@ -108,25 +149,55 @@ async function start() {
           ? error.message
           : "File storage configuration failed.",
       );
+      await closeStorage?.();
       await database.close();
       process.exitCode = 1;
       return;
     }
   }
-  const vaultKey =
-    remote || publicDemo
-      ? undefined
-      : await readVaultKey(process.env.PROBU_VAULT_KEY_FILE);
+  let vaultKey: Awaited<ReturnType<typeof readVaultKey>>;
+  try {
+    if (!remote && !publicDemo) {
+      vaultKey = process.env.PROBU_VAULT_KEY_BASE64
+        ? readVaultEnvironmentKey(process.env.PROBU_VAULT_KEY_BASE64)
+        : await readVaultKey(process.env.PROBU_VAULT_KEY_FILE);
+    }
+    if (webOrigin && !publicDemo && !vaultKey)
+      throw new Error("A valid Vault key is required for split deployment.");
+  } catch (error) {
+    console.error(
+      error instanceof Error ? error.message : "Vault key could not be read.",
+    );
+    await closeStorage?.();
+    await database?.close();
+    process.exitCode = 1;
+    return;
+  }
   const vault =
     database && auth
       ? vaultService(database.db, vaultKey, (projectId) =>
           realtime?.publish({ projectId, domain: "vault" }),
         )
       : undefined;
+  if (webOrigin && database && vault) {
+    try {
+      await verifyReleaseSchema(database);
+      if (!publicDemo) await vault.validateKey();
+    } catch {
+      console.error(
+        "Verify the release migration history and any required Vault key before starting the API.",
+      );
+      await closeStorage?.();
+      await database.close();
+      process.exitCode = 1;
+      return;
+    }
+  }
   let vaultTimer: ReturnType<typeof setInterval> | undefined;
   let vaultCleanup: Promise<void> | undefined;
   const app = createApp({
     vault,
+    webOrigin,
     realtime,
     collaboration,
     files,
@@ -163,7 +234,10 @@ async function start() {
     void Promise.allSettled([
       collaboration?.close(),
       realtime?.close(),
-    ]).finally(closeDatabase);
+    ]).finally(async () => {
+      await closeStorage?.();
+      await closeDatabase();
+    });
   });
   server.listen(env.port, host, () => {
     console.log(`API listening at http://${host}:${env.port}`);
@@ -205,6 +279,10 @@ async function start() {
       }
       await files?.close().catch(() => {
         console.error("File service shutdown failed.");
+        process.exitCode = 1;
+      });
+      await closeStorage?.().catch(() => {
+        console.error("Attachment staging cleanup failed.");
         process.exitCode = 1;
       });
       await projection?.close();

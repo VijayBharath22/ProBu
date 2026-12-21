@@ -292,6 +292,27 @@ export function vaultService(
     );
   }
   return {
+    async validateKey() {
+      if (!crypto) throw vaultUnavailable();
+      await db.transaction(
+        async (tx) => {
+          const [record] = await tx
+            .select({ id: vaultKeyState.id })
+            .from(vaultKeyState)
+            .where(eq(vaultKeyState.id, createdKey));
+          if (record) {
+            await key(tx, false);
+            return;
+          }
+          const [encrypted] = await tx
+            .select({ number: versions.number })
+            .from(versions)
+            .limit(1);
+          if (encrypted) throw vaultUnavailable();
+        },
+        { accessMode: "read only" },
+      );
+    },
     snapshot(scope: Scope) {
       return run(scope, false, async (tx) => {
         await key(tx, true);

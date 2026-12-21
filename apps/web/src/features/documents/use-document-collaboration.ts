@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import {
@@ -46,7 +47,7 @@ export function useDocumentCollaboration(
     let unsynced = 0;
     let dirty = false;
     const replica = new Y.Doc();
-    const url = new URL("/api/collab", location.href);
+    const url = new URL(apiUrl("/api/collab"), location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     url.searchParams.set("sv", String(schemaVersion));
 

@@ -106,6 +106,8 @@ export function AuthPage({
   publicDemo,
   providers,
   socialFeedback,
+  connectionStatus,
+  connectionPending = false,
   verifyLink = "/verify-email",
 }: {
   mode: Mode;
@@ -119,6 +121,8 @@ export function AuthPage({
   publicDemo?: boolean;
   providers: { name: "Google" | "GitHub"; action?: () => Promise<void> }[];
   socialFeedback?: string;
+  connectionStatus?: ReactNode;
+  connectionPending?: boolean;
   verifyLink?: string;
 }) {
   const login = mode === "sign-in",
@@ -157,6 +161,7 @@ export function AuthPage({
           ? "Continue with Google to open your workspace."
           : description}
       </p>
+      {connectionStatus}
       {publicDemo && (
         <p className="entry-caption">
           Public demo. Attachments and Vault are disabled. The app may take a
@@ -195,7 +200,9 @@ export function AuthPage({
           method="post"
           noValidate
           onChange={clear}
-          onSubmit={busy ? (e) => e.preventDefault() : onSubmit}
+          onSubmit={
+            busy || connectionPending ? (e) => e.preventDefault() : onSubmit
+          }
         >
           <fieldset disabled={busy} aria-busy={busy}>
             {signup && (
@@ -232,7 +239,11 @@ export function AuthPage({
                 error={errors.confirmation?.message}
               />
             )}
-            <Button className="entry-primary" type="submit" disabled={busy}>
+            <Button
+              className="entry-primary"
+              type="submit"
+              disabled={busy || connectionPending}
+            >
               {busy && <span aria-hidden="true" className="entry-spinner" />}
               {busy ? pending : action + " →"}
             </Button>
@@ -274,7 +285,7 @@ export function AuthPage({
           <p id="provider-status" className="entry-caption">
             {preview
               ? "Development preview · Social sign-in unavailable"
-              : providers.some((p) => p.action)
+              : connectionPending || providers.some((p) => p.action)
                 ? ""
                 : "Social sign-in is currently unavailable."}
           </p>

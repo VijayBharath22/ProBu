@@ -105,6 +105,104 @@ describe.skipIf(!configured)("web authentication against PostgreSQL", () => {
     return email;
   }
 
+  it("supports split-origin password verification and secure sessions only at the API host", async () => {
+    const webOrigin = "https://probu.test";
+    const apiOrigin = "https://api.probu.test";
+    const host = new URL(apiOrigin).host;
+    const split = request(
+      createApp({
+        database,
+        webOrigin,
+        auth: createHumanAuth(database.db, {
+          origin: apiOrigin,
+          webOrigin,
+          secret: "split-profile-disposable-auth-test-secret",
+          mail: async (message) => {
+            tokenizedMailbox.push(message);
+          },
+        }),
+        capabilities: { email: true, google: false, github: false },
+      }),
+    );
+    const email = address();
+
+    await split
+      .options("/api/auth/sign-up/email")
+      .set("Host", host)
+      .set("Origin", webOrigin)
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type")
+      .expect(204)
+      .expect("Access-Control-Allow-Origin", webOrigin)
+      .expect("Access-Control-Allow-Credentials", "true");
+    await split
+      .options("/api/auth/sign-up/email")
+      .set("Host", host)
+      .set("Origin", "https://unauthorized.probu.test")
+      .set("Access-Control-Request-Method", "POST")
+      .expect(403);
+    await split
+      .get("/api/auth/get-session")
+      .set("Host", "elsewhere.probu.test")
+      .expect(421);
+
+    const registration = { email, password, name: "Split Human" };
+    await split
+      .post("/api/auth/sign-up/email")
+      .set("Host", host)
+      .set("Origin", "https://unauthorized.probu.test")
+      .send(registration)
+      .expect(403);
+    await split
+      .post("/api/auth/sign-up/email")
+      .set("Host", host)
+      .set("Origin", webOrigin)
+      .set("Sec-Fetch-Site", "same-site")
+      .send({
+        ...registration,
+        callbackURL: webOrigin + "/verify-email?checked=1",
+      })
+      .expect(200);
+    const verificationLink = await mail(email, "verify");
+    expect(verificationLink.origin).toBe(apiOrigin);
+    await split
+      .get(verificationLink.pathname + verificationLink.search)
+      .set("Host", host)
+      .expect(302)
+      .expect("Location", webOrigin + "/verify-email?checked=1");
+    const signedIn = await split
+      .post("/api/auth/sign-in/email")
+      .set("Host", host)
+      .set("Origin", webOrigin)
+      .set("Sec-Fetch-Site", "same-site")
+      .send({ email, password, rememberMe: true })
+      .expect(200)
+      .expect("Access-Control-Allow-Origin", webOrigin);
+    const saved = cookie(signedIn);
+    expect(setCookies(signedIn)[0]).toMatch(/; Secure(?:;|$)/i);
+    expect(setCookies(signedIn)[0]).not.toMatch(/; Domain=/i);
+    await split
+      .get("/api/auth/get-session")
+      .set("Host", host)
+      .set("Origin", webOrigin)
+      .set("Cookie", saved)
+      .expect(200)
+      .expect((response) => {
+        expect(response.body.user.email).toBe(email);
+      });
+    await split
+      .post("/api/auth/sign-out")
+      .set("Host", host)
+      .set("Origin", webOrigin)
+      .set("Cookie", saved)
+      .expect(200);
+    await split
+      .get("/api/me")
+      .set("Host", host)
+      .set("Cookie", saved)
+      .expect(401);
+  });
+
   it("requires a verified account, bounds new passwords and projects a safe session response", async () => {
     await api.get("/api/me").expect(401);
     await api.get("/api/auth/get-session").expect(200, "null");

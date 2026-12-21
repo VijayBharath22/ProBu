@@ -1,3 +1,4 @@
+import { apiFetch, frontendCallback } from "@/lib/api";
 import {
   accountSettingsPath,
   addPasswordSchema,
@@ -90,7 +91,7 @@ export function AccountSettings({
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch("/api/account/methods", { signal: controller.signal })
+    void apiFetch("/api/account/methods", { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error();
         const actual = signInMethodsSchema.parse(await response.json());
@@ -143,8 +144,12 @@ export function AccountSettings({
     try {
       const { data, error } = await authClient.linkSocial({
         provider,
-        callbackURL: `${accountSettingsPath}?linked=${provider}`,
-        errorCallbackURL: `${accountSettingsPath}?link=failed`,
+        callbackURL: frontendCallback(
+          `${accountSettingsPath}?linked=${provider}`,
+        ),
+        errorCallbackURL: frontendCallback(
+          `${accountSettingsPath}?link=failed`,
+        ),
       });
       if (!error && data?.redirect) return;
       reportError(
@@ -176,7 +181,7 @@ export function AccountSettings({
   async function passwordRequest(work: "request" | "password", body?: unknown) {
     start(work);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         work === "request"
           ? "/api/account/password/request"
           : "/api/account/password",
