@@ -372,9 +372,12 @@ authoritative nameserver changes.
    `send` CNAMEs and the monitoring DMARC TXT at TTL 300. All four records
    resolved on Name.com's authoritative servers and independent recursive
    resolvers. Rollback record IDs are `296838711`, `296838712`, `296838714`
-   and `296838715`. Resend still returned HTTP 403 for an unverified sender
-   domain. After dashboard verification, test real signup and password reset
-   mail to the approved inbox. Keep link tracking disabled for the auth sender.
+   and `296838715`. After dashboard verification, Resend accepted the live
+   sender check from `no-reply@probu.dev`. Two synthetic users received
+   verification email and verified via their links. The hosted API denied
+   sign-in before verification. Password sessions, secure host-only cookies
+   and logout passed afterward. A synthetic password reset was requested and
+   completion is pending. Keep link tracking disabled for the auth sender.
 3. [ ] Verify private media and Vault on the hosted API. The supplied R2
    credentials passed the adapter's bucket and list checks. Synthetic
    original and preview objects survived a fresh adapter, rejected anonymous
@@ -383,16 +386,22 @@ authoritative nameserver changes.
    outside Git. Decrypted the protected recovery copy and verified matching
    key identity. The encrypted pre-release Render environment snapshot and
    Neon backup also decrypted successfully, and `pg_restore --list` read the
-   archive catalog. A hosted restore drill is still pending. Provision Render
-   with the same key across deploys. Verify wrong and missing keys fail closed. Remove the
-   demo flag when the configured services are ready. Test authorized and
-   denied operations through the application, including an API restart and
-   a redeploy. Pause the release on missing bytes, mismatched key or mail
-   delivery failure. Preserve the previous Render deploy and configuration.
+   archive catalog. A hosted restore drill is still pending. Render now
+   holds the persistent key and private R2 credentials. Render deploy
+   `dep-dckaualbedkc73a3mbp0` runs `32dcd5c` with the demo flag removed.
+   Hosted synthetic checks passed for Tasks, Chat, Canvas, Vault history and
+   dotenv import/export, two-session Socket.IO and Hocuspocus, and MCP
+   initialization, tool listing and revocation. Render replaced the running
+   instance on restart. The same Chat, Document and Canvas images were still
+   readable, Vault decrypted an existing version, and Hocuspocus restored
+   both peer edits and the document image. A further redeploy check and
+   synthetic fixture cleanup are pending. Keep the previous deploy and
+   protected configuration available for rollback.
 4. [ ] Build the same frontend through GitHub integration on Cloudflare Pages
    Free. Use the root workspace build in [setup](../docs/setup.md#cloudflare-pages).
-   The token can list Pages projects. Project creation returned Git
-   installation error `8000011`, so GitHub authorization is pending.
+   After GitHub authorization, created the Git-connected `probu-app`
+   project with production branch `main` and the Stage 2 preview branch.
+   The assigned Pages hostname is `probu-app.pages.dev`.
    Test the temporary HTTPS URL for the shell, SPA routes, assets, response
    headers and provider branding. Production cookies and CORS are scoped to
    `probu.dev`. Test signed-in behavior at that canonical origin.
@@ -403,9 +412,11 @@ authoritative nameserver changes.
    apex MX/TXT/CAA or DMARC record. The existing nameservers are
    `ns1fkl.name.com`, `ns2dhj.name.com`, `ns3flt.name.com` and
    `ns4dfh.name.com`. Refresh the inventory after email verification.
-   Zone creation requires permission the token does not have. Add the zone
-   on the Cloudflare Free plan in the dashboard and leave its delegation
-   pending. Copy the API record as DNS-only and preserve Resend
+   The user added the Free zone. Cloudflare assigned
+   `fay.ns.cloudflare.com` and `odin.ns.cloudflare.com`. All seven current
+   Name.com records match the inactive zone at TTL 300, including the
+   DNS-only Render and Resend CNAMEs. Name.com is still authoritative.
+   Preserve the Render and Resend
    records. Record Cloudflare's assigned nameservers and Pages target from
    the actual account. Keep the Name.com zone and the Netlify deploy ready
    for rollback. Switch delegation with existing frontend records intact,
