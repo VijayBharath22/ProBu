@@ -7,6 +7,12 @@
   gap: 10px;
   width: min(360px, calc(100vw - 32px));
 }
+@media (width < 48rem) {
+  .notification-stack {
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+}
 .notification-toast {
   display: flex;
   gap: 12px;

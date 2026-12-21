@@ -72,9 +72,10 @@ test("global cross-project alerts, unread persistence, settings and worker lifec
   });
   expect(sent.ok()).toBe(true);
   const { id } = await sent.json();
-  await expect(
-    page.locator(".notification-toast").filter({ hasText: text }),
-  ).toBeVisible();
+  const toast = page.locator(".notification-toast").filter({ hasText: text });
+  await expect(toast).toBeVisible();
+  const edge = info.project.name === "desktop" ? "bottom" : "top";
+  await expect(page.locator(".notification-stack")).toHaveCSS(edge, "16px");
   await expect.poll(() => page.title()).toMatch(/^\(\d+\) /);
   if (info.project.name === "desktop")
     await expect(
