@@ -2,7 +2,7 @@
 
 Status: approved
 
-**Stage 1: done and manually accepted on 2026-12-21. Stage 2 and the Cloudflare Pages migration are approved and in progress.** See the [Stage 2 release checklist](#stage-2-and-cloudflare-pages-release-checklist).
+**Stage 1: done and manually accepted on 2026-12-21. Stage 2 is deployed on Render with release verification pending. The Cloudflare Pages cutover is paused at the user's request.** See the [resume checkpoint](#paused-release-checkpoint).
 
 **Request:** “Prepare Plan 23 — Split Frontend and Backend Deployment, Custom Domain Integration and Authentication Reliability.” The existing [Plan 23](23-live-chat-threads.md) is complete and already indexed. This deployment plan uses the next available number, 24.
 
@@ -364,7 +364,7 @@ authoritative nameserver changes.
    both OAuth providers were enabled and anonymous MCP initialization returned
    HTTP 401. The Stage 1 baseline passed 82 API and 6 web tests on disposable
    PostgreSQL, plus lint, typecheck and split production build.
-2. [ ] Finish Resend and confirm delivery. The adapter uses Resend's HTTPS
+2. [x] Finish Resend and confirm delivery. The adapter uses Resend's HTTPS
    endpoint and a sending key. The Stage 2 candidate passed 85 API tests
    and 6 web tests, lint, typecheck and a split production build. The Resend
    key reports restricted access on `GET /domains`. The user approved the
@@ -376,9 +376,12 @@ authoritative nameserver changes.
    sender check from `no-reply@probu.dev`. Two synthetic users received
    verification email and verified via their links. The hosted API denied
    sign-in before verification. Password sessions, secure host-only cookies
-   and logout passed afterward. A synthetic password reset was requested and
-   completion is pending. Keep link tracking disabled for the auth sender.
-3. [ ] Verify private media and Vault on the hosted API. The supplied R2
+   and logout passed afterward. The delivered reset link for synthetic
+   account B completed a hosted password reset. Replaying the link returned
+   HTTP 400. The old password and pre-reset session returned HTTP 401. The
+   new password created a secure, host-only session, and logout revoked it.
+   Keep link tracking disabled for the auth sender.
+3. [x] Verify private media and Vault on the hosted API. The supplied R2
    credentials passed the adapter's bucket and list checks. Synthetic
    original and preview objects survived a fresh adapter, rejected anonymous
    reads and duplicate writes, and were deleted and checked for absence.
@@ -394,38 +397,105 @@ authoritative nameserver changes.
    initialization, tool listing and revocation. Render replaced the running
    instance on restart. The same Chat, Document and Canvas images were still
    readable, Vault decrypted an existing version, and Hocuspocus restored
-   both peer edits and the document image. A further redeploy check and
-   synthetic fixture cleanup are pending. Keep the previous deploy and
-   protected configuration available for rollback.
+   both peer edits and the document image. Redeploy
+   `dep-dckb1nt9el5s73c4c5m0` ran the same `32dcd5c` code and the stored
+   media and prior Vault version remained readable. Application deletion
+   checks denied reads of the deleted attachments. The synthetic project
+   and agent principal were removed, and all six synthetic R2 originals
+   and previews returned HTTP 404. The two synthetic human accounts are
+   retained for browser verification. Missing and mismatched
+   Vault keys both prevented startup against isolated PostgreSQL. Keep
+   the previous deploy and protected configuration available for rollback.
 4. [ ] Build the same frontend through GitHub integration on Cloudflare Pages
    Free. Use the root workspace build in [setup](../docs/setup.md#cloudflare-pages).
    After GitHub authorization, created the Git-connected `probu-app`
    project with production branch `main` and the Stage 2 preview branch.
-   The assigned Pages hostname is `probu-app.pages.dev`.
-   Test the temporary HTTPS URL for the shell, SPA routes, assets, response
-   headers and provider branding. Production cookies and CORS are scoped to
-   `probu.dev`. Test signed-in behavior at that canonical origin.
+   The assigned Pages hostname is `probu-app.pages.dev`. Git-triggered
+   preview `d8d10ba4-599b-4988-8872-208dbd02808f` built `2d29b07` and
+   passed HTTPS, SPA deep links, versioned assets, security headers and
+   Chromium checks at 1440 px and 390 px without Netlify branding. The
+   preview used the production API URL and the API withheld CORS access
+   from the preview origin. The production Pages build from `main` is
+   pending.
 5. [ ] Prepare the Cloudflare zone and present the exact nameserver and DNS
    diff for approval. Name.com's current records use TTL 300 seconds: the
    apex A is `75.2.60.5`, `www` CNAME is `probu-vijay.netlify.app`, and
-   `api` CNAME is `probu-vijay.onrender.com`. Public checks found no DS,
-   apex MX/TXT/CAA or DMARC record. The existing nameservers are
+   `api` CNAME is `probu-vijay.onrender.com`. The four Resend additions
+   described in step 2 are live. Public checks found no DS conflict or
+   apex MX/TXT/CAA records. The existing nameservers are
    `ns1fkl.name.com`, `ns2dhj.name.com`, `ns3flt.name.com` and
-   `ns4dfh.name.com`. Refresh the inventory after email verification.
+   `ns4dfh.name.com`. Refresh the inventory before changing delegation.
    The user added the Free zone. Cloudflare assigned
    `fay.ns.cloudflare.com` and `odin.ns.cloudflare.com`. All seven current
    Name.com records match the inactive zone at TTL 300, including the
-   DNS-only Render and Resend CNAMEs. Name.com is still authoritative.
-   Preserve the Render and Resend
-   records. Record Cloudflare's assigned nameservers and Pages target from
-   the actual account. Keep the Name.com zone and the Netlify deploy ready
-   for rollback. Switch delegation with existing frontend records intact,
-   verify API and mail resolution on the active zone, then attach the Pages
-   apex and replace the frontend records. Use a proxied `www` record and an
-   exact-host redirect preserving path and query. Recheck DNSSEC and verify
-   both certificates before accepting the migration.
+   DNS-only Render and Resend CNAMEs. Name.com is still authoritative. The
+   user approved the reported two-step cutover, conditional on Stage 2
+   completion and the Pages production build, and then paused all DNS and
+   deployment changes. The redirect API initially returned HTTP 403.
+   See the checkpoint for the permission update, cutover and rollback.
 6. [ ] After DNS approval, cut over and verify the canonical site over HTTPS
    from independent resolvers. Exercise password and OAuth security, Teams
    workflows, private media, Vault, two-session Socket.IO and Hocuspocus,
    external MCP, and desktop and mobile layouts. Record commits, deploy IDs,
    costs and any remaining limitations.
+
+### Release checkpoint
+
+The user paused and later resumed the approved Cloudflare cutover. The
+approved four Resend DNS additions and the inactive Cloudflare zone mirror
+were completed before the pause. On resumption, both inventories matched
+across all seven records. Cloudflare and Google resolvers showed the four
+Name.com nameservers and no DS record. The live API and both Netlify
+frontend URLs responded successfully. No subscription or billing change
+was made.
+
+| Area | State at pause |
+| --- | --- |
+| GitHub | `main` is `541d41bb8a3db8cbbc4e2fb731e21cea32af8628`. The pushed Stage 2 branch `feat/plan-24-stage-2` is `2d29b07936b66b80cc95a0606646e595b3d384be`. Resend and Pages headers were implemented in `d9244b9`. This checkpoint is a local documentation edit. |
+| Canonical frontend | [probu.dev](https://probu.dev) still uses Netlify deploy `6b2899eea46b3982eb824bf1`. Real Chromium sign-in on desktop, a mobile reload with the same live session, secure API-host cookies, logout and protected-route denial passed. |
+| Backend and MCP | [api.probu.dev](https://api.probu.dev/ready) is ready on Render Free deploy `dep-dckb1nt9el5s73c4c5m0`, Git SHA `32dcd5cb6e0e2a254fba4408692fc90cc46a4209`. Email, both OAuth providers, private R2 and Vault are enabled. Both OAuth initiations returned the correct provider and canonical API callback. Fresh full OAuth sign-ins after migration remain pending. [MCP](https://api.probu.dev/api/mcp) passed anonymous denial, SDK initialization, tool listing and synthetic credential revocation. |
+| Pages | [Verified preview](https://d8d10ba4.probu-app.pages.dev/sign-in) is Git-built. `probu-app` tracks `main` for production and the Stage 2 branch for preview. The production artifact and custom domain are pending. |
+| DNS and TLS | Name.com is authoritative. The inactive Free Cloudflare zone mirrors all seven live records at TTL 300. No parent DS record was observed. The production alias and Cloudflare certificates have not been activated. |
+| Recovery | Pre-release Render configuration and Neon backup were encrypted and checked for readability. The new Vault key's recovery copy was decrypted and its identity matched. A full isolated restore of the hosted database and media remains pending. Recovery material is kept outside the repo in the private ProBu operator configuration. |
+
+Resume in this order:
+
+1. Password recovery for synthetic account B passed on December 21, 2026,
+   during the pause. The saved link matched an active token for that account.
+   The temporary link file was removed after use. The two synthetic
+   accounts are available for final browser verification and can be
+   removed after that check.
+2. The token in `~/.config/probu/hosting.env` has Pages and scoped DNS
+   access. The user granted **Zone → Dynamic URL Redirects → Edit** for
+   `probu.dev`. The read-only API check reached the pending zone and
+   returned HTTP 404 (Cloudflare code 10003) for the missing redirect
+   ruleset. Write access was verified after resumption by creating the
+   disabled exact-host `www` redirect and reading back its configuration.
+3. After Stage 2 checks pass, publish the verified application to GitHub
+   `main` and verify the resulting **production** Pages build and its
+   temporary HTTPS hostname. Check the Git SHA, split API origin, SPA
+   deep links, assets, security headers and desktop/mobile shell before
+   touching delegation. Keep the Netlify deployment available.
+4. Re-read all Name.com and Cloudflare records, confirm no DS conflict, and
+   use the approved nameserver change to replace Name.com's four current
+   servers with `fay.ns.cloudflare.com` and `odin.ns.cloudflare.com`.
+   Preserve the Netlify apex and `www` records during this step. Wait until
+   Cloudflare reports active and independent DNS resolvers confirm
+   delegation, Render API routing and Resend records.
+5. Attach `probu.dev` as the Pages custom domain. Set the apex to the
+   Pages CNAME `probu-app.pages.dev` and verify certificate provisioning.
+   Set `www` to a proxied CNAME to `probu.dev` and enable the exact-host
+   redirect to `https://probu.dev`, preserving path and query. Keep the
+   Render API CNAME DNS-only and preserve all four Resend records. Retest
+   the actual production frontend on desktop and mobile, including
+   completed Google and GitHub OAuth sign-ins, password auth and mail,
+   sessions and CORS, authenticated attachments and Vault, realtime
+   collaboration, Tasks, Chat, Documents, Canvas and external MCP.
+6. Roll back on critical failure. Disable the Cloudflare `www` redirect
+   and restore the DNS-only apex A `75.2.60.5` and `www` CNAME
+   `probu-vijay.netlify.app` if the frontend cutover fails. For
+   delegation failure restore the four Name.com nameservers listed
+   above. Preserve API and Resend records and confirm public HTTPS after
+   rollback. Once verification passes, update the plan, index, operations
+   guide and roadmap with the production deploy IDs, commit, checked
+   URLs, actual costs and remaining limitations.
