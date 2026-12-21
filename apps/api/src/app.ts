@@ -1,3 +1,5 @@
+import { notificationRoutes } from "./notifications/routes.js";
+import type { pushDelivery } from "./notifications/push.js";
 import { splitOrigin } from "./http/split-origin.js";
 import { mcpEndpoint } from "./mcp/endpoint.js";
 import { agentService } from "./agents/service.js";
@@ -105,6 +107,7 @@ export function createApp(options: {
   trustedProxy?: string;
   remoteWebDirectory?: string;
   realtime?: ReturnType<typeof projectRealtime>;
+  push?: ReturnType<typeof pushDelivery>;
   files?: FileService;
   vaultKey?: VaultCrypto;
   vault?: ReturnType<typeof vaultService>;
@@ -161,13 +164,20 @@ export function createApp(options: {
     });
     next();
   });
+  const publishChat = (
+    event: Parameters<ReturnType<typeof projectRealtime>["publishChat"]>[0],
+  ) => {
+    options.realtime?.publishChat(event);
+    if (event.messageId) options.push?.wake();
+  };
   if (database)
     app.use(
       "/api/mcp",
       mcpEndpoint(database.db, {
         origin: authOrigin,
         publish: options.realtime?.publish,
-        publishChat: options.realtime?.publishChat,
+        publishChat,
+        queueNative: Boolean(options.push),
         collaboration: options.collaboration,
       }),
     );
@@ -437,7 +447,12 @@ export function createApp(options: {
         })
       : undefined,
     chat: database
-      ? chatService(database.db, options.realtime?.publishChat, options.files)
+      ? chatService(
+          database.db,
+          publishChat,
+          options.files,
+          Boolean(options.push),
+        )
       : undefined,
     canvas: database
       ? canvasService(database.db, options.realtime?.publish)
@@ -515,8 +530,39 @@ export function createApp(options: {
       },
     );
   }
+  if (database && auth) {
+    app.use(
+      "/api/notifications",
+      async (request, response, next) => {
+        if (request.path === "/summary" && request.method === "GET")
+          return next();
+        if (
+          !["GET", "HEAD"].includes(request.method) &&
+          (request.get("origin") !== webOrigin ||
+            request.get("sec-fetch-site") === "cross-site")
+        )
+          throw new ProjectError(403, "NOTIFICATION_REQUEST_FORBIDDEN");
+        const current = await readHumanSession(request, response);
+        if (!current) throw new ProjectError(401, "SIGN_IN_REQUIRED");
+        response.locals.notificationIdentity = {
+          userId: current.user.id,
+          sessionId: current.session.id,
+        };
+        next();
+      },
+      notificationRoutes(
+        database.db,
+        options.push,
+        options.realtime?.notificationSettingsChanged,
+      ),
+    );
+  }
   app.use("/api", (request, response, next) => {
-    if (!/^\/(?:projects|project-invitations)(?:\/|$)/.test(request.path))
+    if (
+      !/^\/(?:projects|project-invitations|notifications)(?:\/|$)/.test(
+        request.path,
+      )
+    )
       return next();
     return projectApi(request, response, next);
   });
@@ -536,7 +582,7 @@ export function createApp(options: {
       return;
     }
     if (
-      /^\/api\/(?:projects|project-invitations)(?:\/|[?]|$)/.test(
+      /^\/api\/(?:projects|project-invitations|notifications)(?:\/|[?]|$)/.test(
         _request.originalUrl,
       )
     ) {

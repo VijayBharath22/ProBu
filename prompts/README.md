@@ -31,6 +31,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 22 | [Live project visual rollout](22-live-project-visual-rollout.md) | done | Now · Verified signed-in project visual refinements |
 | 23 | [Live Chat threads](23-live-chat-threads.md) | done | Verified in isolation · Migration applied to Neon development |
 | 24 | [Split Frontend and Backend Deployment, Custom Domain Integration and Authentication Reliability](24-split-deployment-and-authentication-reliability.md) | done | Stage 2 verified · Cloudflare Pages live at probu.dev |
+| 25 | [Notifications, Chat UX & PWA Integration](25-notifications-chat-ux-and-pwa-integration.md) | approved | Stage A accepted · Stage B local review · Native device checks pending |
 
 ## Status and workflow
 

@@ -1,3 +1,5 @@
+import { pushDelivery } from "./notifications/push.js";
+import { pushConfig, webPushTransport } from "./notifications/transport.js";
 import { readVaultEnvironmentKey, readVaultKey } from "./vault/crypto.js";
 import { vaultService } from "./vault/service.js";
 import { createServer } from "node:http";
@@ -116,6 +118,11 @@ async function start() {
     database && auth
       ? projectRealtime(database.db, auth, webOrigin)
       : undefined;
+  const pushSettings = !publicDemo ? pushConfig(process.env) : undefined;
+  const push =
+    database && auth && pushSettings
+      ? pushDelivery(database.db, pushSettings, webPushTransport(pushSettings))
+      : undefined;
   const storageRoot = publicDemo ? undefined : filesEnv.root;
   const durable = !publicDemo && filesEnv.driver === "r2";
   const projection =
@@ -199,6 +206,7 @@ async function start() {
     vault,
     webOrigin,
     realtime,
+    push,
     collaboration,
     files,
     database: database || undefined,
@@ -242,6 +250,7 @@ async function start() {
   server.listen(env.port, host, () => {
     console.log(`API listening at http://${host}:${env.port}`);
     files?.start();
+    push?.wake();
     projection?.start();
     if (vault && vaultKey) {
       vaultTimer = setInterval(() => {
@@ -277,6 +286,7 @@ async function start() {
         console.error("HTTP server shutdown failed.");
         process.exitCode = 1;
       }
+      await push?.close();
       await files?.close().catch(() => {
         console.error("File service shutdown failed.");
         process.exitCode = 1;

@@ -1,0 +1,61 @@
+.notification-stack {
+  position: fixed;
+  z-index: var(--ll-z-toast, 1100);
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 10px;
+  width: min(360px, calc(100vw - 32px));
+}
+.notification-toast {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  background: var(--paper-card, #fff9e9);
+  color: var(--ink, #243c36);
+  border: 1px solid var(--ink, #243c36);
+  box-shadow: 3px 4px 0 var(--rule, #9db8a7);
+  border-radius: 7px;
+  touch-action: pan-y;
+}
+.notification-toast a {
+  flex: 1;
+}
+.notification-toast button {
+  align-self: start;
+  min-width: 32px;
+  min-height: 32px;
+}
+.notification-toast p {
+  margin-top: 5px;
+  font-size: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  .notification-toast {
+    background: var(--ink, #243c36);
+    color: var(--paper-card, #fff9e9);
+    border-color: var(--rule, #9db8a7);
+  }
+}
+
+.notification-toast {
+  transform: translateX(var(--notification-offset, 0px));
+  transition: transform 160ms ease-out;
+}
+.notification-toast[data-dragging] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-toast {
+    transition: none;
+  }
+}
+
+.notification-toast a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notification-toast button {
+  min-width: 44px;
+  min-height: 44px;
+}

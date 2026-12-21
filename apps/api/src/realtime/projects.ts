@@ -29,6 +29,7 @@ type Subscription = Identity & {
   chatAttempt?: number;
   conversation?: ChatSubscription;
   chatWatch?: boolean;
+  accountProjects?: Set<string>;
   watchAttempt?: number;
   vaultWatch?: boolean;
   typingUntil?: number;
@@ -37,6 +38,8 @@ type Subscription = Identity & {
 };
 type Events = {
   subscribe: (input: unknown, reply: Ack) => void;
+  "project:unsubscribe": () => void;
+  "notifications:watch": (reply: Ack) => void;
   "chat:subscribe": (input: unknown, reply: Ack) => void;
   "chat:unsubscribe": () => void;
   "chat:watch": (enabled: unknown, reply: Ack) => void;
@@ -45,6 +48,12 @@ type Events = {
 };
 type Updates = {
   "project:changed": (event: ProjectInvalidation) => void;
+  "notifications:unread": () => void;
+  "notifications:reset": () => void;
+  "notifications:settings": () => void;
+  "notifications:message": (
+    hint: ChatSubscription & { messageId: string; threadRootId?: string },
+  ) => void;
   "vault:changed": () => void;
   "project:access-lost": () => void;
   "chat:access-lost": (room: ChatSubscription) => void;
@@ -175,6 +184,8 @@ export function projectRealtime(
     for (const socket of io.sockets.sockets.values()) {
       const id = socket.data.projectId;
       if (id) await revalidate(socket, id);
+      else if (socket.data.accountProjects)
+        await check(socket, "00000000-0000-4000-8000-000000000000", () => {});
     }
   }
 
@@ -273,16 +284,49 @@ export function projectRealtime(
       pendingChat.clear();
       pendingPresence.clear();
       const notified = new Set<string>();
+      const accountNotified = new Set<string>();
       for (const {
         projectId,
         conversationId,
         change,
         actorId,
         kind,
+        messageId,
+        threadRootId,
       } of events) {
         const scope = { projectId, conversationId };
         if (kind === "shared" && (change === "message" || change === "created"))
           publish({ projectId, domain: "chat" });
+        if (change !== "reaction" && change !== "created") {
+          for (const socket of candidateSockets("notifications")) {
+            if (
+              (!messageId && accountNotified.has(socket.id)) ||
+              !socket.data.accountProjects?.has(projectId) ||
+              (change === "read" && socket.data.userId !== actorId)
+            )
+              continue;
+            await check(
+              socket,
+              projectId,
+              (_member, allowed) => {
+                if (!allowed) return;
+                if ((change === "message" && !messageId) || change === "read")
+                  socket.emit("notifications:reset");
+                if (messageId && actorId !== socket.data.userId)
+                  socket.emit("notifications:message", {
+                    ...scope,
+                    messageId,
+                    threadRootId,
+                  });
+                if (!accountNotified.has(socket.id)) {
+                  accountNotified.add(socket.id);
+                  socket.emit("notifications:unread");
+                }
+              },
+              scope,
+            );
+          }
+        }
         for (const socket of candidateSockets(room(projectId))) {
           if (!socket.data.chatWatch) continue;
           const active = matches(socket, scope);
@@ -329,7 +373,10 @@ export function projectRealtime(
 
   function publishChat(event: ChatChange) {
     if (!io) return;
-    const key = event.change === "read" ? event.actorId : event.change;
+    const key =
+      event.change === "read"
+        ? event.actorId
+        : (event.messageId ?? event.change);
     pendingChat.set(`${chatRoom(event)}:${event.change}:${key}`, event);
     scheduleChat();
   }
@@ -340,6 +387,21 @@ export function projectRealtime(
     try {
       for (const [key, event] of pendingEvents) {
         pendingEvents.delete(key);
+        if (event.domain === "members") {
+          for (const socket of candidateSockets("notifications")) {
+            await check(socket, event.projectId, (member) => {
+              const projects = socket.data.accountProjects;
+              if (!projects) return;
+              const previously = projects.has(event.projectId);
+              if (member) projects.add(event.projectId);
+              else projects.delete(event.projectId);
+              if (previously || member) {
+                socket.emit("notifications:reset");
+                socket.emit("notifications:unread");
+              }
+            });
+          }
+        }
         const sockets = io?.sockets.adapter.rooms.get(room(event.projectId));
         for (const socketId of [...(sockets ?? [])]) {
           const socket = io?.sockets.sockets.get(socketId);
@@ -424,6 +486,44 @@ export function projectRealtime(
       }
     });
     io.on("connection", (socket) => {
+      socket.on("project:unsubscribe", () => {
+        socket.data.attempt++;
+        socket.data.vaultWatch = false;
+        socket.data.chatWatch = false;
+        leaveChat(socket);
+        if (socket.data.projectId)
+          void socket.leave(room(socket.data.projectId));
+        socket.data.projectId = undefined;
+      });
+      socket.on("notifications:watch", (reply) => {
+        if (typeof reply !== "function") return;
+        if (socket.data.accountProjects) return reply({ ok: true });
+        const { userId, sessionId } = socket.data;
+        void db
+          .select({ projectId: projectMemberships.projectId })
+          .from(session)
+          .leftJoin(
+            projectMemberships,
+            eq(projectMemberships.userId, session.userId),
+          )
+          .where(
+            and(
+              eq(session.id, sessionId),
+              eq(session.userId, userId),
+              gt(session.expiresAt, sql`clock_timestamp() at time zone 'UTC'`),
+            ),
+          )
+          .then((rows) => {
+            if (!socket.connected) return;
+            if (!rows.length) return reply({ ok: false });
+            socket.data.accountProjects = new Set(
+              rows.flatMap(({ projectId }) => (projectId ? [projectId] : [])),
+            );
+            void socket.join("notifications");
+            reply({ ok: true });
+          })
+          .catch(() => reply({ ok: false }));
+      });
       socket.on("vault:watch", (enabled) => {
         socket.data.vaultWatch =
           enabled === true && Boolean(socket.data.projectId);
@@ -563,6 +663,14 @@ export function projectRealtime(
     attach,
     publish,
     publishChat,
+    notificationSettingsChanged(userId: string) {
+      for (const socket of candidateSockets("notifications")) {
+        if (socket.data.userId === userId) {
+          socket.emit("notifications:reset");
+          socket.emit("notifications:settings");
+        }
+      }
+    },
     revoke,
     async close() {
       clearInterval(timer);

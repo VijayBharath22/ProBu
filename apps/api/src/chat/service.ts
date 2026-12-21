@@ -7,6 +7,7 @@ import type {
   chatSend,
   chatPage,
   chatSearch,
+  chatSurfaceRead,
   chatLinksPage,
   createChatChannel,
 } from "@probu/contracts";
@@ -28,8 +29,10 @@ import type { z } from "zod";
 import {
   chatConversations as conversations,
   chatMessages as messages,
+  chatMentionTargets,
   chatReactions as reactions,
   chatReadStates as reads,
+  chatSurfaceReads as surfaceReads,
   chatSharedActivity as activity,
   projectMemberships as members,
   user,
@@ -60,6 +63,9 @@ export type ChatChange = ChatSubscription & {
   kind: Conversation["kind"];
   change: "created" | "message" | "reaction" | "read";
   actorId: string;
+  messageId?: string;
+  threadRootId?: string;
+  updatedOnly?: boolean;
 };
 type Publish = (event: ChatChange) => void;
 const now = sql`clock_timestamp()`;
@@ -76,6 +82,21 @@ const peerId = (
   actor: HumanActor,
 ) => sql<string>`case when ${conversations.firstUser} = ${actor.id}
   then ${conversations.secondUser} else ${conversations.firstUser} end`;
+function unreadCount(actor: HumanActor) {
+  return sql<number>`(select count(*) from ${messages}
+    where ${messages.projectId} = ${conversations.projectId}
+    and ${messages.conversationId} = ${conversations.id}
+    and ${messages.createdAt} >= (select ${members.joinedAt} from ${members}
+      where ${members.projectId} = ${conversations.projectId} and ${members.userId} = ${actor.id})
+    and ${messages.sequence} > greatest(coalesce(${reads.sequence}, 0), coalesce((
+      select ${surfaceReads.sequence} from ${surfaceReads}
+      where ${surfaceReads.conversationId} = ${conversations.id}
+        and ${surfaceReads.userId} = ${actor.id}
+        and ${surfaceReads.surfaceId} = coalesce(${messages.threadRootId}, ${conversations.id})
+    ), 0))
+    and ${messages.deletedAt} is null and ${messages.authorId} <> ${actor.id})`;
+}
+
 const messageDate =
   sql<Date>`date_trunc('milliseconds', ${messages.createdAt})`.mapWith(
     messages.createdAt,
@@ -112,6 +133,7 @@ export function chatService(
   db: Database,
   publish?: Publish,
   files?: Pick<FileService, "policy" | "interrupt">,
+  queueNative = false,
 ) {
   function read<T>(
     actor: HumanActor,
@@ -191,14 +213,22 @@ export function chatService(
     actor: ChatActor,
     row: Conversation,
     change: ChatChange["change"],
+    messageId?: string,
+    threadRootId?: string,
   ) {
-    publish?.({
-      projectId: row.projectId,
-      conversationId: row.id,
-      kind: row.kind,
-      change,
-      actorId: actor.id,
-    });
+    try {
+      publish?.({
+        projectId: row.projectId,
+        conversationId: row.id,
+        kind: row.kind,
+        change,
+        actorId: actor.id,
+        messageId,
+        threadRootId,
+      });
+    } catch {
+      console.error("Chat realtime invalidation failed.");
+    }
   }
 
   async function record(
@@ -225,6 +255,22 @@ export function chatService(
     selected: Message[],
   ) {
     if (selected.length === 0) return [];
+    const mentionRows = await tx
+      .select({
+        messageId: chatMentionTargets.messageId,
+        id: user.id,
+        name: user.name,
+      })
+      .from(chatMentionTargets)
+      .innerJoin(user, eq(user.id, chatMentionTargets.userId))
+      .where(
+        inArray(
+          chatMentionTargets.messageId,
+          selected
+            .filter((message) => !message.deletedAt)
+            .map((message) => message.id),
+        ),
+      );
     const quotedIds = selected.flatMap((m) => (m.quoteId ? [m.quoteId] : []));
     const quoted = quotedIds.length
       ? await tx
@@ -308,6 +354,11 @@ export function chatService(
           : m.quoteId
             ? { available: false as const }
             : null,
+        mentions: m.deletedAt
+          ? []
+          : mentionRows
+              .filter((target) => target.messageId === m.id)
+              .map(({ id, name }) => ({ id, name })),
         reactions: reactionRows
           .filter((r) => r.messageId === m.id)
           .map((r) => ({
@@ -513,6 +564,70 @@ export function chatService(
         { isolationLevel: "repeatable read", accessMode: "read only" },
       );
     },
+    unreadSummary(actor: HumanActor) {
+      if (actor.kind !== "human") throw chatUnavailable();
+      return db
+        .select({
+          projectId: conversations.projectId,
+          unread: sql<number>`sum(${unreadCount(actor)})`.mapWith(Number),
+        })
+        .from(conversations)
+        .leftJoin(
+          reads,
+          and(
+            eq(reads.conversationId, conversations.id),
+            eq(reads.userId, actor.id),
+          ),
+        )
+        .where(chatScope(db, actor, conversations.projectId))
+        .groupBy(conversations.projectId);
+    },
+    async advanceSurface(
+      actor: HumanActor,
+      projectId: string,
+      id: string,
+      input: z.infer<typeof chatSurfaceRead>,
+    ) {
+      const value = BigInt(input.sequence);
+      const { row, changed } = await write(actor, projectId, async (tx) => {
+        const row = await requireConversation(tx, actor, projectId, id);
+        const [viewed] = await tx
+          .select({ id: messages.id })
+          .from(messages)
+          .where(
+            and(
+              messageScope(row),
+              eq(messages.sequence, value),
+              input.threadRootId
+                ? eq(messages.threadRootId, input.threadRootId)
+                : isNull(messages.threadRootId),
+            ),
+          );
+        if (!viewed) throw chatUnavailable();
+        const changed = await tx
+          .insert(surfaceReads)
+          .values({
+            projectId,
+            conversationId: id,
+            userId: actor.id,
+            surfaceId: input.threadRootId ?? id,
+            sequence: value,
+          })
+          .onConflictDoUpdate({
+            target: [
+              surfaceReads.conversationId,
+              surfaceReads.userId,
+              surfaceReads.surfaceId,
+            ],
+            set: { sequence: value },
+            setWhere: lt(surfaceReads.sequence, value),
+          })
+          .returning({ id: surfaceReads.conversationId });
+        return { row, changed: changed.length > 0 };
+      });
+      if (changed) notify(actor, row, "read");
+      return { id };
+    },
     list(actor: HumanActor, projectId: string) {
       return read(actor, projectId, async (tx) => {
         const rows = await tx
@@ -522,14 +637,7 @@ export function chatService(
             name: conversations.name,
             seedKey: conversations.seedKey,
             peer: { id: peer.id, name: peer.name },
-            unread: sql<number>`(select count(*) from ${messages}
-            where ${messages.projectId} = ${conversations.projectId} and ${messages.conversationId} = ${conversations.id}
-            and ${messages.createdAt} >= (select ${members.joinedAt} from ${members}
-              where ${members.projectId} = ${projectId} and ${members.userId} = ${actor.id})
-            and ${messages.sequence} > coalesce(${reads.sequence}, 0)
-            and ${messages.deletedAt} is null and ${messages.authorId} <> ${actor.id})`.mapWith(
-              Number,
-            ),
+            unread: unreadCount(actor).mapWith(Number),
           })
           .from(conversations)
           .leftJoin(peer, eq(peer.id, peerId(actor)))
@@ -706,6 +814,7 @@ export function chatService(
       if (
         actor.kind === "agent" &&
         (rawInput.attachmentIds?.length ||
+          rawInput.mentionIds?.length ||
           rawInput.threadRootId ||
           !rawInput.body.trim())
       )
@@ -718,6 +827,9 @@ export function chatService(
         .update(
           JSON.stringify({
             body: input.body,
+            ...(input.mentionIds?.length && {
+              mentionIds: [...input.mentionIds].sort(),
+            }),
             quoteId: input.quoteId ?? null,
             attachmentIds: input.attachmentIds,
             ...(input.threadRootId && { threadRootId: input.threadRootId }),
@@ -755,10 +867,26 @@ export function chatService(
               : prior.body === input.body &&
                 prior.quoteId === (input.quoteId ?? null) &&
                 prior.threadRootId === (input.threadRootId ?? null) &&
-                input.attachmentIds.length === 0;
+                input.attachmentIds.length === 0 &&
+                !input.mentionIds?.length;
           if (!matches || prior.conversationId !== row.id)
             throw new ProjectError(409, "CHAT_SUBMISSION_CONFLICT");
           return { receipt: { id: prior.id }, row, created: false };
+        }
+        const mentionIds = input.mentionIds ?? [];
+        if (mentionIds.length) {
+          if (row.kind === "dm" || mentionIds.includes(actor.id))
+            throw chatUnavailable();
+          const eligible = await tx
+            .select({ id: members.userId })
+            .from(members)
+            .where(
+              and(
+                eq(members.projectId, projectId),
+                inArray(members.userId, mentionIds),
+              ),
+            );
+          if (eligible.length !== mentionIds.length) throw chatUnavailable();
         }
         if (input.quoteId) await requireMessage(tx, row, input.quoteId);
         if (input.threadRootId) {
@@ -779,6 +907,7 @@ export function chatService(
             submissionId: input.submissionId,
             attachmentCount: input.attachmentIds.length,
             attachmentFingerprint: fingerprint,
+            notificationPendingAt: queueNative ? now : null,
             projectId,
             conversationId: id,
             sequence,
@@ -786,6 +915,13 @@ export function chatService(
             createdAt: now,
           })
           .returning({ id: messages.id });
+        if (mentionIds.length) {
+          await tx
+            .insert(chatMentionTargets)
+            .values(
+              mentionIds.map((userId) => ({ userId, messageId: receipt!.id })),
+            );
+        }
         if (input.attachmentIds.length)
           await attachFiles(
             tx,
@@ -798,7 +934,14 @@ export function chatService(
           );
         return { receipt: receipt!, row, created: true };
       });
-      if (result.created) notify(actor, result.row, "message");
+      if (result.created)
+        notify(
+          actor,
+          result.row,
+          "message",
+          result.receipt.id,
+          input.threadRootId,
+        );
       return result.receipt;
     },
     async changeMessage(

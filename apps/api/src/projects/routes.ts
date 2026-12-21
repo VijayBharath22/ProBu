@@ -1,3 +1,4 @@
+import { chatUnreadSummary } from "@probu/contracts";
 import type { agentService } from "../agents/service.js";
 import { canvasRoutes } from "../canvas/routes.js";
 import type { canvasService } from "../canvas/service.js";
@@ -101,6 +102,18 @@ export function projectRoutes(options: {
       "/projects/:projectId/overview",
       overviewRoutes(options.overview),
     );
+  if (options.chat) {
+    const chat = options.chat;
+    router.get("/notifications/summary", async (_request, response) => {
+      response.set("Cache-Control", "private, no-store");
+      response.json({
+        userId: (response.locals.humanActor as HumanActor).id,
+        projects: chatUnreadSummary.parse(
+          await chat.unreadSummary(response.locals.humanActor),
+        ),
+      });
+    });
+  }
   if (options.chat)
     router.use(
       "/projects/:projectId/chat",

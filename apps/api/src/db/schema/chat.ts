@@ -85,6 +85,7 @@ export const chatMessages = pgTable(
     body: text(),
     attachmentCount: integer("attachment_count").default(0).notNull(),
     attachmentFingerprint: text("attachment_fingerprint"),
+    notificationPendingAt: time("notification_pending_at"),
     quoteId: uuid("quote_id"),
     threadRootId: uuid("thread_root_id"),
     submissionId: uuid("submission_id").notNull(),
@@ -95,6 +96,9 @@ export const chatMessages = pgTable(
     deletedBy: text("deleted_by").references(() => user.id),
   },
   (t) => [
+    index("chat_notification_pending")
+      .on(t.notificationPendingAt)
+      .where(sql`${t.notificationPendingAt} is not null`),
     unique("chat_message_scope").on(t.projectId, t.conversationId, t.id),
     unique("chat_message_sequence").on(
       t.projectId,
@@ -191,6 +195,37 @@ export const chatReadStates = pgTable(
         chatMessages.sequence,
       ],
       name: "chat_read_message",
+    }),
+  ],
+);
+
+// The existing conversation cursor is the historical baseline and the explicit
+// "mark conversation as read" cursor. Opening one surface advances only that surface.
+export const chatSurfaceReads = pgTable(
+  "chat_surface_reads",
+  {
+    projectId: uuid("project_id").notNull(),
+    conversationId: uuid("conversation_id").notNull(),
+    userId: text("user_id").notNull(),
+    surfaceId: uuid("surface_id").notNull(),
+    sequence: sequence("sequence").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.conversationId, t.userId, t.surfaceId] }),
+    index("chat_surface_read_membership_idx").on(t.projectId, t.userId),
+    foreignKey({
+      columns: [t.projectId, t.userId],
+      foreignColumns: [projectMemberships.projectId, projectMemberships.userId],
+      name: "chat_surface_read_membership",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.projectId, t.conversationId, t.sequence],
+      foreignColumns: [
+        chatMessages.projectId,
+        chatMessages.conversationId,
+        chatMessages.sequence,
+      ],
+      name: "chat_surface_read_message",
     }),
   ],
 );

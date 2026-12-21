@@ -31,6 +31,25 @@ export function remoteWeb(directory: string) {
     next();
   });
 
+  for (const [path, type] of [
+    ["/notifications-worker.js", "application/javascript"],
+    ["/manifest.webmanifest", "application/manifest+json"],
+  ]) {
+    router.get(path!, (_request, response) => {
+      response.set({ "Cache-Control": "no-store", "Content-Type": type! });
+      response.sendFile(resolve(directory, path!.slice(1)));
+    });
+  }
+  router.get(/^\/notifications\/open\/[a-f0-9-]{36}$/, (_request, response) => {
+    response.set("Cache-Control", "no-store");
+    response.sendFile(resolve(directory, "index.html"));
+  });
+  for (const size of [192, 512]) {
+    router.get("/pwa-" + size + ".png", (_request, response) => {
+      response.set("Cache-Control", "no-cache");
+      response.sendFile(resolve(directory, "pwa-" + size + ".png"));
+    });
+  }
   // Serve static files only from the build's two public asset directories.
   router.use(/^\/(?:assets|licenses)(?=\/)/, (request, response, next) => {
     if (

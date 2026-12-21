@@ -1,3 +1,4 @@
+import { UnreadBadge, useUnread } from "../notifications/account-realtime";
 import {
   type ReactNode,
   useCallback,
@@ -57,6 +58,7 @@ export function WorkspaceLayout({
   previewLoading?: { chat: ReactNode; tasks: ReactNode };
 }) {
   const { project } = data;
+  const unread = useUnread(project.slug);
   const preview = import.meta.env.DEV && data.preview;
   const { pathname, key } = useLocation();
   const matches = useMatches();
@@ -205,9 +207,10 @@ export function WorkspaceLayout({
   }, [drawerLocation, key]);
 
   useEffect(() => {
-    document.title = module
+    const base = module
       ? `${module.label} · ${project.name} · ProBu`
       : `${project.name} · ProBu`;
+    document.title = base;
 
     if (previousPath.current !== pathname) {
       previousPath.current = pathname;
@@ -252,6 +255,27 @@ export function WorkspaceLayout({
                   <Icon name="book-open" size={22} />
                   <span>ProBu</span>
                 </Link>
+                {!preview && (
+                  <div className="workspace-mobile-unread">
+                    <Link
+                      to={projectPath(project, "chat")}
+                      aria-label={`Chat, ${unread.active} unread in this project`}
+                    >
+                      <Icon name="message-square" size={19} />
+                      <UnreadBadge count={unread.active} />
+                    </Link>
+                    {unread.other > 0 && (
+                      <button
+                        type="button"
+                        aria-label={`${unread.other} unread in other projects. Open workspace navigation`}
+                        onClick={openNavigation}
+                      >
+                        <Icon name="folder" size={19} />
+                        <UnreadBadge count={unread.other} other />
+                      </button>
+                    )}
+                  </div>
+                )}
                 {preview && (
                   <span className="workspace-caption workspace-preview">
                     Dev preview
@@ -354,6 +378,21 @@ export function WorkspaceLayout({
             </Paper>
           )}
 
+          {immersive && unread.total > 0 && (
+            <button
+              className="workspace-immersive-unread"
+              type="button"
+              onClick={openNavigation}
+              aria-label={`${unread.active} unread in this project, ${unread.other} in other projects. Open navigation`}
+            >
+              Chat <UnreadBadge count={unread.active} />
+              {unread.other > 0 && (
+                <>
+                  Other projects <UnreadBadge count={unread.other} other />
+                </>
+              )}
+            </button>
+          )}
           <main
             id="workspace-content"
             className="workspace-content"

@@ -33,13 +33,15 @@ export const chatSend = z
     body: optionalBody,
     attachmentIds: z.array(id).max(maxAttachments).default([]),
     quoteId: id.optional(),
+    mentionIds: z.array(humanId).max(10).optional(),
     threadRootId: id.optional(),
     submissionId: id,
   })
   .refine(
-    ({ body, attachmentIds }) =>
+    ({ body, attachmentIds, mentionIds }) =>
       (body.trim().length > 0 || attachmentIds.length > 0) &&
-      new Set(attachmentIds).size === attachmentIds.length,
+      new Set(attachmentIds).size === attachmentIds.length &&
+      (!mentionIds || new Set(mentionIds).size === mentionIds.length),
   );
 export const chatEdit = z.object({ body: optionalBody, version });
 export const chatDelete = z.object({ version });
@@ -52,6 +54,16 @@ export const chatReaction = z.object({
     ),
 });
 export const chatRead = z.object({ sequence: chatSequence });
+export const chatSurfaceRead = z.strictObject({
+  sequence: chatSequence,
+  threadRootId: id.optional(),
+});
+export const chatUnreadSummary = z.array(
+  z.object({
+    projectId: id,
+    unread: z.number().int().nonnegative(),
+  }),
+);
 const pageSize = z.coerce.number().int().min(1).max(100).default(40);
 export const chatPage = z
   .object({
@@ -128,6 +140,7 @@ export const chatMessage = z.object({
     ])
     .nullable(),
   reactions: z.array(chatReaction.extend({ actor: chatPerson })),
+  mentions: z.array(z.object({ id: humanId, name: z.string() })).default([]),
   attachments: z.array(attachment).default([]),
 });
 export const chatHistory = z.object({

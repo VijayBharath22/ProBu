@@ -1570,3 +1570,20 @@ a.chat-artifact:hover {
     transition: none;
   }
 }
+.chat-mentions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chat-mentions span {
+  background: var(--highlight);
+  color: var(--ink);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.chat-mention-picker fieldset {
+  display: grid;
+  max-height: 150px;
+  overflow: auto;
+}

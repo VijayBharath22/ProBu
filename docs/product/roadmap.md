@@ -1,7 +1,7 @@
 # ProBu — Living Roadmap
 
 **Destination:** `docs/product/roadmap.md`  
-**Updated:** 2026-12-20\
+**Updated:** 2026-12-21\
 **Status:** Advisory priorities, not an implementation instruction or fixed schedule.  
 **Companion documents:** [Product requirements](requirements.md) · [Technology specification](../architecture/tech-stack.md) · [Agent instructions](../../AGENTS.md)
 
@@ -16,7 +16,13 @@ This is a shared guide for the developer and coding agents to understand what is
 
 Move items between sections when priorities or prerequisites materially change. Split or combine work as useful; update milestone status only with evidence. Record significant sequencing changes and their reason in the short change log below; do not rewrite the roadmap for every small fix. Changes to approved scope, stack or security rules need user approval and corresponding specification updates. For substantial features, use the plan template when appropriate; for small changes, implement and verify directly. AdMuse is inspiration only.
 
-## Now — Frontend refinement and portfolio readiness
+## Now — Everyday Chat usability
+
+With the hosted deployment complete, [Plan 25](../../prompts/25-notifications-chat-ux-and-pwa-integration.md) proposes responsive Chat interactions, global message alerts, unread indicators and PWA support in independently testable stages. Stage A is approved to proceed first. Production release requires separate approval.
+
+Built-in AI, hybrid RAG and Project Intelligence remain temporarily deferred while everyday usability takes priority. Their approved scope and privacy prerequisites remain in Later. Existing MCP collaboration remains part of the working core.
+
+### Recent frontend and Chat work
 
 Refine the live Looseleaf workspace around the accepted previews, with real data
 and the existing collaboration and MCP foundation. [Plan 20](../../prompts/20-frontend-refinement-and-portfolio-readiness.md)
@@ -25,11 +31,7 @@ Canvas, and Documents. Implementation is approved in slices. Gallery review and 
 evidence precede each live integration. The approved shared shell is integrated.
 The approved sign-in design is integrated at `/sign-in`. [Plan 21](../../prompts/21-notebook-overview.md) records the approved notebook Overview, using a single-screen desktop spread and a continuous mobile page. [Plan 22](../../prompts/22-live-project-visual-rollout.md) verifies the approved project visuals together on signed-in desktop and mobile routes.
 
-[Plan 23](../../prompts/23-live-chat-threads.md) adds persistent, one-level threads to signed-in Chat. The migration and collaboration flows passed isolated verification. Migration `0009` is applied to Neon development. Other existing instances need it before running the updated app.
-
-Built-in AI, hybrid RAG and Project Intelligence are temporarily deferred while
-this work takes priority. Their approved scope and privacy prerequisites remain
-in Later. Existing MCP collaboration remains part of the working core.
+[Plan 23](../../prompts/23-live-chat-threads.md) adds persistent, one-level threads to signed-in Chat. The migration and collaboration flows passed isolated verification. Migration `0009` is applied to Neon development and the [Plan 24 hosted target](../../prompts/24-split-deployment-and-authentication-reliability.md#stage-1-hosted-release). Other existing instances need it before running the updated app.
 
 ## Next — Make the first useful collaboration slice
 
@@ -149,6 +151,8 @@ Milestone order is flexible where prerequisites allow. No dates or mandatory pha
 Playwright can be used for screenshots/browser verification without creating an automated E2E suite. React Testing Library, MSW, coverage reports and Testcontainers are optional/deferred. Lefthook, extensive CI, k6, CodeQL, Trivy, Storybook, Turborepo, Redis and advanced observability remain deferred until a real need. Keep Git history and reviewed database migrations from their first use; never reset production data to make tests pass.
 
 ## Significant roadmap changes
+
+- 2026-12-21 — After the Plan 24 deployment, prioritized everyday Chat usability through [Plan 25](../../prompts/25-notifications-chat-ux-and-pwa-integration.md). RAG and advanced AI remain deferred. The user approved Stage A first and Stage B to follow, with a separate production release gate.
 
 - 2026-12-20 — Prioritized the live Looseleaf refinement and portfolio readiness after MCP acceptance. Temporarily postponed built-in AI, RAG and Project Intelligence to bring the existing workspace closer to its accepted previews. [Plan 20](../../prompts/20-frontend-refinement-and-portfolio-readiness.md) is approved for staged implementation.
 

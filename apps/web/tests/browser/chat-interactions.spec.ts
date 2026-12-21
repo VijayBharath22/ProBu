@@ -53,7 +53,7 @@ test("desktop double click quotes while the hover picker keeps its original cont
 test("mobile tap, double tap, recents and outside dismissal", async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== "touch");
+  test.skip(!info.project.use.hasTouch);
   const pt = await targetPoint(page);
   await page.touchscreen.tap(pt.x, pt.y);
   await expect(picker(page)).toBeHidden();
@@ -62,7 +62,9 @@ test("mobile tap, double tap, recents and outside dismissal", async ({
   await expect(message(page)).toHaveAttribute("data-reaction-target", "true");
   if (process.env.PROBU_CHAT_EVIDENCE_DIR)
     await page.screenshot({
-      path: process.env.PROBU_CHAT_EVIDENCE_DIR + "/mobile-picker.png",
+      path:
+        process.env.PROBU_CHAT_EVIDENCE_DIR +
+        `/mobile-${info.project.name === "touch-dark" ? "dark-" : ""}picker.png`,
     });
   await picker(page).getByRole("menuitem", { name: "Celebration" }).tap();
   await expect(picker(page)).toBeHidden();
@@ -82,7 +84,7 @@ test("mobile tap, double tap, recents and outside dismissal", async ({
 test("mobile long press, cancellation and swipe quote", async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== "touch");
+  test.skip(!info.project.use.hasTouch);
   const session = await page.context().newCDPSession(page);
   const touch = (
     type: "touchStart" | "touchMove" | "touchCancel" | "touchEnd",
@@ -92,16 +94,18 @@ test("mobile long press, cancellation and swipe quote", async ({
       type,
       touchPoints: point ? [point] : [],
     });
-  const pt = await targetPoint(page);
+  let pt = await targetPoint(page);
   await touch("touchStart", pt);
   await expect(picker(page)).toBeVisible();
   await touch("touchEnd");
   await page.locator(".chat-compose").tap({ position: { x: 5, y: 5 } });
   await expect(picker(page)).toBeHidden();
+  pt = await targetPoint(page);
   await touch("touchStart", pt);
   await touch("touchMove", { x: pt.x + 25, y: pt.y });
   await touch("touchCancel");
   await expect(page.getByRole("button", { name: "Cancel reply" })).toBeHidden();
+  pt = await targetPoint(page);
   await touch("touchStart", pt);
   await touch("touchMove", { x: pt.x + 35, y: pt.y });
   await touch("touchMove", { x: pt.x + 70, y: pt.y });
@@ -114,6 +118,25 @@ test("mobile long press, cancellation and swipe quote", async ({
   await expect(composer(page)).toBeFocused();
   if (process.env.PROBU_CHAT_EVIDENCE_DIR)
     await page.screenshot({
-      path: process.env.PROBU_CHAT_EVIDENCE_DIR + "/mobile-quote.png",
+      path:
+        process.env.PROBU_CHAT_EVIDENCE_DIR +
+        `/mobile-${info.project.name === "touch-dark" ? "dark-" : ""}quote.png`,
     });
+});
+
+test("notification presentation is claimed atomically across tabs", async ({
+  page,
+}) => {
+  const second = await page.context().newPage();
+  await second.goto(previewChat);
+  const id = crypto.randomUUID();
+  const claim = (target: Page) =>
+    target.evaluate(async (messageId) => {
+      const module =
+        await import("/src/features/notifications/presentation-store.ts");
+      return module.claimPresentation(messageId);
+    }, id);
+  const results = await Promise.all([claim(page), claim(second)]);
+  expect(results.filter(Boolean)).toHaveLength(1);
+  await second.close();
 });

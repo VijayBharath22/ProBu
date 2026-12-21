@@ -1,3 +1,4 @@
+import { UnreadBadge, useUnread } from "../notifications/account-realtime";
 import { accountSettingsPath } from "@probu/contracts";
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
@@ -41,6 +42,7 @@ export function WorkspaceSidebar({
   onCurrentLink,
 }: SidebarProps) {
   const { project, projects, profile } = data;
+  const unread = useUnread(project.slug);
   const accountPath = data.preview
     ? projectPath(project, "account")
     : accountSettingsPath;
@@ -102,7 +104,12 @@ export function WorkspaceSidebar({
             <Button
               variant="ghost"
               className="workspace-row workspace-project-trigger"
-              aria-label={`Switch project, current project ${project.name}`}
+              aria-label={
+                `Switch project, current project ${project.name}` +
+                (unread.other
+                  ? `, ${unread.other} unread in other projects`
+                  : "")
+              }
               title={collapsed ? project.name : undefined}
             >
               <Icon
@@ -111,6 +118,7 @@ export function WorkspaceSidebar({
                 size={18}
               />
               <span className="workspace-sidebar-text">{project.name}</span>
+              <UnreadBadge count={unread.other} other />
               <Icon
                 name="chevron-down"
                 size={14}
@@ -143,6 +151,12 @@ export function WorkspaceSidebar({
                     data-project-color={option.appearance?.color}
                   />
                   <span className="min-w-0 flex-1 truncate">{option.name}</span>
+                  <UnreadBadge count={unread.counts.get(option.slug) ?? 0} />
+                  {Boolean(unread.counts.get(option.slug)) && (
+                    <span className="sr-only">
+                      {unread.counts.get(option.slug)} unread
+                    </span>
+                  )}
                   {option.slug === project.slug && <Icon name="check" />}
                 </Link>
               </DropdownMenuItem>
@@ -171,13 +185,21 @@ export function WorkspaceSidebar({
                 <NavLink
                   to={projectPath(project, item.slug)}
                   className="workspace-row"
-                  aria-label={item.label}
+                  aria-label={
+                    item.label +
+                    (item.slug === "chat" && unread.active
+                      ? `, ${unread.active} unread in this project`
+                      : "")
+                  }
                   onClick={
                     item.slug === module?.slug ? onCurrentLink : undefined
                   }
                 >
                   <Icon name={item.icon} size={18} />
                   <span className="workspace-sidebar-text">{item.label}</span>
+                  {item.slug === "chat" && (
+                    <UnreadBadge count={unread.active} />
+                  )}
                 </NavLink>
               );
 

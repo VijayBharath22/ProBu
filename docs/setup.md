@@ -493,3 +493,37 @@ and [Google audience settings](https://support.google.com/cloud/answer/15549945)
 ### Overview test
 
 Create a disposable loopback database named `probu_overview_test`, apply the migrations, set `PROBU_OVERVIEW_TEST_DATABASE_URL` to it and run `pnpm test:overview`.
+
+### Plan 25 local notification verification
+
+The local Plan 25 Chat gesture check is `PROBU_CHROMIUM_PATH=/usr/bin/chromium pnpm test:chat:ux` when using a system Chromium. Omit the executable override when Playwright browsers are installed. Tests reuse a local Vite server on port 5173 if one exists.
+
+Native delivery defaults off. The proposed runtime configuration uses `PROBU_PUSH_ENABLED=1`, `PROBU_VAPID_SUBJECT` (a monitored mailto contact), `PROBU_VAPID_PUBLIC_KEY`, `PROBU_VAPID_PRIVATE_KEY` and `PROBU_VAPID_KEY_ID`. Keep the private key in operator secret storage and use separate key pairs for each environment. Only the public key reaches the browser. Never place key pairs in Vite environment variables, source files or test snapshots.
+
+Before enabling dispatch on a new hosted target, verify queue processing, revocation, browser behavior, migration compatibility and worker rollback. Record any deferred device checks. A restored instance starts with native delivery disabled until historical queue and subscription state have been reviewed.
+
+For a signed-in review against fictional data, create and migrate the guarded loopback database `probu_plan25_test` (for example on port 55425), build the workspace, then run:
+
+```sh
+PROBU_NOTIFICATION_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55425/probu_plan25_test pnpm review:notifications
+```
+
+The review command never loads `.env`, rejects non-loopback databases, creates two fictional accounts and two projects, and prints their local sign-in details. It serves the built app at `http://localhost:43125`, with real authentication, PostgreSQL and Socket.IO. Its VAPID keys and authentication secret are ephemeral and never printed. Restarting requires enabling the device again. `/tmp/probu-plan25-review.json` contains the fictional fixture sessions for browser tests with file mode 0600; shutdown removes this file. Do not reuse these accounts or keys outside the disposable local database. The test harness is not a production startup command.
+
+While it runs, execute `PROBU_CHROMIUM_PATH=/usr/bin/chromium pnpm test:notifications:browser`. The three viewport projects cover desktop, mobile touch, and dark/reduced-motion presentation. `pnpm test:notifications` uses `PROBU_NOTIFICATION_TEST_DATABASE_URL` for the guarded database tests and always runs transport and worker contract tests. A skipped database suite is not a verification pass.
+
+Native Android verification needs a secure context. USB port forwarding from Android Chrome's desktop inspection tools to laptop `localhost:43125` can preserve the localhost origin without DNS or hosting changes. Alternatively the review command accepts `PROBU_NOTIFICATION_REVIEW_ORIGIN=https://<local-interface>:5173` (or port 43125), `PROBU_NOTIFICATION_REVIEW_TLS_KEY` and `PROBU_NOTIFICATION_REVIEW_TLS_CERT`, using a certificate trusted by the device and valid for that local interface. Do not bypass certificate validation or expose the database. A phone opening an ordinary LAN HTTP address cannot test native push. Port 5173 must be free before using it for HTTPS. No certificate trust or device setup is automated.
+
+The available desktop Chromium returned `AbortError: Registration failed - permission denied` during actual PushManager enrollment, despite the test permission grant. Transport stubs and successful worker registration do not establish real provider or OS delivery. Android and iPhone native delivery and installation remain unverified. The operator accepted deferring physical device checks for the Plan 25 release.
+
+### Plan 25 deployment and rollback gate
+
+For an approved rollout:
+
+1. Back up and inspect the intended Neon database and migration history. Apply the additive migrations before starting the new API. Keep native dispatch disabled initially. Never edit or remove applied migrations.
+2. Start the new Render API against the migrated schema, then deploy the frontend/worker on the existing Cloudflare Pages target. Check same-site credentialed worker requests, CORS/Origin enforcement, MIME, no-store headers and build asset paths. No DNS change or new service is needed. Enable native delivery only with separately generated production VAPID secrets then enroll each device explicitly.
+3. Keep an API listener available for best-effort dispatch. A sleeping or stopped Render process cannot drain PostgreSQL; startup recovers eligible jobs, while the 15 minute delivery deadline drops stale work. Do not add a paid worker or an artificial keep-alive service. Retry network/429/5xx failures with bounded attempts. Provider 404/410 removes the expired installation; 401/403 pauses dispatch until configuration is corrected and the process restarts.
+4. To roll back Stage B, disable native dispatch and restore the Stage A frontend while retaining the new compatible API and additive schema. Existing old-client read endpoints remain available. The old API's strict migration-history guard rejects a newer database at startup, even though its Chat services pass against the additive schema. Do not weaken that guard or pretend an unmodified old API is a safe restart target. A backend rollback needs an explicitly prepared compatible release.
+5. The worker intercepts no fetch requests and caches no application or API responses. Keep its root URL served with JavaScript MIME and no-store headers during retirement. Existing pending workers can be unregistered by the operator; retiring a worker alone does not delete server subscriptions. Disable native delivery and remove installations as well. Already delivered OS notices cannot be reliably recalled remotely.
+
+The room/thread read cursors preserve unseen replies for new clients. Older retained clients still use the conversation-wide endpoint and may clear them; retire or refresh old tabs before claiming complete thread consistency. Previously cleared history cannot be recovered. Native private previews remain generic even when shared-channel previews are enabled. Device/session revocation immediately prevents future authorized display and click resolution; enabling a device after logout or VAPID rotation is an explicit user action. Installed-app badge support and closed-app freshness vary by platform; foreground reconciliation and successful native delivery refresh supported badges. Offline application content is intentionally not cached.

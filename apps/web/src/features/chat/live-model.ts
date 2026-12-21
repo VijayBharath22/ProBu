@@ -91,6 +91,7 @@ export function toMessage(
   return {
     id: m.id,
     author: m.author.id,
+    mentions: m.mentions,
     body: m.body ?? "",
     root: m.threadRootId ?? undefined,
     threadReplyCount: m.threadReplyCount,
@@ -139,6 +140,7 @@ export type QueuedUpload = {
   controller?: AbortController;
 };
 export type Pending = {
+  mentionIds?: string[];
   key: string;
   body: string;
   attachmentIds?: string[];
@@ -150,6 +152,7 @@ export type Pending = {
 };
 export type Scratch = {
   drafts: Map<string, string>;
+  mentionDrafts: Map<string, string[]>;
   quotes: Map<string, string>;
   sends: Map<string, Pending[]>;
   positions: Map<string, number>;

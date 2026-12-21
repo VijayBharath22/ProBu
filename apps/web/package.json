@@ -7,7 +7,8 @@
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "test:canvas": "vitest run tests/canvas-editor.test.ts",
-    "test:chat:ux": "playwright test --config playwright.chat.config.ts"
+    "test:chat:ux": "playwright test --config playwright.chat.config.ts",
+    "test:notifications:browser": "playwright test --config playwright.notifications.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

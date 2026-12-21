@@ -14,7 +14,7 @@ export const chatUnavailable = () => new ProjectError(404, "CHAT_UNAVAILABLE");
 export function chatMembership(
   db: Reader,
   actor: HumanActor,
-  projectId: string,
+  projectId: string | typeof conversations.projectId,
 ) {
   return db
     .select({ joinedAt: members.joinedAt })
@@ -25,7 +25,7 @@ export function chatMembership(
 export function chatScope(
   db: Reader,
   actor: ChatActor,
-  projectId: string,
+  projectId: string | typeof conversations.projectId,
 ): SQL {
   if (actor.kind === "agent")
     return actor.projectId === projectId

@@ -163,8 +163,16 @@ export const liveChatApi = {
     if (emoji) await projectClient.put(path, { emoji });
     else await projectClient.delete(path);
   },
-  async read(project: string, id: string, sequence: string) {
-    await projectClient.put(room(project, id) + "/read-state", { sequence });
+  async read(
+    project: string,
+    id: string,
+    sequence: string,
+    threadRootId?: string,
+  ) {
+    await projectClient.put(room(project, id) + "/surface-read", {
+      sequence,
+      threadRootId,
+    });
   },
   async uploadPolicy(project: string, id: string, signal: AbortSignal) {
     return uploadPolicy.parse(

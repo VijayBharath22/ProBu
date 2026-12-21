@@ -20,7 +20,9 @@
     "test:vault": "vitest run tests/vault.test.ts",
     "test:canvas": "vitest run tests/canvas.test.ts",
     "test:overview": "vitest run tests/overview.test.ts",
-    "test:agents": "vitest run tests/agents.test.ts tests/mcp.test.ts tests/mcp-boundary.test.ts tests/agent-content.test.ts"
+    "test:agents": "vitest run tests/agents.test.ts tests/mcp.test.ts tests/mcp-boundary.test.ts tests/agent-content.test.ts",
+    "test:notifications": "vitest run tests/notifications.test.ts tests/notifications-db.test.ts tests/notifications-worker.test.ts",
+    "review:notifications": "tsx scripts/notification-review.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1194.0",
@@ -40,6 +42,7 @@
     "pg": "8.23.1",
     "sharp": "0.35.6",
     "socket.io": "4.8.3",
+    "web-push": "3.6.7",
     "y-protocols": "1.0.7",
     "yjs": "13.6.33",
     "zod": "4.6.7"
@@ -53,6 +56,7 @@
     "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
+    "@types/web-push": "3.6.4",
     "@types/ws": "8.18.2",
     "auth": "1.7.30",
     "drizzle-kit": "0.31.11",

@@ -10,6 +10,7 @@ import {
   chatPage,
   chatReaction,
   chatRead,
+  chatSurfaceRead,
   chatReceipt,
   chatSearch,
   chatSearchResults,
@@ -240,6 +241,18 @@ export function chatRoutes(
           room(req),
           message(req),
           null,
+        ),
+      ),
+    ),
+  );
+  router.put(roomPath + "/surface-read", async (req, res) =>
+    res.json(
+      chatReceipt.parse(
+        await service.advanceSurface(
+          actor(res),
+          project(req),
+          room(req),
+          json(req, chatSurfaceRead),
         ),
       ),
     ),

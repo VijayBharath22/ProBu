@@ -91,6 +91,7 @@ export function mcpEndpoint(
     origin?: string;
     publish?: (event: ProjectInvalidation) => void;
     publishChat?: (event: ChatChange) => void;
+    queueNative?: boolean;
     collaboration?: ReturnType<typeof collaborationServer>;
   },
 ) {
@@ -102,7 +103,12 @@ export function mcpEndpoint(
   ];
   const context = agentContext(db);
   const tasks = taskService(db, options.publish);
-  const chat = chatService(db, options.publishChat);
+  const chat = chatService(
+    db,
+    options.publishChat,
+    undefined,
+    options.queueNative,
+  );
   const documents = documentService(db, {
     publish: options.publish,
     maxDocumentBytes: options.collaboration?.maxDocumentBytes,

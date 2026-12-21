@@ -208,3 +208,48 @@
     padding: var(--space-4);
   }
 }
+
+.workspace-unread {
+  min-width: 1.25rem;
+  padding: 1px 4px;
+  border-radius: 9999px;
+  background: var(--info);
+  color: var(--paper-card);
+  font: 700 11px/1.35 var(--type-mono);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.workspace-unread[data-other] {
+  background: var(--highlight);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+
+.workspace-mobile-unread {
+  display: flex;
+  margin-inline-start: auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.workspace-mobile-unread > *,
+.chat-head button:has(.workspace-unread) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.workspace-immersive-unread {
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}

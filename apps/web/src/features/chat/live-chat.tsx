@@ -1,3 +1,5 @@
+import { ConversationNotificationControls } from "../notifications/settings";
+import { UnreadBadge, useUnread } from "../notifications/account-realtime";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
@@ -47,6 +49,7 @@ export function LiveChat(props: ChatProps) {
     viewer.id + ":" + project.slug,
   );
   const projectId = project.slug;
+  const unread = useUnread(projectId);
   const { conversationId, segment, messageId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -54,6 +57,7 @@ export function LiveChat(props: ChatProps) {
   const [panel, setPanel] = useState<Panel>();
   const [scratch] = useState<Scratch>(() => ({
     drafts: new Map(),
+    mentionDrafts: new Map(),
     quotes: new Map(),
     sends: new Map(),
     positions: new Map(),
@@ -99,6 +103,7 @@ export function LiveChat(props: ChatProps) {
     const matchesRoom = (key: string) => key === id || key.startsWith(id + "/");
     for (const store of [
       scratch.drafts,
+      scratch.mentionDrafts,
       scratch.quotes,
       scratch.sends,
       scratch.positions,
@@ -258,14 +263,19 @@ export function LiveChat(props: ChatProps) {
             <button
               type="button"
               className="chat-shell-menu"
-              aria-label="Open workspace navigation"
+              aria-label={`Open workspace navigation, ${unread.other} unread in other projects`}
               onClick={shell.open}
             >
               <Icon name="book-open" size={20} />
+              <UnreadBadge count={unread.other} other />
             </button>
           )}
-          <button aria-label="Open conversations" onClick={() => show("nav")}>
+          <button
+            aria-label={`Open conversations, ${unread.active} unread in this project`}
+            onClick={() => show("nav")}
+          >
             <Icon name="menu" />
+            <UnreadBadge count={unread.active} />
           </button>
           <button
             type="button"
@@ -711,31 +721,37 @@ function LiveInfo({
     ]),
   );
   return (
-    <ConversationInfo
-      channel={c}
-      data={{
-        viewer: viewer.id,
-        people: [...people.values()],
-        channels: [],
-        start: c.id,
-      }}
-      path={path}
-      close={close}
-      live={{
-        creator: details.data.creator?.name,
-        members: details.data.members.map((member) => member.id),
-        links: items,
-        status: links.isPending
-          ? "Loading links…"
-          : links.isError
-            ? "Could not load shared links."
-            : undefined,
-        more: links.isError
-          ? () => void links.refetch()
-          : links.hasNextPage && !links.isFetchingNextPage
-            ? () => void links.fetchNextPage()
-            : undefined,
-      }}
-    />
+    <>
+      <ConversationNotificationControls
+        projectId={project.slug}
+        conversationId={row.id}
+      />
+      <ConversationInfo
+        channel={c}
+        data={{
+          viewer: viewer.id,
+          people: [...people.values()],
+          channels: [],
+          start: c.id,
+        }}
+        path={path}
+        close={close}
+        live={{
+          creator: details.data.creator?.name,
+          members: details.data.members.map((member) => member.id),
+          links: items,
+          status: links.isPending
+            ? "Loading links…"
+            : links.isError
+              ? "Could not load shared links."
+              : undefined,
+          more: links.isError
+            ? () => void links.refetch()
+            : links.hasNextPage && !links.isFetchingNextPage
+              ? () => void links.fetchNextPage()
+              : undefined,
+        }}
+      />
+    </>
   );
 }

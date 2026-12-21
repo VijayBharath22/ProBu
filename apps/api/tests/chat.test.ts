@@ -1,3 +1,10 @@
+import { pushDelivery } from "../src/notifications/push.js";
+import {
+  session,
+  pushSubscriptions,
+  notificationDeliveries,
+} from "../src/db/schema/index.js";
+import { notificationService } from "../src/notifications/service.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import request from "supertest";
@@ -98,6 +105,101 @@ describe.skipIf(!configured)("persistent chat on disposable PostgreSQL", () => {
     };
   }
 
+  it("persists push fanout, retries and revocation without blocking Chat", async () => {
+    const alice = await human("Push author");
+    const bob = await human("Push reader");
+    const p = await project(alice);
+    await join(p, bob);
+    const conversations = (
+      await api
+        .get(p.chat + "/conversations")
+        .set({ Cookie: bob.cookie })
+        .expect(200)
+    ).body;
+    const conversationId = conversations.defaultId;
+    const [bound] = await database.db
+      .select()
+      .from(session)
+      .where(eq(session.userId, bob.id));
+    const settings = notificationService(database.db);
+    await settings.update(bob.id, {
+      inApp: true,
+      push: true,
+      audience: "all",
+      sound: false,
+      inAppPreview: true,
+      nativePreview: false,
+    });
+    const installationId = randomUUID();
+    const [device] = await database.db
+      .insert(pushSubscriptions)
+      .values({
+        installationId,
+        userId: bob.id,
+        sessionId: bound!.id,
+        label: "Disposable device",
+        endpoint: "https://fcm.googleapis.com/test",
+        p256dh: "public",
+        auth: "auth",
+        keyId: "local",
+      })
+      .returning();
+    const calls: string[] = [];
+    const push = pushDelivery(
+      database.db,
+      {
+        keyId: "local",
+        publicKey: "public",
+        vapid: {
+          subject: "mailto:operator@example.test",
+          publicKey: "public",
+          privateKey: "local",
+        },
+      },
+      async (_target, id) => {
+        calls.push(id);
+        return { status: calls.length === 1 ? 503 : 201 };
+      },
+    );
+    const chat = chatService(database.db, undefined, undefined, true);
+    try {
+      const receipt = await chat.send(
+        { kind: "human", id: alice.id },
+        p.id,
+        conversationId,
+        { body: "Private queue fixture", submissionId: randomUUID() },
+      );
+      push.wake();
+      const deadline = Date.now() + 10000;
+      while (calls.length < 2 && Date.now() < deadline)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(calls).toHaveLength(2);
+      expect(calls[0]).toBe(calls[1]);
+      const [delivery] = await database.db
+        .select()
+        .from(notificationDeliveries)
+        .where(eq(notificationDeliveries.messageId, receipt.id));
+      expect(delivery!.subscriptionId).toBe(device!.id);
+      const identity = { userId: bob.id, sessionId: bound!.id };
+      const content = await push.display(
+        identity,
+        installationId,
+        delivery!.id,
+      );
+      expect(content).toEqual({ title: "New ProBu message", preview: null });
+      await expect(
+        push.display(identity, installationId, delivery!.id),
+      ).rejects.toThrow();
+      expect(await push.link(identity, delivery!.id)).toMatchObject({
+        messageId: receipt.id,
+      });
+      await database.db.delete(session).where(eq(session.id, bound!.id));
+      await expect(push.link(identity, delivery!.id)).rejects.toThrow();
+    } finally {
+      await push.close();
+    }
+  }, 15000);
+
   it("persists one-level threads separately from room history and quoted replies", async () => {
     const [alice, bob] = await Promise.all([
       human("Thread author"),
@@ -183,6 +285,87 @@ describe.skipIf(!configured)("persistent chat on disposable PostgreSQL", () => {
           .expect(200)
       ).body.threadRootId,
     ).toBe(root);
+    const notices = notificationService(database.db);
+    const hint = {
+      projectId: p.id,
+      conversationId: list.defaultId,
+      messageId: root,
+    };
+    expect(
+      await notices.present({ kind: "human", id: bob.id }, hint, "inApp"),
+    ).not.toBeNull();
+    expect(
+      await notices.present({ kind: "human", id: alice.id }, hint, "inApp"),
+    ).toBeNull();
+    const outsider = await human("Notification outsider");
+    expect(
+      await notices.present({ kind: "human", id: outsider.id }, hint, "inApp"),
+    ).toBeNull();
+    await notices.mute({ kind: "human", id: bob.id }, hint, true);
+    expect(
+      await notices.present({ kind: "human", id: bob.id }, hint, "inApp"),
+    ).toBeNull();
+    await notices.mute({ kind: "human", id: bob.id }, hint, false);
+    await api.get("/api/notifications/settings").set(b).expect(200);
+    await api
+      .put("/api/notifications/settings")
+      .set({ ...b, Origin: "https://untrusted.example" })
+      .send({})
+      .expect(403);
+    const scopePath = p.chat + "/conversations/" + list.defaultId;
+    const stream = (await api.get(path).set(b).expect(200)).body.messages;
+    const topSequence = stream
+      .filter((m: { threadRootId: string | null }) => !m.threadRootId)
+      .at(-1).sequence;
+    await api
+      .put(scopePath + "/surface-read")
+      .set(b)
+      .send({ sequence: topSequence })
+      .expect(200);
+    const unread = (
+      await api
+        .get(p.chat + "/conversations")
+        .set(b)
+        .expect(200)
+    ).body.conversations.find(
+      (c: { id: string }) => c.id === list.defaultId,
+    ).unread;
+    expect(unread).toBe(
+      stream.filter(
+        (m: { threadRootId: string | null; author: { id: string } }) =>
+          m.threadRootId && m.author.id !== bob.id,
+      ).length,
+    );
+    const summary = (
+      await api.get("/api/notifications/summary").set(b).expect(200)
+    ).body.projects;
+    expect(
+      summary.find((entry: { projectId: string }) => entry.projectId === p.id)
+        .unread,
+    ).toBeGreaterThanOrEqual(1);
+    const replySequence = stream
+      .filter((m: { threadRootId: string | null }) => m.threadRootId === root)
+      .at(-1).sequence;
+    await api
+      .put(scopePath + "/surface-read")
+      .set(b)
+      .send({ sequence: replySequence, threadRootId: root })
+      .expect(200);
+    expect(
+      (
+        await api
+          .get(p.chat + "/conversations")
+          .set(b)
+          .expect(200)
+      ).body.conversations.find((c: { id: string }) => c.id === list.defaultId)
+        .unread,
+    ).toBe(0);
+    await api
+      .put(scopePath + "/surface-read")
+      .set(b)
+      .send({ sequence: replySequence })
+      .expect(404);
+    await api.get("/api/notifications/summary").expect(401);
     const threadPath = `${path}/${root}/thread`;
     const latest = (
       await api

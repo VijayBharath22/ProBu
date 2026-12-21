@@ -1,3 +1,4 @@
+import { projectApi } from "../projects/api";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -83,7 +84,6 @@ export function LiveRoom({
   const list = useRef<HTMLDivElement>(null);
   const initialized = useRef("");
   const pinned = useRef(true);
-  const seenRows = useRef(0);
   const anchor = useRef<{ id: string; offset: number } | undefined>(undefined);
   const advanced = useRef(0n);
   const lastReadFailure = useRef(0);
@@ -115,6 +115,11 @@ export function LiveRoom({
   });
   const displayed = root ? [root, ...messages] : messages;
   const rows = displayed.map((m) => toMessage(m, projectId, id));
+  const teammates = useQuery({
+    queryKey: [...key, "mention-people"],
+    queryFn: ({ signal }) => projectApi.members(projectId, signal),
+    enabled: row.kind !== "dm",
+  });
   const people = new Map([[viewer.id, viewer]]);
   for (const m of displayed) {
     people.set(m.author.id, face(m.author));
@@ -138,8 +143,8 @@ export function LiveRoom({
   const c = channel(row, viewer.id, rows);
   const data = { viewer: viewer.id, people: [...people.values()] };
   const quote = rows.find((m) => m.id === quoteId && !m.deleted && !m.pending);
-  const currentSequence = options[0]?.latestSequence;
   const lastDisplayed = messages.at(-1)?.sequence;
+  const currentSequence = lastDisplayed;
   const active = useRef(true);
   const needsRefresh = useRef(false);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -166,7 +171,6 @@ export function LiveRoom({
   function syncRead() {
     clearTimeout(readTimer.current);
     if (
-      threadRoot ||
       target ||
       Date.now() - lastReadFailure.current < 7500 ||
       !latest ||
@@ -189,7 +193,7 @@ export function LiveRoom({
         return;
       advancing.current = true;
       try {
-        await liveChatApi.read(projectId, id, currentSequence);
+        await liveChatApi.read(projectId, id, currentSequence, threadRoot);
         advanced.current = BigInt(currentSequence);
         if (!realtime.connected)
           void query.invalidateQueries({
@@ -230,6 +234,7 @@ export function LiveRoom({
   useEffect(() => {
     if ((!threadRoot && target) || !denied(history.error)) return;
     scratch.drafts.delete(scopeId);
+    scratch.mentionDrafts.delete(scopeId);
     scratch.quotes.delete(scopeId);
     scratch.sends.delete(scopeId);
     scratch.positions.delete(scopeId);
@@ -239,7 +244,6 @@ export function LiveRoom({
   useLayoutEffect(() => {
     const el = list.current;
     if (!el) return;
-    const grew = seenRows.current > 0 && rows.length > seenRows.current;
     const viewportKey = target ?? scopeId;
     if (initialized.current !== viewportKey) {
       initialized.current = viewportKey;
@@ -263,12 +267,10 @@ export function LiveRoom({
       if (node)
         el.scrollTop += node.getBoundingClientRect().top - current.offset;
       anchor.current = undefined;
-    } else if (latest && !target && (pinned.current || grew)) {
-      // A new message always brings the view to the latest.
+    } else if (latest && !target && pinned.current) {
       el.scrollTop = el.scrollHeight;
       pinned.current = true;
     }
-    seenRows.current = rows.length;
   }, [scopeId, target, latest, lastDisplayed, rows.length, scratch]);
 
   useEffect(() => {
@@ -316,6 +318,7 @@ export function LiveRoom({
         body: item.body,
         attachmentIds: item.attachmentIds,
         quoteId: item.quoteId,
+        mentionIds: item.mentionIds,
         threadRootId: threadRoot,
         submissionId: item.key,
       });
@@ -420,6 +423,8 @@ export function LiveRoom({
       <Paper tilt={false} stock="graph" className="chat-paper">
         <div
           className="chat-history"
+          data-thread-root={threadRoot}
+          data-reading={(latest && !target) || undefined}
           ref={list}
           tabIndex={0}
           role="region"
@@ -564,7 +569,15 @@ export function LiveRoom({
       ) : (
         <Composer
           drafts={scratch.drafts}
+          mentionDrafts={scratch.mentionDrafts}
           people={data.people}
+          mentionPeople={
+            row.kind !== "dm"
+              ? teammates.data
+                  ?.filter((member) => member.id !== viewer.id)
+                  .map((member) => ({ ...member, tone: "teal" }))
+              : undefined
+          }
           id={scopeId}
           field={field}
           path={path}
@@ -591,13 +604,14 @@ export function LiveRoom({
               ? "Reply in thread…"
               : "Message " + (row.kind === "dm" ? "" : "#") + row.name + "…"
           }
-          send={(text) => {
+          send={(text, mentionIds) => {
             if ((threadRoot && !root) || text.length > 16000) return false;
             const ready = uploads.consumeReady();
             if (!text.trim() && ready.length === 0) return false;
             setError("");
             void deliver({
               key: crypto.randomUUID(),
+              mentionIds,
               body: text,
               attachmentIds: ready.map((u) => u.fileId!),
               attachments: ready.flatMap((u) =>

@@ -71,6 +71,20 @@
       "when": 1797792300253,
       "tag": "0009_chat_threads",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797849315221,
+      "tag": "0010_right_kang",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797849569690,
+      "tag": "0011_fearless_captain_america",
+      "breakpoints": true
     }
   ]
 }

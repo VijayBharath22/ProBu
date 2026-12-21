@@ -1,3 +1,6 @@
+import { clearPresentations } from "../notifications/presentation-store";
+import { NotificationOpen } from "../notifications/open";
+import { AccountRealtime } from "../notifications/account-realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch, frontendCallback } from "@/lib/api";
 import { useApiReadiness } from "./readiness";
@@ -74,7 +77,7 @@ function SessionObserver({
 const returnKey = "probu:protected-return";
 function protectedDestination(path: unknown) {
   return typeof path === "string" &&
-    /^\/(?:projects\/|account\/settings(?:$|[?#])|onboarding\/manage(?:$|[?#]))/.test(
+    /^\/(?:projects\/|account\/settings(?:$|[?#])|notifications\/open\/[a-f0-9-]{36}(?:$|[?#])|onboarding\/manage(?:$|[?#]))/.test(
       path,
     ) &&
     !path.includes("\\")
@@ -129,6 +132,22 @@ function SessionBoundary() {
     setConfirmed({ profile: result?.data ?? null });
   }, [data, pending, sessionError]);
 
+  useEffect(() => {
+    const id = session?.data?.user.id;
+    const previous = document.documentElement.dataset.probuAccount;
+    if (!id || (previous && previous !== id)) {
+      void clearPresentations().catch(() => {});
+      if ("serviceWorker" in navigator)
+        void navigator.serviceWorker
+          .getRegistration()
+          .then((registration) =>
+            registration?.active?.postMessage({ v: 1, clear: true }),
+          )
+          .catch(() => {});
+    }
+    if (id) document.documentElement.dataset.probuAccount = id;
+    else delete document.documentElement.dataset.probuAccount;
+  }, [session?.data?.user.id]);
   const checkFailed = Boolean(sessionError || parsed?.success === false);
   const profile = invalid
     ? null
@@ -193,7 +212,18 @@ function SessionBoundary() {
       }}
     >
       {api.phase === "ready" && <SessionObserver update={setSession} />}
-      <SessionProjects key={profile?.id ?? "guest"}>{body}</SessionProjects>
+      <SessionProjects key={profile?.id ?? "guest"}>
+        {profile ? (
+          <AccountRealtime
+            viewerId={profile.id}
+            active={!checkFailed && !checking}
+          >
+            {body}
+          </AccountRealtime>
+        ) : (
+          body
+        )}
+      </SessionProjects>
     </SessionContext.Provider>
   );
 }
@@ -524,6 +554,7 @@ export const liveRoutes: RouteObject = {
     ...projectRoutes.filter((route) => !route.index),
     { path: "/vault-reauthenticated", Component: VaultReauthenticated },
     { path: accountSettingsPath, Component: LiveAccountSettings },
+    { path: "/notifications/open/:deliveryId", Component: NotificationOpen },
     { path: "/verify-email", Component: VerificationScreen },
     ...(
       ["sign-in", "sign-up", "forgot-password", "set-new-password"] as const

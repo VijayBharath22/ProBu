@@ -364,3 +364,18 @@ verify on disposable PostgreSQL before applying with `pnpm db:migrate` using
 the configured direct connection. Migration execution is separate from API startup.
 Treat applied migrations as immutable and update this document in the same
 change as database architecture.
+
+### Plan 25 notification persistence (local implementation)
+
+Migrations `0010_right_kang.sql` and `0011_fearless_captain_america.sql` add the following relations. They have only been applied to disposable local PostgreSQL during Plan 25 work.
+
+- `chat_surface_reads` holds a monotonic cursor per human, conversation and surface. The conversation UUID identifies room history. A thread root UUID identifies thread replies. Composite foreign keys bind membership and observed message sequence. Membership departure cascades these rows. Unread queries take the greater of the historical conversation cursor and the matching surface cursor. Opening room history therefore preserves unseen thread replies. Existing historical cursors remain authoritative and cannot recover reads recorded before this change.
+- `notification_settings` stores account alert and privacy preferences. `notification_mutes` binds the human and conversation to current membership and conversation scope.
+- `chat_mention_targets` stores immutable explicit human mention recipients. The Chat service checks membership and conversation type before inserting these beside a new message. Old messages have no mentions.
+- `push_subscriptions` stores an installation, its human and Better Auth session, provider subscription details and VAPID key identity. Session deletion cascades subscriptions. Delivery also checks session expiry. List responses omit provider endpoints and keys.
+- `notification_deliveries` has a unique message and subscription pair, a random link ID, status, attempt counter, due time, expiry, lease fence and presentation timestamp. Subscription deletion cascades delivery rows. Worker attempts claim with short transactions and perform outbound requests after commit.
+- `chat_messages.notification_pending_at` is an optional transactional dispatch marker with a partial index. Native-disabled sends and historical messages leave it null. The dispatcher expands eligible recipients and clears it atomically. Notification content is resolved from the current authorized source and is absent from the transport envelope.
+
+The implemented schemas and services are under `apps/api/src/db/schema/notifications.ts`, `apps/api/src/notifications/` and the existing Chat service. The new account endpoints require a human session and do not enter MCP tool registration.
+
+Local upgrade verification seeded the pre-Plan-25 schema through the previous Chat API tests, applied both additive migrations and compared all 11 existing message rows, preserving IDs, body, attribution, sequence and version. The old Chat services also passed against the expanded schema. The old API startup migration-history guard rejects newer migrations, so rollback retains the compatible new API and additive schema while disabling dispatch and restoring the Stage A frontend. No production database has been migrated.

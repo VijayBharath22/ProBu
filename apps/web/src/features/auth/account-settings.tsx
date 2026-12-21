@@ -1,3 +1,4 @@
+import { NotificationSettings } from "../notifications/settings";
 import { apiFetch, frontendCallback } from "@/lib/api";
 import {
   accountSettingsPath,
@@ -245,6 +246,7 @@ export function AccountSettings({
       >
         <h1 id="account-settings-title">Account settings</h1>
         <p className="account-settings-email">{email}</p>
+        <NotificationSettings />
         <h2>Sign-in methods</h2>
         {!methods &&
           (loadFailed ? (

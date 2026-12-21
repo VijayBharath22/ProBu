@@ -38,6 +38,7 @@ export type Message = {
   author: string;
   body: string;
   date: string;
+  mentions?: { id: string; name: string }[];
   root?: string;
   threadReplyCount?: number;
   replyToMessageId?: string;

@@ -99,14 +99,18 @@ export function Composer({
   path,
   clearQuote,
   attachments,
+  mentionPeople,
+  mentionDrafts,
 }: {
   drafts: Map<string, string>;
+  mentionDrafts?: Map<string, string[]>;
   people: Person[];
   live?: boolean;
   onTyping?: (typing: boolean) => void;
   id: string;
   placeholder: string;
-  send: (text: string) => boolean;
+  send: (text: string, mentionIds?: string[]) => boolean;
+  mentionPeople?: Person[];
   field: React.RefObject<HTMLTextAreaElement | null>;
   quote?: Message;
   path: string;
@@ -114,6 +118,9 @@ export function Composer({
   attachments?: ComposerAttachments;
 }) {
   const [body, set] = useState(drafts.get(id) ?? "");
+  const [mentions, setMentions] = useState<string[]>(
+    mentionDrafts?.get(id) ?? [],
+  );
   const [picker, setPicker] = useState(false);
   const emojiButton = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -166,7 +173,9 @@ export function Composer({
   }, [body]);
   function submit() {
     const current = field.current?.value ?? body;
-    if (!canSend || !send(current)) return;
+    if (!canSend || !send(current, mentions)) return;
+    setMentions([]);
+    mentionDrafts?.delete(id);
     change("");
     clearQuote();
     field.current?.focus({ preventScroll: true });
@@ -193,6 +202,32 @@ export function Composer({
             <Icon name="x" size={16} />
           </button>
         </div>
+      )}
+      {mentionPeople && (
+        <details className="chat-mention-picker">
+          <summary>@ Mention</summary>
+          <fieldset>
+            <legend>Notify people</legend>
+            {mentionPeople.map((person) => (
+              <label key={person.id}>
+                <input
+                  type="checkbox"
+                  checked={mentions.includes(person.id)}
+                  onChange={(event) =>
+                    setMentions((previous) => {
+                      const next = event.target.checked
+                        ? [...previous, person.id].slice(0, 10)
+                        : previous.filter((id) => id !== person.id);
+                      mentionDrafts?.set(id, next);
+                      return next;
+                    })
+                  }
+                />
+                {person.name}
+              </label>
+            ))}
+          </fieldset>
+        </details>
       )}
       <textarea
         ref={field}
@@ -530,6 +565,13 @@ export function MessageRow({
               )}
             </div>
           )
+        )}
+        {!m.deleted && Boolean(m.mentions?.length) && (
+          <div className="chat-mentions" aria-label="Mentioned people">
+            {m.mentions?.map((person) => (
+              <span key={person.id}>@{person.name}</span>
+            ))}
+          </div>
         )}
         {failed && <p role="alert">{failed}</p>}
         {!m.deleted && (
