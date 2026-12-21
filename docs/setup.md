@@ -514,7 +514,7 @@ While it runs, execute `PROBU_CHROMIUM_PATH=/usr/bin/chromium pnpm test:notifica
 
 Native Android verification needs a secure context. USB port forwarding from Android Chrome's desktop inspection tools to laptop `localhost:43125` can preserve the localhost origin without DNS or hosting changes. Alternatively the review command accepts `PROBU_NOTIFICATION_REVIEW_ORIGIN=https://<local-interface>:5173` (or port 43125), `PROBU_NOTIFICATION_REVIEW_TLS_KEY` and `PROBU_NOTIFICATION_REVIEW_TLS_CERT`, using a certificate trusted by the device and valid for that local interface. Do not bypass certificate validation or expose the database. A phone opening an ordinary LAN HTTP address cannot test native push. Port 5173 must be free before using it for HTTPS. No certificate trust or device setup is automated.
 
-The available desktop Chromium returned `AbortError: Registration failed - permission denied` during actual PushManager enrollment, despite the test permission grant. Transport stubs and successful worker registration do not establish real provider or OS delivery. Android and iPhone native delivery and installation remain unverified. The operator accepted deferring physical device checks for the Plan 25 release.
+The initial desktop Chromium review returned `AbortError: Registration failed - permission denied` during PushManager enrollment, despite the test permission grant. See [Plan 26](../prompts/26-background-chat-notification-reliability.md) for the release candidate's device matrix, measured results and acceptance steps. Transport stubs and a registered worker do not establish real provider or OS delivery.
 
 ### Plan 25 deployment and rollback gate
 

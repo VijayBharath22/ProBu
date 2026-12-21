@@ -1,4 +1,5 @@
 import { clearPresentations } from "../notifications/presentation-store";
+import { notificationWorker } from "../notifications/client";
 import { NotificationOpen } from "../notifications/open";
 import { AccountRealtime } from "../notifications/account-realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -133,7 +134,8 @@ function SessionBoundary() {
   }, [data, pending, sessionError]);
 
   useEffect(() => {
-    const id = session?.data?.user.id;
+    if (pending || sessionError) return;
+    const id = data?.user.id;
     const previous = document.documentElement.dataset.probuAccount;
     if (!id || (previous && previous !== id)) {
       void clearPresentations().catch(() => {});
@@ -145,9 +147,12 @@ function SessionBoundary() {
           )
           .catch(() => {});
     }
-    if (id) document.documentElement.dataset.probuAccount = id;
-    else delete document.documentElement.dataset.probuAccount;
-  }, [session?.data?.user.id]);
+    if (id) {
+      document.documentElement.dataset.probuAccount = id;
+      if (previous !== id && "serviceWorker" in navigator)
+        void notificationWorker().catch(() => {});
+    } else delete document.documentElement.dataset.probuAccount;
+  }, [data?.user.id, pending, sessionError]);
   const checkFailed = Boolean(sessionError || parsed?.success === false);
   const profile = invalid
     ? null

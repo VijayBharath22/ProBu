@@ -1,6 +1,6 @@
 # 26 · Background Chat notification reliability
 
-Status: review
+Status: approved
 
 **Request**
 
@@ -8,6 +8,8 @@ Status: review
 > like how whatsapp and other apps provide notificatiosn , i want notifications when im not in the app as well
 > in mobile and laptop
 > when a person texts in the app then i have to be notified in both laptop and mobile when im not using hte app as well or when im mobile is off as well , basically same way as whatsapp
+
+The user approved implementation with continuous background delivery on independently enrolled devices, a 24-hour notification window, and physical-device acceptance. The user subsequently approved pushing and deploying before phone acceptance and will test on the live release.
 
 ## Goal and scope
 
@@ -24,7 +26,9 @@ Deliver one OS notification per enrolled, supported device for an eligible incom
 - **Device setup.** Use **Account Settings → Notifications → Enable this device** on each phone and laptop. If enrollment is unclear, show actionable guidance for iOS installation, browser or OS permission, provider enrollment failure and expired subscriptions. Distinguish browser permission from successful ProBu registration. If a diagnostic action is needed, scope and rate-limit it to the current signed-in human and installation.
 - **Delivery.** Keep the existing transactional Chat dispatch, durable retry queue and per-device deduplication. Confirm the two devices can register independently and a message can alert both. Confirm the worker receives its installation settings and its credentialed display request to `api.probu.dev` works with ProBu closed under default browser security settings. Diagnose enrollment, provider submission, worker authorization and OS presentation separately. Record coarse counts and timings without payloads, subscription endpoints, keys or session data.
 - **Privacy.** Preserve the opaque delivery ID and recheck the human session, live membership, conversation visibility, read/mute state and device enrollment before displaying and opening a message. Keep private Chat previews generic on the lock screen. Verify denial after logout, device removal, project departure and account switch. Tap routes to the authorized room or thread.
-- **Offline and recovery.** Begin with the existing 15-minute server delivery deadline and 900-second transport TTL. Measure how long devices actually retain alerts, including cold starts, reconnect and read on another device. Providers may retain pushes for less time than requested. If longer offline catch-up is needed, propose a bounded window and stale-notification policy using the measured results. [Web Push TTL](https://www.rfc-editor.org/rfc/rfc8030.html#section-5.2)
+- **Offline and recovery.** Allow up to 24 hours from each message timestamp. Give the provider only the remaining lifetime on each attempt. Verify delayed delivery still checks unread state, deletion, mute, account settings, enrollment, live session and conversation access. Group catch-up alerts and overflow in the worker with a generic title and an authorized message link. Retain the existing seven-day link deadline for provider-accepted notices. Queue expiry and cleanup have no effect on unread state. [Web Push TTL](https://www.rfc-editor.org/rfc/rfc8030.html#section-5.2)
+- **Availability.** PostgreSQL is the durable source for pending dispatch and retries. Keep the worker event-driven with a timer for the next due job and drain on API startup. The browser push provider wakes the device worker without a ProBu tab or Socket.IO connection. The current renewable 30-day human session remains an authorization boundary. Expired or revoked sessions cannot display later pushes. A separate credential for delivery after human-session expiry would require an approved authentication change.
+- **Retry and display behavior.** Allow up to ten provider attempts, honoring `Retry-After` inside the original deadline. Authentication errors from a provider affect the individual delivery, with a rate limited diagnostic. Remove subscriptions on provider 404/410. The service worker retries a gateway or network failure once within its display budget and independently verifies authorization on every request. It uses an OS replacement tag for arrivals at least 15 minutes old or overflow when three ProBu alerts are still visible. The tag points to the most recently presented eligible delivery. No content or stable Chat identifier enters the push envelope.
 
 ## Dependencies and cost
 
@@ -33,9 +37,9 @@ Start on the existing Cloudflare Pages, Render and Neon deployment using the cur
 ## Implementation steps
 
 - [ ] 1. Reproduce and diagnose enrollment on a physical Android phone, a Home Screen iPhone install and a laptop. Record platform versions, permissions and which stage succeeds or fails, including the prior Chromium error.
-- [ ] 2. Make focused fixes where the evidence points, using the existing settings/client, notification worker and API services. Run `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm build`, `pnpm test:notifications` with disposable PostgreSQL, and relevant browser tests for each change.
-- [ ] 3. Send from a second human account with phone and laptop enrolled on the same recipient. Test simultaneously while both tabs are closed, phone screen locked, other app in foreground, desktop browser fully quit, and after a short offline or powered-off interval. Record alert count, latency, click result and behavior after the deadline. Repeat with warm and cold API and across a worker restart.
-- [ ] 4. Verify denied and suppressed cases with test accounts. Cover a third-party DM viewer, muted/read messages, disabled preferences, removed devices, expired sessions, logout, different account, and left/rejoined members. Recheck foreground and OS alert arbitration and private preview settings.
+- [x] 2. Implement the 24-hour deadline, remaining provider TTL, bounded retries, worker alert grouping and enrollment guidance. Verify with lint, typecheck, build, changed-file formatting, disposable PostgreSQL notification tests and signed-in browser tests. Repository-wide formatting still reports the 93 existing warnings.
+- [ ] 3. Send from a second human account with phone and laptop enrolled on the same recipient. Test both open, both closed, PWA minimized or closed, screen or desktop locked, other app in foreground, desktop browser fully quit where supported, after several hours away, and reconnecting after more than 15 minutes. Test bursts of messages and inspect click navigation and dismissal. Record timestamps and alert counts. Repeat with warm and cold API and across a restart.
+- [x] 4. Verify notification privacy, authorization and suppression with isolated test accounts. Coverage includes read, mute, deletion, expired sessions, installation ownership, leave/rejoin, restricted messages, logout, preview privacy and arbitration. Repeat with live accounts in the hosted device acceptance step.
 - [ ] 5. Release verified fixes after production approval. Repeat closed-app and two-device checks on the canonical deployment, record platform support and observed delays, and document the per-device setup. Keep Plan 25's native-delivery disable and rollback procedure available.
 
 ## Acceptance and verification
@@ -52,8 +56,29 @@ Start on the existing Cloudflare Pages, Render and Neon deployment using the cur
 
 ## Result (close-out)
 
-Pending approval and implementation.
+### Local release candidate
+
+- No migration, dependency, DNS, hosting or production configuration changes. Existing pending delivery rows keep their stored deadline. Newly fanned out deliveries use the 24-hour message window. Previously accepted pushes cannot have their provider TTL extended retroactively.
+- The settings page prepares the worker before subscribing and reports service-worker readiness, blocked permissions, provider failure and actual enrollment separately. The worker acknowledges writing the local installation setup before ProBu registers the subscription. It preserves that setup during a transient session check.
+- Two headed Google Chrome Stable 159.0.8154.112 profiles, separately signed in as the same fictional recipient on Omarchy, enrolled with the production Google Web Push endpoint. With both ProBu tabs open, both received an in-app banner and neither installation emitted a duplicate OS alert. With both ProBu tabs closed and the browsers running, Omarchy's Quickshell notification service received the two real provider-backed alerts at 3.205 and 3.564 seconds. One earlier single-profile run took 3.016 seconds.
+- Automated checks passed for notifications (22), auth (20), Chat (4), projects (5), agents/MCP (16) and the signed-in notification browser suite (4 passed, 2 planned skips at 1440 px and 390 px). Browser checks used a second isolated fixture during the offline experiment. Lint, typecheck, workspace build and split frontend build passed. Changed-file formatting passed.
+- Chrome for Testing 159.0.8154.112 and Brave Origin 159.1.101.63 returned Chromium's staging endpoint `jmt17.google.com`, which ProBu deliberately rejects. The earlier registration error on the system Chromium is a separate browser/provider failure. The exact allowlist and DNS/TLS checks remain in place. [Chromium push endpoint selection](https://chromium.googlesource.com/chromium/src/%2B/40644b8cf2b03be542976e7d1192c653e389c14e%5E!/)
+- Physical Android and iPhone, desktop locked, native click and dismissal, and delivery after several hours of inactivity remain separate acceptance checks. Browser and OS policies can limit fully quit or locked delivery. Some browsers can display a generic system-generated background notice when an application declines an already received push. ProBu does not send message content in those cases.
+
+### Infrastructure evidence and decision
+
+- Disposable PostgreSQL tests exercise worker restart/lease recovery, 20-minute-old fanout to two installations, remaining provider TTL, 24-hour expiry, link retention and read, mute, deletion and session denial. Public hosted `/ready` returned HTTP 200 in 0.46 and 0.19 seconds on two requests. Those responses do not establish a cold start or hosted delivery.
+- Render Free spins down after 15 idle minutes and documents roughly a minute to wake. A new Chat send can wake it. A due retry by itself cannot wake a sleeping instance, and an offline device returning later may hit a cold API while trying to authorize display. Retries and the 24-hour window improve recovery within those limits. The free hosting setup cannot guarantee continuous low-latency delivery. The same Render service on paid compute starts at US$7/month and avoids idle shutdown. Existing always-on self-hosted hardware is another option with no additional hosting subscription and operator-managed power, connectivity and maintenance. Neither option was activated. [Render Free behavior](https://render.com/docs/free) · [Render API hosting](https://render.com/hosting/apis)
+
+### Deployment gate
+
+1. Obtain explicit user approval before pushing any revision that would deploy to production. Keep the existing VAPID key pair and key ID so already enrolled devices stay bound. No database migration is needed.
+2. Release the compatible Render API first and match the `X-ProBu-Revision` readiness header to the public commit. Check cross-origin notification access, then release the Pages frontend and root notification worker. Verify JavaScript MIME, no-store and existing service-worker scope. The previous worker ignores the added display response field. [Render commit environment variable](https://render.com/docs/environment-variables#all-runtimes)
+3. In a controlled hosted smoke, use two human accounts and separately enrolled hardware to repeat the mobile and laptop matrix. Measure an actual cold start after confirmed idle and compare against warm delivery. Capture latency from committed message to OS alert, duplicate count, read suppression, dismissal and deep-link navigation. Confirm no restricted preview reaches an OS banner.
+4. If rollout regresses, disable native dispatch using the existing Render push flag or roll back the API and Pages to the recorded compatible releases. Retain the current schema and VAPID key pair. Already delivered OS alerts may remain visible until dismissed.
+
+Render is live at `6858768fe00a70ba1209bdaff3a60d3283d1eb71`. Canonical readiness returned the expected revision. The authorized frontend preflight returned 204 with credentials, an untrusted origin returned 403, and anonymous notification settings returned 401.
 
 ## What we learned
 
-Pending actual device verification.
+Browser permission, subscription creation, ProBu enrollment and OS delivery are distinct. In particular, a browser build can grant permission and return a subscription using a different provider environment. Grouping and foreground arbitration have to be verified per installation.

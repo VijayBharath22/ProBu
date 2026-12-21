@@ -4,9 +4,11 @@ import { notificationPreferences } from "@probu/contracts";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
+  configureNotificationWorker,
   installationId,
   notificationRequest,
-  notificationWorker,
+  readyNotificationWorker,
+  waitForPushStep,
 } from "./client";
 
 const settingsSchema = z.object({
@@ -18,15 +20,58 @@ const settingsSchema = z.object({
       installationId: z.string(),
       label: z.string(),
       lastUsedAt: z.string().nullable(),
+      currentSession: z.boolean().optional(),
     }),
   ),
 });
+
+function enrollmentFailure(reason: unknown) {
+  if (Notification.permission === "denied")
+    return "Allow notifications for ProBu in your browser's site settings, then try again.";
+  if (reason instanceof DOMException)
+    return "Your browser could not subscribe to push. Check your connection and browser push settings, then try again. In Brave, enable Use Google services for push messaging under Privacy and security.";
+  return reason instanceof Error
+    ? reason.message
+    : "Push could not be enabled.";
+}
 
 export function NotificationSettings() {
   const socket = useContext(AccountSocket);
   const [settings, setSettings] = useState<z.infer<typeof settingsSchema>>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [browser, setBrowser] = useState<{
+    registration: ServiceWorkerRegistration;
+    subscription: PushSubscription | null;
+  }>();
+  const [workerFailed, setWorkerFailed] = useState(false);
+  const supported =
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window;
+  const canEnroll = supported && Boolean(settings?.push);
+  useEffect(() => {
+    if (!canEnroll) return;
+    let active = true;
+    const prepare = async () => {
+      try {
+        const registration = await readyNotificationWorker();
+        const subscription = await registration.pushManager.getSubscription();
+        if (active) {
+          setBrowser({ registration, subscription });
+          setWorkerFailed(false);
+        }
+      } catch {
+        if (active) setWorkerFailed(true);
+      }
+    };
+    void prepare();
+    window.addEventListener("focus", prepare);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", prepare);
+    };
+  }, [canEnroll]);
   const load = useCallback(async () => {
     try {
       setSettings(settingsSchema.parse(await notificationRequest("settings")));
@@ -60,39 +105,46 @@ export function NotificationSettings() {
     }
   }
   async function enableDevice() {
-    if (!settings?.push) return;
+    if (!settings?.push || !browser) return;
     setBusy(true);
     setError("");
     try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted")
-        throw new Error(
-          "Allow notifications in your browser settings. On iPhone, add ProBu to your Home Screen first.",
-        );
+      if (Notification.permission === "denied")
+        throw new DOMException("Permission denied", "NotAllowedError");
+      const account = document.documentElement.dataset.probuAccount;
+      if (!account) throw new Error("Sign in again to enable this device.");
       let id = installationId();
       if (!id) {
         id = crypto.randomUUID();
         localStorage.setItem("probu:push-installation", id);
       }
-      const registration = await notificationWorker();
+      const { registration } = browser;
       const key = settings.push.publicKey.replace(/-/g, "+").replace(/_/g, "/");
       const bytes = Uint8Array.from(atob(key), (letter) =>
         letter.charCodeAt(0),
       );
-      let subscription = await registration.pushManager.getSubscription();
+      let subscription = browser.subscription;
       const oldAccount = localStorage.getItem("probu:push-session-account");
       if (
         subscription &&
-        (oldAccount !== document.documentElement.dataset.probuAccount ||
+        (oldAccount !== account ||
           localStorage.getItem("probu:push-key-id") !== settings.push.keyId)
       ) {
         await subscription.unsubscribe();
         subscription = null;
+        setBrowser({ registration, subscription });
       }
-      subscription ??= await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: bytes,
-      });
+      subscription ??= await waitForPushStep(
+        registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: bytes,
+        }),
+        "Your browser's push service did not respond. Check your connection and browser push settings, then try again.",
+      );
+      setBrowser({ registration, subscription });
+      await configureNotificationWorker(registration, id);
+      localStorage.setItem("probu:push-session-account", account);
+      localStorage.setItem("probu:push-key-id", settings.push.keyId);
       const json = subscription.toJSON();
       await notificationRequest("installations", "POST", {
         installationId: id,
@@ -103,34 +155,28 @@ export function NotificationSettings() {
         p256dh: json.keys?.p256dh,
         auth: json.keys?.auth,
       });
-      localStorage.setItem(
-        "probu:push-session-account",
-        document.documentElement.dataset.probuAccount ?? "",
-      );
-      localStorage.setItem("probu:push-key-id", settings.push.keyId);
       await save({ ...settings.preferences, push: true });
     } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "Push could not be enabled.",
-      );
+      setError(enrollmentFailure(reason));
     } finally {
       setBusy(false);
     }
   }
-  const supported =
-    "serviceWorker" in navigator &&
-    "PushManager" in window &&
-    "Notification" in window;
+  const thisDevice = settings?.devices.some(
+    (device) =>
+      device.installationId === installationId() &&
+      device.currentSession !== false,
+  );
   return (
     <section aria-labelledby="notification-settings-title">
       <h2 id="notification-settings-title">Notifications</h2>
-      {error && (
-        <p role="alert">
-          {error} <Button onClick={() => void load()}>Retry</Button>
-        </p>
-      )}
+      {error && <p role="alert">{error}</p>}
       {!settings ? (
-        <p role="status">Loading notifications…</p>
+        error ? (
+          <Button onClick={() => void load()}>Retry</Button>
+        ) : (
+          <p role="status">Loading notifications…</p>
+        )
       ) : (
         <>
           <fieldset disabled={busy}>
@@ -177,19 +223,39 @@ export function NotificationSettings() {
             <p>
               Private conversation previews stay hidden in native notifications.
             </p>
-            <p>
-              {supported
-                ? `Browser permission · ${Notification.permission}`
-                : "Native notifications are unavailable here. On iPhone, open ProBu from your Home Screen."}
-            </p>
-            <Button
-              disabled={!supported || !settings.push}
-              onClick={() => void enableDevice()}
-            >
-              Enable this device
-            </Button>
             {!settings.push && (
               <p>Native delivery is currently unavailable on this server.</p>
+            )}
+            {!supported && (
+              <p>
+                Use a browser that supports Web Push. On iPhone or iPad, add
+                ProBu to your Home Screen and open it from there.
+              </p>
+            )}
+            {canEnroll && (
+              <>
+                <p role="status">
+                  {workerFailed
+                    ? "Reload ProBu to prepare this browser for notifications."
+                    : !browser
+                      ? "Preparing this browser for notifications…"
+                      : Notification.permission === "denied"
+                        ? "Notifications are blocked in this browser's site settings."
+                        : thisDevice && browser.subscription
+                          ? settings.preferences.push
+                            ? "This device is enrolled. Allow browser notifications in your system settings to see alerts."
+                            : "This device is enrolled. Turn on Native notifications above to receive alerts."
+                          : "Enable this device to get notifications when ProBu is closed."}
+                </p>
+                <Button
+                  disabled={!browser || Notification.permission === "denied"}
+                  onClick={() => void enableDevice()}
+                >
+                  {thisDevice && browser?.subscription
+                    ? "Reconnect this device"
+                    : "Enable this device"}
+                </Button>
+              </>
             )}
             <ul>
               {settings.devices.map((device) => (
@@ -216,6 +282,8 @@ export function NotificationSettings() {
                             v: 1,
                             clear: true,
                           });
+                          if (registration)
+                            setBrowser({ registration, subscription: null });
                         }
                         await load();
                       } catch {

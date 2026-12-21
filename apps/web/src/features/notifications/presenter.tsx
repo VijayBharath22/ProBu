@@ -4,11 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { notificationAlert, notificationHint } from "@probu/contracts";
 import type { Socket } from "socket.io-client";
-import {
-  installationId,
-  notificationRequest,
-  notificationWorker,
-} from "./client";
+import { installationId, notificationRequest } from "./client";
 
 type Alert = ReturnType<typeof notificationAlert.parse> & { expires: number };
 export function NotificationPresenter({ socket }: { socket: Socket | null }) {
@@ -121,10 +117,6 @@ export function NotificationPresenter({ socket }: { socket: Socket | null }) {
         setAlerts((items) => items.filter((item) => item.expires > Date.now()));
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
-  useEffect(() => {
-    if ("serviceWorker" in navigator && installationId())
-      void notificationWorker().catch(() => {});
   }, []);
   const dismiss = (id: string) =>
     setAlerts((items) => items.filter((item) => item.messageId !== id));

@@ -1,5 +1,10 @@
-/* global indexedDB, self, URL, fetch, AbortSignal */
+/* global indexedDB, self, URL, fetch, AbortSignal, setTimeout */
 /* Event-only worker. Authenticated responses and application builds are never cached. */
+let presenting = Promise.resolve();
+self.addEventListener("install", (event) =>
+  event.waitUntil(self.skipWaiting()),
+);
+
 const stateDatabase = () =>
   new Promise((resolve, reject) => {
     const request = indexedDB.open("probu-notification-worker", 1);
@@ -43,9 +48,34 @@ self.addEventListener("message", (event) => {
         return;
       if (!/^[a-f0-9-]{36}$/.test(event.data.installationId ?? "")) return;
       await state({ apiOrigin, installationId: event.data.installationId });
+      event.ports?.[0]?.postMessage(true);
     })(),
   );
 });
+async function requestDisplay(config, deliveryId) {
+  const signal = AbortSignal.timeout(55000);
+  const url =
+    config.apiOrigin +
+    "/api/notifications/deliveries/" +
+    deliveryId +
+    "/display";
+  const request = () =>
+    fetch(url, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ installationId: config.installationId }),
+      signal,
+    });
+  const first = await request().catch(() => null);
+  if (first && ![502, 503, 504].includes(first.status)) return first;
+  if (!signal.aborted) {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    return request();
+  }
+  return first;
+}
 self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
@@ -58,33 +88,38 @@ self.addEventListener("push", (event) => {
           return;
         const config = await state();
         if (!config || config.cleared) return;
-        const response = await fetch(
-          config.apiOrigin +
-            "/api/notifications/deliveries/" +
-            payload.deliveryId +
-            "/display",
-          {
-            method: "POST",
-            credentials: "include",
-            cache: "no-store",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ installationId: config.installationId }),
-            signal: AbortSignal.timeout(7000),
-          },
-        );
-        if (!response.ok) return;
+        const response = await requestDisplay(config, payload.deliveryId);
+        if (!response?.ok) return;
         const message = await response.json();
-        await self.registration.showNotification(
-          String(message.title).slice(0, 120),
-          {
-            body: message.preview
-              ? String(message.preview).slice(0, 160)
-              : "Open ProBu to view your message.",
-            tag: payload.deliveryId,
-            icon: self.location.origin + "/pwa-192.png",
-            data: { deliveryId: payload.deliveryId },
-          },
-        );
+        if (
+          typeof message.title !== "string" ||
+          (message.preview !== null && typeof message.preview !== "string")
+        )
+          return;
+        const display = presenting.then(async () => {
+          const visible = await self.registration.getNotifications();
+          const grouped = message.delayed === true || visible.length >= 3;
+          const current = await state();
+          if (
+            current?.apiOrigin !== config.apiOrigin ||
+            current?.installationId !== config.installationId
+          )
+            return;
+          await self.registration.showNotification(
+            grouped ? "New ProBu messages" : message.title.slice(0, 120),
+            {
+              body: grouped
+                ? "Open ProBu to catch up on Chat."
+                : message.preview?.slice(0, 160) ||
+                  "Open ProBu to view your message.",
+              tag: grouped ? "probu-chat-catch-up" : payload.deliveryId,
+              icon: self.location.origin + "/pwa-192.png",
+              data: { deliveryId: payload.deliveryId },
+            },
+          );
+        });
+        presenting = display.catch(() => {});
+        await display;
         if (self.navigator?.setAppBadge) {
           const summary = await fetch(
             config.apiOrigin + "/api/notifications/summary",
@@ -112,7 +147,7 @@ self.addEventListener("push", (event) => {
           }
         }
       } catch {
-        /* Expired or unauthorized notifications reveal no content. */
+        /* A failed display must never fall back to unverified content. */
       }
     })(),
   );
