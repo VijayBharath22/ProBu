@@ -33,7 +33,7 @@ For every substantial feature, use [TEMPLATE.md](TEMPLATE.md) to create `NN-feat
 | 24 | [Split Frontend and Backend Deployment, Custom Domain Integration and Authentication Reliability](24-split-deployment-and-authentication-reliability.md) | done | Stage 2 verified · Cloudflare Pages live at probu.dev |
 | 25 | [Notifications, Chat UX & PWA Integration](25-notifications-chat-ux-and-pwa-integration.md) | done | Released to production · Physical phone checks deferred by the operator |
 | 26 | [Background Chat notification reliability](26-background-chat-notification-reliability.md) | approved | Released and verified in isolation · Physical phone and signed-in production acceptance pending |
-| 27 | [Chat unread counts, notification previews and replies](27-chat-notification-previews-and-replies.md) | approved | Chat and native notification follow-up |
+| 27 | [Chat unread counts, notification previews and replies](27-chat-notification-previews-and-replies.md) | approved | Released and verified · User device acceptance pending |
 
 ## Status and workflow
 
