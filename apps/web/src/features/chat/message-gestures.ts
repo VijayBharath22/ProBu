@@ -44,6 +44,7 @@ type Touch = {
   hold: number;
   cleanup: AbortController;
   swipe: boolean;
+  offset: number;
   held: boolean;
 };
 
@@ -132,6 +133,7 @@ export function useMessageGestures({
       }, holdTime),
       cleanup,
       swipe: false,
+      offset: 0,
       held: false,
     };
     resetTouch();
@@ -172,6 +174,7 @@ export function useMessageGestures({
       state.row.dataset.swiping = "";
       state.row.setPointerCapture(event.pointerId);
     }
+    state.offset = x;
     const offset = Math.max(0, Math.min(85, x));
     state.row.style.setProperty("--chat-swipe", `${offset}px`);
     state.row.style.setProperty(
@@ -188,7 +191,7 @@ export function useMessageGestures({
     const x = event.clientX - state.start.x;
     const y = Math.abs(event.clientY - state.start.y);
     if (state.swipe) {
-      if (x >= replyDistance && x >= y * 1.4) onReply();
+      if (state.offset >= replyDistance && state.offset >= y * 1.4) onReply();
       return;
     }
     const next = {
@@ -260,7 +263,11 @@ export function useMessageGestures({
     onPointerUp,
     onPointerCancel: cancel,
     onLostPointerCapture: (event: PointerEvent<HTMLElement>) => {
-      if (touch.current?.pointer === event.pointerId) cancel();
+      if (
+        event.target === event.currentTarget &&
+        touch.current?.pointer === event.pointerId
+      )
+        cancel();
     },
     onClickCapture,
     onMouseDown,
